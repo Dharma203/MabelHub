@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import clientPromise from "@/lib/mongodb";
@@ -5,7 +6,7 @@ import clientPromise from "@/lib/mongodb";
 export async function GET(req: NextRequest) {
   try {
     const client = await clientPromise;
-    const db = client.db("MabelHub");
+    const db = client.db(getDbName());
     const colInput = db.collection("input_database");
     const colBroadcast = db.collection("tracking_broadcast");
     const colValidasi = db.collection("validasi_sales");

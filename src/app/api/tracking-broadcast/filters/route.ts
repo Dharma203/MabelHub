@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from 'next/server'
 import { unstable_cache } from 'next/cache'
 import clientPromise from '@/lib/mongodb'
@@ -39,7 +40,7 @@ const defaultKeSales = [
 const getFilterOptions = unstable_cache(
   async () => {
     const client = await clientPromise
-    const db = client.db('MabelHub')
+    const db = client.db(getDbName())
     const inputCol = db.collection('input_database')
     const broadcastCol = db.collection('tracking_broadcast')
 

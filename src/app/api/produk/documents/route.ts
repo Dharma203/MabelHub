@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { writeFile, mkdir } from "fs/promises";
@@ -30,7 +31,7 @@ export async function GET(req: Request) {
     }
 
     const client = await clientPromise;
-    const db = client.db("MabelHub");
+    const db = client.db(getDbName());
     const col = db.collection("product_documents");
 
     const docs = await col.find({ categoryId: kategori }).sort({ createdAt: -1 }).toArray();
@@ -91,7 +92,7 @@ export async function POST(req: Request) {
     };
 
     const client = await clientPromise;
-    const db = client.db("MabelHub");
+    const db = client.db(getDbName());
     await db.collection("product_documents").insertOne(docData);
 
     // Update docCount in category

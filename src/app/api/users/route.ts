@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/mongodb'
 import { hashPassword } from '@/lib/password'
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
 
   try {
     const client = await clientPromise
-    const db = client.db('MabelHub')
+    const db = client.db(getDbName())
     await ensureUserIndexes(db)
 
     const users = await db
@@ -93,7 +94,7 @@ export async function POST(req: Request) {
 
   try {
     const client = await clientPromise
-    const db = client.db('MabelHub')
+    const db = client.db(getDbName())
 
     await ensureUserIndexes(db)
 

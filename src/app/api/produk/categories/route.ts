@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 
@@ -17,7 +18,7 @@ const ALL_CATEGORIES = [
 export async function GET() {
   try {
     const client = await clientPromise;
-    const db = client.db("MabelHub");
+    const db = client.db(getDbName());
     const col = db.collection("product_categories");
     const docCol = db.collection("product_documents");
 
@@ -62,7 +63,7 @@ export async function POST(req: Request) {
     }
 
     const client = await clientPromise;
-    const db = client.db("MabelHub");
+    const db = client.db(getDbName());
     const col = db.collection("product_categories");
 
     // Check if category already exists

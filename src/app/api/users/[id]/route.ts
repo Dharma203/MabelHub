@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
@@ -69,7 +70,7 @@ export async function PUT(
 
   try {
     const client = await clientPromise;
-    const db = client.db('MabelHub');
+    const db = client.db(getDbName());
     await ensureUserIndexes(db);
 
     const body = await req.json().catch(() => ({}));
@@ -168,7 +169,7 @@ export async function DELETE(req: Request, context: any) {
 
   try {
     const client = await clientPromise;
-    const db = client.db('MabelHub');
+    const db = client.db(getDbName());
 
     const deleted = await db
       .collection("users")

@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { unlink } from "fs/promises";
@@ -12,7 +13,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
     const body = await req.json();
     const client = await clientPromise;
-    const db = client.db("MabelHub");
+    const db = client.db(getDbName());
     const col = db.collection("product_documents");
 
     const updateData: Record<string, any> = { updatedAt: new Date() };
@@ -40,7 +41,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     }
 
     const client = await clientPromise;
-    const db = client.db("MabelHub");
+    const db = client.db(getDbName());
     const col = db.collection("product_documents");
 
     const doc = await col.findOne({ $or: [{ id }, { _id: id as any }] });
