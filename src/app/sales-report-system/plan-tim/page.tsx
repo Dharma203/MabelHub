@@ -3,22 +3,24 @@
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import { useState, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
-import { Clock, Notebook, Plus, Save, Target, X } from 'lucide-react'
+import { Clock, Notebook, Save, Target } from 'lucide-react'
 import { validateFormFieldsPlan } from '@/utils/formValidationPlan'
 import { generatePlanTimCode } from '@/utils/planTimCode'
 import { getPlanTimPeriodConfig } from '@/utils/planTimPeriod'
 import {
   createInitialPlanTimSalesTargets,
-  planTimSalesNames,
   sumPlanTimSalesTargets,
 } from '@/utils/planTimSales'
+import { listTargetData, targetSummary } from '@/data/reporthelper'
 
 function PlanTimContent() {
   const [period, setPeriod] = useState('')
   const [periodOf, setPeriodOf] = useState('')
   const [month, setMonth] = useState('')
   const [year, setYear] = useState('')
-  const leaderName = 'Arie Muhamad Fajar'
+  const leaderName =
+    listTargetData.find((row) => row.status === 'Active')?.nama_leader ??
+    'Arie Muhamad Fajar'
   const [salesTargets, setSalesTargets] = useState(
     createInitialPlanTimSalesTargets,
   )
@@ -26,6 +28,9 @@ function PlanTimContent() {
   const router = useRouter()
   const periodConfig = getPlanTimPeriodConfig(period)
   const salesTotals = sumPlanTimSalesTargets(salesTargets)
+  const targetRows = listTargetData.filter(
+    (row) => row.nama_leader === leaderName,
+  )
 
   const handlePeriodChange = (value: string) => {
     const config = getPlanTimPeriodConfig(value)
@@ -109,21 +114,29 @@ function PlanTimContent() {
   }
 
   return (
-    <div className='min-h-screen bg-blue-50'>
-      <div className='mx-auto'>
-        <div className='flex-1 p-4'>
-          <div className='bg-white shadow-md rounded-xl p-6 mb-6 border border-gray-100'>
-            <div className='flex flex-col'>
-              <h1 className='text-3xl pl-4 font-extrabold text-black drop-shadow-sm'>
-                Form Submit Plan Sales
-              </h1>
-              <div className='text-sm ml-4 mt-2 text-slate-500 font-medium'>
-                Isi rencana penjualan tim untuk periode yang dipilih, Target tim
-                dihitung otomatis dari akumulasi target per sales
-              </div>
-            </div>
+    <div className='min-h-screen bg-blue-50 px-4 py-6 md:px-6'>
+      <div className='mx-auto max-w-[1500px]'>
+        <div className='mb-4 flex flex-col gap-3 rounded-xl border border-slate-100 bg-white px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between'>
+          <div>
+            <h1 className='text-2xl font-extrabold text-slate-900'>
+              Form Submit Plan Sales
+            </h1>
+            <p className='mt-1 text-sm font-medium text-slate-500'>
+              Isi rencana penjualan tim untuk periode yang dipilih
+            </p>
           </div>
-          <section className='mt-4 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-black/5'>
+          <button
+            type='button'
+            onClick={() =>
+              setSalesTargets(createInitialPlanTimSalesTargets())
+            }
+            className='inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700'
+          >
+            Muat Target Sales
+          </button>
+        </div>
+        <div className='space-y-4'>
+          <section className='rounded-xl bg-white p-5 shadow-sm ring-1 ring-black/5 md:p-6'>
             <div className='flex items-center gap-3 mb-6'>
               <Clock
                 className='text-white bg-blue-600 rounded-2xl p-1 px-2'
@@ -206,7 +219,7 @@ function PlanTimContent() {
               </div>
             </div>
           </section>
-          <section className='mt-4 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-black/5'>
+          <section className='rounded-xl bg-white p-5 shadow-sm ring-1 ring-black/5 md:p-6'>
             <div className='flex items-center gap-3 mb-6'>
               <Target
                 className='text-white bg-blue-600 rounded-2xl p-1 px-2'
@@ -219,162 +232,86 @@ function PlanTimContent() {
                 </p>
               </div>
             </div>
-            <div className='mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800'>
-              Setiap nama sales hanya dapat dipilih satu kali. Total target
-              dihitung otomatis.
+            <div className='mb-4 grid grid-cols-1 gap-4 md:grid-cols-2'>
+              <div className='flex min-h-28 items-center gap-4 rounded-xl border border-blue-200 bg-blue-50/40 px-5 py-5'>
+                <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-500 text-white'>
+                  <Target size={24} />
+                </div>
+                <div>
+                  <p className='text-xs font-bold uppercase text-slate-700'>Total Visit Tim (YTD)</p>
+                  <p className='mt-1 text-2xl font-extrabold text-blue-600'>
+                    {Number(targetSummary.visit_realisasi).toLocaleString('id-ID')}
+                    <span className='ml-2 text-sm font-bold text-slate-400'>
+                      / {Number(targetSummary.visit_target).toLocaleString('id-ID')} ({Math.round(Number(targetSummary.visit_realisasi) / Number(targetSummary.visit_target) * 100)}%)
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <div className='flex min-h-28 items-center gap-4 rounded-xl border border-emerald-200 bg-emerald-50/40 px-5 py-5'>
+                <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white'>
+                  <span className='text-xl font-bold'>$</span>
+                </div>
+                <div>
+                  <p className='text-xs font-bold uppercase text-slate-700'>Total Revenue Tim (YTD)</p>
+                  <p className='mt-1 text-2xl font-extrabold text-slate-900'>
+                    Rp {Number(targetSummary.realisasi_revenue).toLocaleString('id-ID')}
+                    <span className='ml-2 text-sm font-bold text-orange-500'>
+                      ({Math.round(Number(targetSummary.realisasi_revenue) / Number(targetSummary.target_revenue) * 100)}%)
+                    </span>
+                  </p>
+                  <p className='mt-1 text-xs font-semibold text-emerald-600'>
+                    Target: Rp {Number(targetSummary.target_revenue).toLocaleString('id-ID')}
+                  </p>
+                </div>
+              </div>
             </div>
-            <div className='overflow-x-auto'>
-              <table className='w-full min-w-262.5 text-left text-sm'>
-                <thead>
-                  <tr className='bg-slate-50 text-xs uppercase text-slate-600'>
-                    <th className='px-3 py-3'>#</th>
-                    <th className='px-3 py-3'>Nama Sales *</th>
-                    <th className='px-3 py-3'>Target Visit</th>
-                    <th className='px-3 py-3'>Target Demo</th>
-                    <th className='px-3 py-3'>Target SPH</th>
-                    <th className='px-3 py-3'>Target Closing</th>
-                    <th className='px-3 py-3'>Target Revenue (Rp)</th>
-                    <th className='px-3 py-3'>Catatan</th>
-                    <th className='px-3 py-3' aria-label='Aksi' />
-                  </tr>
-                </thead>
-                <tbody>
-                  {salesTargets.map((row, index) => (
-                    <tr key={row.id}>
-                      <td className='px-3 py-2 text-slate-500'>{index + 1}</td>
-                      <td className='min-w-48 px-2 py-2'>
-                        <SearchableSelect
-                          value={row.nama_sales}
-                          onChange={(value) =>
-                            setSalesTargets((current) =>
-                              current.map((item) =>
-                                item.id === row.id
-                                  ? { ...item, nama_sales: value }
-                                  : item,
-                              ),
-                            )
-                          }
-                          options={[
-                            { value: '', label: '-- Pilih sales --' },
-                            ...planTimSalesNames
-                              .filter(
-                                (name) =>
-                                  name === row.nama_sales ||
-                                  !salesTargets.some(
-                                    (item) =>
-                                      item.id !== row.id &&
-                                      item.nama_sales === name,
-                                  ),
-                              )
-                              .map((name) => ({ value: name, label: name })),
-                          ]}
-                        />
-                      </td>
-                      {(
-                        [
-                          ['visit_target', 'Target Visit'],
-                          ['demo_target', 'Target Demo'],
-                          ['sph_target', 'Target SPH'],
-                          ['sph_deal_target', 'Target Closing'],
-                          ['revenue', 'Target Revenue'],
-                        ] as const
-                      ).map(([field, label]) => (
-                        <td key={field} className='min-w-28 px-2 py-2'>
-                          <input
-                            aria-label={`${label} ${row.nama_sales || index + 1}`}
-                            type='number'
-                            min='0'
-                            value={row[field]}
-                            onChange={(event) =>
-                              setSalesTargets((current) =>
-                                current.map((item) =>
-                                  item.id === row.id
-                                    ? { ...item, [field]: event.target.value }
-                                    : item,
-                                ),
-                              )
-                            }
-                            className='h-10 w-full rounded-md border border-slate-200 px-3 text-sm outline-none focus:ring-2 focus:ring-blue-200'
-                          />
-                        </td>
-                      ))}
-                      <td className='min-w-28 px-2 py-2'>
-                        <input
-                          aria-label={`Catatan ${row.nama_sales || index + 1}`}
-                          type='text'
-                          value={row.note}
-                          placeholder='Opsional'
-                          onChange={(event) =>
-                            setSalesTargets((current) =>
-                              current.map((item) =>
-                                item.id === row.id
-                                  ? { ...item, note: event.target.value }
-                                  : item,
-                              ),
-                            )
-                          }
-                          className='h-10 w-full rounded-md border border-slate-200 px-3 text-sm outline-none focus:ring-2 focus:ring-blue-200'
-                        />
-                      </td>
-                      <td className='px-2 py-2'>
-                        <button
-                          type='button'
-                          aria-label={`Hapus baris sales ${index + 1}`}
-                          onClick={() =>
-                            setSalesTargets((current) =>
-                              current.filter((item) => item.id !== row.id),
-                            )
-                          }
-                          className='rounded-md bg-red-100 p-2 text-red-600 hover:bg-red-200'
-                        >
-                          <X size={16} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className='bg-sky-50 font-bold text-sky-900'>
-                    <td colSpan={2} className='px-3 py-3'>
-                      TOTAL TIM
-                    </td>
-                    <td className='px-3 py-3'>{salesTotals.visit_target}</td>
-                    <td className='px-3 py-3'>{salesTotals.demo_target}</td>
-                    <td className='px-3 py-3'>{salesTotals.sph_target}</td>
-                    <td className='px-3 py-3'>{salesTotals.sph_deal_target}</td>
-                    <td className='px-3 py-3'>
-                      Rp {salesTotals.revenue.toLocaleString('id-ID')}
-                    </td>
-                    <td colSpan={2} />
-                  </tr>
-                </tfoot>
-              </table>
+            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5'>
+              {targetRows.map((row, index) => {
+                const visitTarget = Number(row.target_visit) || 0
+                const visitReal = Number(row.realisasi_visit) || 0
+                const revenueTarget = Number(row.target_revenue) || 0
+                const revenueReal = Number(row.realisasi_revenue) || 0
+                const visitPercent = visitTarget ? Math.round(visitReal / visitTarget * 100) : 0
+                const revenuePercent = revenueTarget ? Math.round(revenueReal / revenueTarget * 100) : 0
+                return (
+                  <article key={`${row.nama_sales}-${index}`} className='rounded-xl border border-slate-200 bg-white px-3 py-3'>
+                    <div className='mb-3 flex items-start justify-between gap-2 border-b border-dashed border-slate-200 pb-2'>
+                      <p className='text-xs font-bold leading-5 text-slate-800'>
+                        {index + 1}. <span className='ml-1'>{row.nama_sales}</span>
+                      </p>
+                      <span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold ${row.status === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
+                        {row.status}
+                      </span>
+                    </div>
+                    <div className='grid grid-cols-2 gap-2'>
+                      <div className='rounded-md bg-slate-50 px-2 py-2'>
+                        <p className='text-[9px] font-bold uppercase text-slate-600'>Visit</p>
+                        <p className='mt-1 text-xs font-bold text-slate-800'>
+                          {visitReal} <span className='text-blue-600'>/ {visitTarget} ({visitPercent}%)</span>
+                        </p>
+                        <div className='mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200'>
+                          <div className='h-full bg-blue-500' style={{ width: `${Math.min(visitPercent, 100)}%` }} />
+                        </div>
+                      </div>
+                      <div className='rounded-md bg-slate-50 px-2 py-2'>
+                        <p className='text-[9px] font-bold uppercase text-slate-600'>Revenue</p>
+                        <p className='mt-1 text-[11px] font-bold leading-4 text-slate-800'>
+                          Rp {revenueReal.toLocaleString('id-ID')} <span className='font-normal text-slate-500'>/ Rp</span>
+                        </p>
+                        <p className='mt-1 text-[10px] text-slate-600'>
+                          {revenueTarget ? `Rp ${revenueTarget.toLocaleString('id-ID')} (${revenuePercent}%)` : '0 / Rp'}
+                        </p>
+                        <div className='mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200'>
+                          <div className='h-full bg-emerald-500' style={{ width: `${Math.min(revenuePercent, 100)}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
-            <button
-              type='button'
-              onClick={() =>
-                setSalesTargets((current) => [
-                  ...current,
-                  {
-                    id: `${Date.now()}-${Math.random()}`,
-                    nama_sales: '',
-                    visit_target: '0',
-                    demo_target: '0',
-                    sph_target: '0',
-                    sph_deal_target: '0',
-                    revenue: '0',
-                    note: '',
-                  },
-                ])
-              }
-              disabled={salesTargets.length >= planTimSalesNames.length}
-              className='mt-4 inline-flex items-center gap-2 rounded-lg border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50'
-            >
-              <Plus size={16} />
-              Tambah Sales
-            </button>
           </section>
-          <section className='mt-6 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-black/5'>
+          <section className='rounded-xl bg-white p-5 shadow-sm ring-1 ring-black/5 md:p-6'>
             <div className='flex items-center gap-3 mb-6'>
               <Notebook
                 size={38}

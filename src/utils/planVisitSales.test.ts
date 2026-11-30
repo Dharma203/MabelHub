@@ -5,9 +5,9 @@ import {
 } from '@/utils/planVisitSales'
 import { planTimSalesNames } from '@/utils/planTimSales'
 
-it('uses the same nine sales names as plan targets', () => {
+it('uses the same active sales names as plan targets', () => {
   expect(planVisitSalesNames).toEqual(planTimSalesNames)
-  expect(createInitialPlanVisitsSalesTargets()).toHaveLength(9)
+  expect(createInitialPlanVisitsSalesTargets()).toHaveLength(12)
 })
 
 it('normalizes valid visit rows and rejects incomplete entries', () => {
@@ -55,9 +55,9 @@ it('normalizes valid visit rows and rejects incomplete entries', () => {
   ).toHaveLength(10)
 
   const addedSales = [
-    { ...entry, nama_sales: 'Ema Dwi Jayanti' },
-    { ...entry, nama_sales: 'Denden Permana' },
+    { ...entry, nama_sales: 'Hendri' },
+    { ...entry, nama_sales: 'Meiliany Anggraini' },
   ]
   expect(normalizePlanVisitSales(addedSales)).toHaveLength(2)
-  expect(normalizePlanVisitSales(addedSales, ['Ema Dwi Jayanti'])).toBeNull()
+  expect(normalizePlanVisitSales(addedSales, ['Hendri'])).toBeNull()
 })

@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/mongodb'
 import { hashPassword } from '@/lib/password'
 import { assertSuperadmin, assertAdminOrSuperadmin } from '@/lib/auth-server'
-import { getServerSession } from 'next-auth/next'
 
 type UserRole = 'SUPERADMIN' | 'ADMIN' | 'LEADER' | 'SALES' | 'TELEMARKETING' | 'ADMIN SALES'
 

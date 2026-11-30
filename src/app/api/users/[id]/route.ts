@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
-import clientPromise, { getDbName } from "@/lib/mongodb";
+import clientPromise from "@/lib/mongodb";
 import { hashPassword } from "@/lib/password";
 import { assertSuperadmin } from "@/lib/auth-server";
 
@@ -69,7 +69,7 @@ export async function PUT(
 
   try {
     const client = await clientPromise;
-    const db = client.db(getDbName());
+    const db = client.db('MabelHub');
     await ensureUserIndexes(db);
 
     const body = await req.json().catch(() => ({}));
@@ -168,7 +168,7 @@ export async function DELETE(req: Request, context: any) {
 
   try {
     const client = await clientPromise;
-    const db = client.db(getDbName());
+    const db = client.db('MabelHub');
 
     const deleted = await db
       .collection("users")

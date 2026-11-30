@@ -1,3 +1,5 @@
+import { listTargetData } from '@/data/reporthelper'
+
 export type PlanTimSalesTarget = {
   id: string
   nama_sales: string
@@ -9,29 +11,25 @@ export type PlanTimSalesTarget = {
   note: string
 }
 
-export const planTimSalesNames = [
-  'Arie Muhamad Fajar',
-  'Beffry Rizkana',
-  'Ferrie Ferdinal',
-  'Toni Ramdan',
-  'Hery Nugraha',
-  'Mugi Khairul',
-  'Meliany Anggraini',
-  'Ema Dwi Jayanti',
-  'Denden Permana'
-]
+const leaderName = 'Arie Muhamad Fajar'
+
+export const planTimSalesNames = listTargetData
+  .filter((row) => row.nama_leader === leaderName)
+  .map((row) => row.nama_sales)
 
 export function createInitialPlanTimSalesTargets(): PlanTimSalesTarget[] {
-  return planTimSalesNames.map((nama_sales, index) => ({
-    id: String(index + 1),
-    nama_sales,
-    visit_target: index === 0 ? '70' : '140',
-    demo_target: '0',
-    sph_target: '0',
-    sph_deal_target: '0',
-    revenue: '0',
-    note: '',
-  }))
+  return listTargetData
+    .filter((row) => row.nama_leader === leaderName)
+    .map((row, index) => ({
+      id: String(index + 1),
+      nama_sales: row.nama_sales,
+      visit_target: row.realisasi_visit || '0',
+      demo_target: '0',
+      sph_target: '0',
+      sph_deal_target: '0',
+      revenue: row.target_revenue || '0',
+      note: '',
+    }))
 }
 
 export function sumPlanTimSalesTargets(rows: PlanTimSalesTarget[]) {
