@@ -6,8 +6,9 @@ import { useSession } from "@/components/session/SessionProvider";
 import { useRouter } from "next/navigation";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import ConfirmModal from "@/components/modals/ConfirmModal";
+import { Role } from "@/lib/roles";
 
-type UserRole = "SUPERADMIN" | "ADMIN" | "LEADER" | "SALES" | "TELEMARKETING" | "ADMIN SALES";
+type UserRole = Role;
 
 type UserRow = {
   _id: string;

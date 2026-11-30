@@ -2,11 +2,12 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import type { Role } from "@/lib/roles"
 
 export type SessionUser = {
   _id: string;
   userId: string;
-  role: "SUPERADMIN" | "ADMIN" | "LEADER" | "SALES" | "ADMIN SALES";
+  role: Role;
   username: string;
   fullName: string;
 };

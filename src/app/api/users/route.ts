@@ -1,10 +1,16 @@
-import { getDbName } from "@/lib/mongodb";
+import { getDbName } from '@/lib/mongodb'
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/mongodb'
 import { hashPassword } from '@/lib/password'
 import { assertSuperadmin, assertAdminOrSuperadmin } from '@/lib/auth-server'
+import {
+  parseRole,
+  parseSpecialistCategories,
+  type Role,
+  type SpecialistCategory,
+} from '@/lib/roles'
 
-type UserRole = 'SUPERADMIN' | 'ADMIN' | 'LEADER' | 'SALES' | 'TELEMARKETING' | 'ADMIN SALES'
+type UserRole = Role
 
 type UserDoc = {
   fullName: string
@@ -16,11 +22,11 @@ type UserDoc = {
   createdAt: Date
   updatedAt: Date
   lastLoginAt?: Date | null
+  specialistCategories? : SpecialistCategory[]
 }
 
 // (opsional tapi bagus) ensure index unik untuk username & email
 declare global {
-   
   var __mabel_users_indexes_promise: Promise<void> | undefined
 }
 
@@ -34,17 +40,6 @@ async function ensureUserIndexes(db: any) {
     })()
   }
   await global.__mabel_users_indexes_promise
-}
-
-function normalizeRole(role: string): UserRole | null {
-  const r = role.toUpperCase().trim()
-  if (r === 'SUPERADMIN') return 'SUPERADMIN'
-  if (r === 'ADMIN') return 'ADMIN'
-  if (r === 'LEADER') return 'LEADER'
-  if (r === 'SALES') return 'SALES'
-  if (r === 'TELEMARKETING') return 'TELEMARKETING'
-  if (r === 'ADMIN SALES') return 'ADMIN SALES'
-  return null
 }
 
 export async function GET(req: Request) {
@@ -108,7 +103,19 @@ export async function POST(req: Request) {
       .trim()
       .toLowerCase()
     const password = String(body?.password ?? '')
-    const role = normalizeRole(String(body?.role ?? ''))
+    const role = parseRole(body?.role)
+
+    let specialistCategories: SpecialistCategory[] | undefined
+    if (role === 'ADMIN_SPECIALIST') {
+      const parsed = parseSpecialistCategories(body?.specialistCategories)
+      if (!parsed || parsed.length === 0) {
+        return NextResponse.json(
+          { error: 'ADMIN_SPECIALIST wajib punya specialistCategories yang valid'},
+          { status: 400},
+        )
+      } 
+      specialistCategories = parsed
+    }
 
     if (!fullName || !email || !username || !password || !role) {
       return NextResponse.json(
@@ -126,6 +133,7 @@ export async function POST(req: Request) {
       username,
       passwordHash,
       role,
+      ...(specialistCategories ? { specialistCategories } : {}),
       isActive: true,
       createdAt: now,
       updatedAt: now,
@@ -146,6 +154,7 @@ export async function POST(req: Request) {
           createdAt: doc.createdAt,
           updatedAt: doc.updatedAt,
           lastLoginAt: doc.lastLoginAt,
+          specialistCategories: doc.specialistCategories,
         },
       },
       { status: 201 },
