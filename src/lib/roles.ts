@@ -1,3 +1,24 @@
+export const ROLE_LABELS: Record<Role, string> = {
+  SUPERADMIN: "Superadmin",
+  ADMIN: "Admin",
+  LEADER_PROJECT: "Leader Project",
+  LEADER: "Leader",
+  SALES: "Sales",
+  TELEMARKETING: "Telemarketing",
+  ADMIN_SALES: "Admin Sales",
+  ADMIN_SPECIALIST: "Admin Specialist",
+  ADMIN_PROCUREMENT: "Admin Procurement",
+  PURCHASING: "Purchasing",
+};
+
+export const CATEGORY_LABELS: Record<SpecialistCategory, string> = {
+  MEUBELAIR: "Meubelair",
+  ELEKTRONIK: "Elektronik",
+  MAIN_PRODUCT: "Main Product",
+  OTHER_PRODUCT: "Other Product",
+};
+
+
 export const ROLES = [
   'SUPERADMIN',
   'ADMIN', // legacy: belum dipetakan (keputusan: dibiarkan dulu)
@@ -5,7 +26,7 @@ export const ROLES = [
   'LEADER',
   'SALES',
   'TELEMARKETING',
-  'ADMIN SALES', // TODO 2c: rename ke ADMIN_SALES
+  'ADMIN_SALES', 
   'ADMIN_SPECIALIST',
   'ADMIN_PROCUREMENT',
   'PURCHASING',
