@@ -27,7 +27,7 @@ let indexReady: Promise<unknown> | undefined
 export function ensureCategoryIndexes(db: Db) {
   indexReady ??= db
     .collection('category_mappings')
-    .createIndex({ subKategoiKey: 1 }, { unique: true })
+    .createIndex({ subKategoriKey: 1 }, { unique: true })
   return indexReady
 }
 

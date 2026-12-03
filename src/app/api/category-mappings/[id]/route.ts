@@ -48,14 +48,14 @@ export async function PUT(req: Request, { params }: Ctx) {
     if (body.group !== undefined) {
       const g = parsegroup(body.group)
       if (!g) {
-        return NextResponse.json({ error: 'Grup tidak valid' }, { status: 400 })
+        return NextResponse.json({ error: 'Group tidak valid' }, { status: 400 })
       }
       $set.group = g
       group = g
     }
     if (body.aktif !== undefined) $set.aktif = Boolean(body.aktif)
 
-    // PIC divalidasi ulang kalau grup atau PIC berubah
+    // PIC divalidasi ulang kalau group atau PIC berubah
     if (
       body.group !== undefined ||
       body.picUtamaId !== undefined ||
