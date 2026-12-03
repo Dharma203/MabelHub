@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextRequest, NextResponse } from 'next/server'
 import clientPromise from '@/lib/mongodb'
 import { normalizeRing } from '@/lib/ring'
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
     const dmy = searchParams.get('dmy') || ''
 
     const client = await clientPromise
-    const db = client.db('MabelHub')
+    const db = client.db(getDbName())
     const colB2B = db.collection('database_b2b')
     const colB2G = db.collection('database_b2g')
 

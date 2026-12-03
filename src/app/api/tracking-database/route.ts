@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import clientPromise from '@/lib/mongodb'
@@ -5,7 +6,7 @@ import clientPromise from '@/lib/mongodb'
 export async function GET(req: NextRequest) {
   try {
     const client = await clientPromise
-    const db = client.db('MabelHub')
+    const db = client.db(getDbName())
     const col = db.collection('input_database')
     
 
@@ -224,7 +225,7 @@ export async function GET(req: NextRequest) {
             unik: { $sum: 1 },
           },
         },
-        { $sort: { '_id.provinsi': 1, '_id.kota': 1 } },
+        { $sort: { unik: -1, '_id.provinsi': -1, '_id.kota': -1 } },
       ])
       .toArray()
 
@@ -269,7 +270,7 @@ export async function GET(req: NextRequest) {
             unik: { $sum: 1 },
           },
         },
-        { $sort: { '_id.provinsi': 1, '_id.kota': 1 } },
+        { $sort: { unik: -1, '_id.provinsi': -1, '_id.kota': -1 } },
       ])
       .toArray()
 

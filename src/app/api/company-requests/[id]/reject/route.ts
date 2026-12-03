@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { assertAdminOrSuperadmin } from "@/lib/auth-server";
@@ -29,7 +30,7 @@ export async function POST(
   try {
     // 3. Akses database HANYA setelah user lolos auth
     const client = await clientPromise;
-    const db = client.db("MabelHub");
+    const db = client.db(getDbName());
 
     const result = await db.collection("company_requests").updateOne(
       { id: id },

@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/mongodb'
 import { assertLoggedIn } from '@/lib/auth-server'
@@ -159,7 +160,7 @@ export async function GET(req: Request) {
   const dateStr = searchParams.get('date') // The formatted string e.g. "01 Feb"
 
   const client = await clientPromise
-  const db = client.db('MabelHub')
+  const db = client.db(getDbName())
 
   // ✅ pastikan nama collection benar
   const col = db.collection('VisitActivity')
@@ -179,7 +180,9 @@ export async function GET(req: Request) {
   }
 
   function ownerFilter(userId: string, fullName: string | null) {
-    const conditions: any[] = [{ user_id: userId }]
+    const ids: unknown[] = [userId]
+    if (ObjectId.isValid(userId)) ids.push(new ObjectId(userId))
+    const conditions: any[] = [{ user_id: { $in: ids } }]
     if (fullName) {
       conditions.push({
         $and: [{ nama_sales: fullName }, NO_USER_ID],
@@ -189,7 +192,11 @@ export async function GET(req: Request) {
   }
 
   function multiOwnerFilter(userIds: string[], fullNames: string[]) {
-    const conditions: any[] = [{ user_id: { $in: userIds } }]
+    const ids: unknown[] = [...userIds]
+    ids.push(
+      ...userIds.filter(ObjectId.isValid).map((userId) => new ObjectId(userId)),
+    )
+    const conditions: any[] = [{ user_id: { $in: ids } }]
     if (fullNames.length > 0) {
       conditions.push({
         $and: [{ nama_sales: { $in: fullNames } }, NO_USER_ID],

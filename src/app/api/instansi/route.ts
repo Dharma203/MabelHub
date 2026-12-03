@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { normalizeRing } from "@/lib/ring";
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
   const skip = (page - 1) * limit;
 
   const client = await clientPromise;
-  const db = client.db("MabelHub");
+  const db = client.db(getDbName());
   const col = db.collection("companies");
 
   const filter: any = { approval_status: "APPROVED" };

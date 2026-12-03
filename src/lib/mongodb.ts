@@ -24,6 +24,9 @@ if (process.env.NODE_ENV === "development") {
   clientPromise = client.connect();
 }
 
-export const getDbName = () => process.env.MONGODB_DB || "MabelHub";
-
+export function getDbName(): string {
+  const name = process.env.MONGODB_DB;
+  if (!name) throw new Error("MONGODB_DB is not set");
+  return name;
+}
 export default clientPromise;

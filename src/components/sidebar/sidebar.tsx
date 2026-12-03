@@ -8,7 +8,7 @@ import { getMenuByRole } from "@/lib/menu";
 import { useSession } from "@/components/session/SessionProvider";
 import NotificationMenu from "@/components/modals/NotificationMenu";
 import * as Icons from "lucide-react";
-import { Menu, X, ChevronUp, LogOut } from "lucide-react";
+import { Menu, X, ChevronUp} from "lucide-react";
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -30,7 +30,9 @@ export default function Sidebar() {
         try {
           const saved = localStorage.getItem("sidebarAccordionState");
           if (saved) return JSON.parse(saved);
-        } catch (e) {}
+        } catch (e) {
+          alert(e)
+        }
       }
       return {};
     },
@@ -39,49 +41,7 @@ export default function Sidebar() {
   const role = user?.role as Role;
   const rawSections: MenuSection[] = user ? getMenuByRole(role) : [];
 
-  const [companies, setCompanies] = useState<string[]>([]);
-
-  useEffect(() => {
-    fetch("/api/parameters")
-      .then(res => res.json())
-      .then(json => {
-        if (json?.data?.perusahaan) {
-          setCompanies(json.data.perusahaan);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  const sections = useMemo(() => {
-    const toTitleCase = (str: string) => {
-      if (!str) return "";
-      return str.toLowerCase().replace(/\b\w/g, s => s.toUpperCase());
-    };
-
-    return rawSections.map(section => {
-      if (section.title === "FINANCE") {
-        return {
-          ...section,
-          items: companies.map(company => ({
-            label: toTitleCase(company),
-            href: `/finance?perusahaan=${encodeURIComponent(company || "")}`,
-            icon: "Building"
-          }))
-        };
-      }
-      if (section.title === "KONTRAK") {
-        return {
-          ...section,
-          items: companies.map(company => ({
-            label: toTitleCase(company),
-            href: `/kontrak?perusahaan=${encodeURIComponent(company || "")}`,
-            icon: "Building"
-          }))
-        };
-      }
-      return section;
-    });
-  }, [rawSections, companies]);
+  const sections = rawSections;
 
   const toggleSection = (e: React.MouseEvent, title: string) => {
     e.stopPropagation();
@@ -89,7 +49,9 @@ export default function Sidebar() {
       const newState = { ...prev, [title]: prev[title] === false };
       try {
         localStorage.setItem("sidebarAccordionState", JSON.stringify(newState));
-      } catch (err) {}
+      } catch (err) {
+        alert(err)
+      }
       return newState;
     });
   };
@@ -133,6 +95,64 @@ export default function Sidebar() {
     };
   }, [sections]);
 
+  // Determine which single menu item should be active
+  const activeHref = useMemo(() => {
+    if (!pathname) return null;
+
+    // Collect all unique menu item hrefs
+    const allHrefs: string[] = [];
+    sections.forEach((sec) => {
+      if (sec.href) allHrefs.push(sec.href);
+      sec.items.forEach((item) => {
+        if (item.href) allHrefs.push(item.href);
+      });
+    });
+
+    // 1. Exact match with query parameters (if query is specified in href)
+    for (const href of allHrefs) {
+      const [basePath, query] = href.split("?");
+      if (pathname === basePath && query) {
+        const urlParams = new URLSearchParams(query);
+        let allMatch = true;
+        for (const [k, v] of Array.from(urlParams.entries())) {
+          if (searchParams.get(k) !== v) {
+            allMatch = false;
+            break;
+          }
+        }
+        if (allMatch) return href;
+      }
+    }
+
+    // 2. Exact match on pathname
+    const exactMatch = allHrefs.find((href) => {
+      const [basePath] = href.split("?");
+      return pathname === basePath;
+    });
+    if (exactMatch) return exactMatch;
+
+    // 3. Sub-route prefix match (longest matching basePath)
+    const prefixMatches = allHrefs
+      .map((href) => ({ href, basePath: href.split("?")[0] }))
+      .filter(({ basePath }) => basePath !== "/" && pathname.startsWith(basePath + "/"))
+      .sort((a, b) => b.basePath.length - a.basePath.length);
+
+    if (prefixMatches.length > 0) {
+      return prefixMatches[0].href;
+    }
+
+    return null;
+  }, [pathname, searchParams, sections]);
+
+  const isActive = (href: string) => {
+    if (!href || !activeHref) return false;
+    return href === activeHref;
+  };
+
+  const isSectionActive = (section: MenuSection) =>
+    (section.href ? isActive(section.href) : false) ||
+    section.items.some((item) => !!item.href && isActive(item.href));
+
   if (loading) {
     return (
       <aside className="fixed inset-y-0 left-0 z-50 flex w-20 flex-col border-r bg-blue-900 dark:bg-[#0d1f3c] items-center justify-center lg:sticky lg:h-screen">
@@ -155,26 +175,6 @@ export default function Sidebar() {
             : role === "ADMIN SALES"
             ? "Admin Sales"
             : "Sales";
-
-  const isActive = (href: string) => {
-    const [basePath, query] = href.split("?");
-    // Check if the current pathname matches the basePath
-    if (pathname !== basePath && !pathname.startsWith(basePath + "/")) {
-      return false;
-    }
-    // If the menu item has a query string, it must perfectly match the current URL's query parameters
-    if (query) {
-       const urlParams = new URLSearchParams(query);
-       for (const [key, value] of Array.from(urlParams.entries())) {
-          if (searchParams.get(key) !== value) return false;
-       }
-       return true;
-    }
-    return true;
-  };
-
-  const isSectionActive = (section: MenuSection) =>
-    section.items.some(item => isActive(item.href));
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.targetTouches[0].clientX;
@@ -266,7 +266,7 @@ export default function Sidebar() {
       />
 
       {/* Sidebar Wrapper Div to maintain layout width on desktop */}
-      <div className="hidden lg:block w-20 flex-shrink-0 transition-all duration-300" />
+      <div className="hidden lg:block w-20 shrink-0 transition-all duration-300" />
 
       <aside
         suppressHydrationWarning
@@ -278,8 +278,8 @@ export default function Sidebar() {
         `}
       >
         {/* LOGO / HEAD SECTION */}
-        <div className="flex items-center h-20 px-4 flex-shrink-0">
-          <div className="flex-shrink-0 w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-lg active:scale-95 transition-transform">
+        <div className="flex items-center h-20 px-4 shrink-0">
+          <div className="shrink-0 w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-lg active:scale-95 transition-transform">
              <Icons.ShieldCheck className="w-6 h-6 text-blue-900" />
           </div>
           <div className={`ml-4 flex flex-col ${labelVisibility} transition-opacity duration-300 whitespace-nowrap overflow-hidden`}>
@@ -300,7 +300,7 @@ export default function Sidebar() {
         </div>
 
         {/* SCROLL PROGRESS */}
-        <div className="h-[2px] w-full bg-white/10 relative flex-shrink-0">
+        <div className="h-[2px] w-full bg-white/10 relative shrink-0">
           <div 
             className="absolute top-0 left-0 h-full bg-white transition-all duration-150 shadow-[0_0_8px_rgba(255,255,255,0.8)]"
             style={{ width: `${sidebarScrollProgress}%` }}
@@ -312,13 +312,39 @@ export default function Sidebar() {
           ref={navRef}
           className={`flex-1 overflow-y-auto no-scrollbar px-3 py-4 space-y-3 ${isOpen ? "sidebar-nav-mobile" : ""}`}
         >
-          {sections.map((section) => {
+          {sections.map((section, idx) => {
             const SectionIcon = (Icons as any)[section.icon] || Icons.Circle;
             const expanded = openSections[section.title] !== false;
             const hasActiveItem = isSectionActive(section);
 
+            // Direct link section (no sub-items)
+            if (section.href && section.items.length === 0) {
+              const active = isActive(section.href);
+              return (
+                <div key={`${section.title}-${idx}`} className="space-y-1">
+                  <Link
+                    href={section.href}
+                    className={`flex items-center w-full h-12 rounded-xl transition-all duration-200 px-3 
+                      ${active ? "bg-white text-blue-900 shadow-lg shadow-white/10" : "text-white/60 hover:text-white hover:bg-white/10"}
+                    `}
+                  >
+                    <div className={`shrink-0 w-6 h-6 flex items-center justify-center mr-4 
+                      ${active ? "text-blue-900" : "text-white"}
+                    `}>
+                      <SectionIcon className="w-5 h-5" />
+                    </div>
+                    <div className={`flex-1 flex items-center justify-between overflow-hidden ${labelVisibility} transition-opacity duration-300`}>
+                      <span className="text-[10px] font-bold tracking-widest uppercase truncate whitespace-nowrap">
+                        {section.title}
+                      </span>
+                    </div>
+                  </Link>
+                </div>
+              );
+            }
+
             return (
-              <div key={section.title} className="space-y-1">
+              <div key={`${section.title}-${idx}`} className="space-y-1">
                 {/* SECTION HEADER / ICON */}
                 <button
                    onClick={(e) => toggleSection(e, section.title)}
@@ -326,7 +352,7 @@ export default function Sidebar() {
                     ${hasActiveItem && !expanded ? "bg-white text-blue-900" : "text-white/60 hover:text-white hover:bg-white/10"}
                    `}
                 >
-                  <div className={`flex-shrink-0 w-6 h-6 flex items-center justify-center mr-4 
+                  <div className={`shrink-0 w-6 h-6 flex items-center justify-center mr-4 
                     ${hasActiveItem && !expanded ? "text-blue-900" : "text-white"}
                   `}>
                     <SectionIcon className="w-5 h-5" />
@@ -336,7 +362,7 @@ export default function Sidebar() {
                       {section.title}
                     </span>
                     <ChevronUp
-                      className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${expanded ? "" : "transform rotate-180"}`}
+                      className={`w-4 h-4 shrink-0 transition-transform duration-200 ${expanded ? "" : "transform rotate-180"}`}
                     />
                   </div>
                 </button>
@@ -362,7 +388,7 @@ export default function Sidebar() {
                             : "text-white/60 hover:bg-white/10 hover:text-white active:bg-white/20"}
                         `}
                       >
-                        <div className="flex-shrink-0 w-5 h-5 flex items-center justify-center mr-4">
+                        <div className="shrink-0 w-5 h-5 flex items-center justify-center mr-4">
                           <ItemIcon className={`w-4 h-4 ${active ? "text-blue-900" : "text-white/40 group-hover/item:text-white"}`} />
                         </div>
                         <span className={`whitespace-nowrap font-medium text-base ${labelVisibility} transition-opacity duration-300 ${active ? "text-blue-900" : ""}`}>
@@ -381,7 +407,7 @@ export default function Sidebar() {
         <div className="mt-auto border-t border-white/10 bg-black/20 dark:bg-black/40">
             {/* USER PROFILE */}
             <div className="px-4 py-4 flex items-center overflow-hidden">
-                 <div className="flex-shrink-0 h-12 w-12 rounded-full bg-white flex items-center justify-center text-blue-900 dark:text-[#0d1f3c] font-bold text-lg shadow-lg">
+                 <div className="shrink-0 h-12 w-12 rounded-full bg-white flex items-center justify-center text-blue-900 dark:text-[#0d1f3c] font-bold text-lg shadow-lg">
                     {user.fullName ? user.fullName.charAt(0).toUpperCase() : "U"}
                  </div>
                  <div className={`ml-4 ${labelVisibility} transition-opacity duration-300 flex flex-col min-w-0`}>
@@ -397,7 +423,7 @@ export default function Sidebar() {
                 onClick={onLogout}
                 className="flex items-center justify-center h-12 w-full rounded-xl bg-white/10 text-white hover:bg-white hover:text-blue-900 dark:hover:text-[#0d1f3c] active:bg-white/20 transition-all duration-200 group/logout"
               >
-                 <div className="flex-shrink-0 w-12 h-12 flex items-center justify-center group-hover/logout:text-blue-900">
+                 <div className="shrink-0 w-12 h-12 flex items-center justify-center group-hover/logout:text-blue-900">
                     <Icons.LogOut className="w-5 h-5" />
                  </div>
                  <span className={`font-bold text-[10px] tracking-widest ${labelVisibility} transition-opacity duration-300 overflow-hidden whitespace-nowrap`}>
