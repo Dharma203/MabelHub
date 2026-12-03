@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { setAbortedLogsStyle } from "next/dist/server/node-environment-extensions/console-dim.external";
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
         }
 
         const client = await clientPromise
-        const db = client.db("MabelHub")
+        const db = client.db(getDbName())
         const col = db.collection("database_b2g")
 
         // Hitung jumlah kode unik yang sudah pakai prefix+dmy ini
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
         }
 
         const client = await clientPromise
-        const db = client.db("MabelHub")
+        const db = client.db(getDbName())
         const col = db.collection("database_b2g")
 
         const now = new Date()
@@ -129,7 +130,7 @@ export async function PUT(req: Request) {
         }
 
         const client = await clientPromise
-        const db = client.db("MabelHub")
+        const db = client.db(getDbName())
         const colMain = db.collection("database_b2g")
         const colHistory = db.collection("database_b2g_history")
 

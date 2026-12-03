@@ -1,10 +1,11 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 
 export async function GET() {
     try {
         const client = await clientPromise;
-        const db = client.db("MabelHub");
+        const db = client.db(getDbName());
         const col = db.collection("input_database");
 
         // Ambil distinct values untuk filter (non-date fields)

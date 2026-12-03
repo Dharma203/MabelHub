@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
   }
 
   const client = await clientPromise;
-  const db = client.db("MabelHub");
+  const db = client.db(getDbName());
 
   try {
     const rows = await db
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
   const body = await req.json();
 
   const client = await clientPromise;
-  const db = client.db("MabelHub");
+  const db = client.db(getDbName());
 
   const doc = {
     tanggal: body.tanggal || new Date().toISOString().split("T")[0],

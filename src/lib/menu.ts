@@ -1,10 +1,5 @@
-export type Role =
-  | 'SUPERADMIN'
-  | 'ADMIN'
-  | 'LEADER'
-  | 'SALES'
-  | 'TELEMARKETING'
-  | 'ADMIN SALES'
+import type { Role } from '@/lib/roles'
+export type { Role }
 
 export type MenuItem = {
   label: string
@@ -15,10 +10,15 @@ export type MenuItem = {
 export type MenuSection = {
   title: string
   icon: string
+  href?: string
   items: MenuItem[]
 }
 
 export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
+  LEADER_PROJECT: [],
+  ADMIN_SPECIALIST: [],
+  ADMIN_PROCUREMENT: [],
+  PURCHASING: [],
   SUPERADMIN: [
     {
       title: 'TELEMARKETING',
@@ -40,24 +40,13 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       ],
     },
     {
-      title: 'SUMMARIZE',
-      icon: 'Book',
+      title: 'DATABASE',
+      icon: 'Database',
       items: [
         {
-          label: 'Tracking Summary Database',
-          href: '/tracking-summary',
-          icon: 'BookIcon',
-        },
-      ],
-    },
-    {
-      title: 'MONITORING',
-      icon: 'Command',
-      items: [
-        {
-          label: 'Instansi No Phone',
-          href: '/monitoring-leader',
-          icon: 'Phone',
+          label: 'Database Prospek',
+          href: '/database-prospek',
+          icon: 'DatabaseZap',
         },
       ],
     },
@@ -67,9 +56,24 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       items: [
         { label: 'Validasi Sales', href: '/validasi-sales', icon: 'User' },
         {
-          label: 'Sales Report System',
+          label: 'Submit Plan',
           href: '/sales-report-system',
           icon: 'FileText',
+        },
+        {
+          label: 'Plan',
+          href: '/list-plan',
+          icon: 'Book',
+        },
+        {
+          label: 'Realisasi',
+          href: '/realisasi-plan',
+          icon: 'Check',
+        },
+        {
+          label: 'Tracking',
+          href: '/tracking',
+          icon: 'BarChart',
         },
       ],
     },
@@ -106,29 +110,8 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       ],
     },
     {
-      title: 'DATABASE',
-      icon: 'Database',
-      items: [
-        {
-          label: 'Database Prospek',
-          href: '/database-prospek',
-          icon: 'DatabaseZap',
-        },
-        {
-          label: 'Database Tracking',
-          href: '/database-tracking',
-          icon: 'Database',
-        },
-      ],
-    },
-    {
-      title: 'PRODUCT HUB',
-      icon: 'Package',
-      items: [{ label: 'Data Produk', href: '/produk', icon: 'CheckSquare' }],
-    },
-    {
       title: 'MONITORING',
-      icon: 'Command',
+      icon: 'Activity',
       items: [
         {
           label: 'Instansi No Phone',
@@ -175,6 +158,33 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       ],
     },
     {
+      title: 'KONTRAK',
+      icon: 'FileSignature',
+      items: [
+        {
+          label: 'Tambah Kontrak',
+          href: '/kontrak',
+          icon: 'FilePlus',
+        },
+        {
+          label: 'Dokumentasi Project',
+          href: '/dokumentasi-project',
+          icon: 'FileText',
+        },
+      ],
+    },
+    {
+      title: 'FINANCE',
+      icon: 'Banknote',
+      items: [
+        {
+          label: 'Data Project',
+          href: '/data-project',
+          icon: 'FolderKanban',
+        },
+      ],
+    },
+    {
       title: 'INSTANSI',
       icon: 'Building2',
       items: [
@@ -187,14 +197,37 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       ],
     },
     {
-      title: 'KONTRAK',
-      icon: 'FileSignature',
-      items: [],
+      title: 'PRODUCT HUB',
+      icon: 'Package',
+      items: [
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
+        {
+          label: 'Kelola Katalog',
+          href: '/katalog-produk/kelola',
+          icon: 'SlidersHorizontal',
+        },
+        {
+          label: 'Tambah Produk',
+          href: '/katalog-produk/tambah',
+          icon: 'PlusSquare',
+        },
+        { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
+      ],
     },
     {
-      title: 'FINANCE',
-      icon: 'Banknote',
-      items: [],
+      title: 'SUMMARIZE',
+      icon: 'Book',
+      items: [
+        {
+          label: 'Tracking Summary Database',
+          href: '/tracking-summary',
+          icon: 'BookIcon',
+        },
+      ],
     },
     {
       title: 'MANAJEMEN',
@@ -236,6 +269,18 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
           href: '/database-prospek',
           icon: 'DatabaseZap',
         },
+      ],
+    },
+    {
+      title: 'PRODUCT HUB',
+      icon: 'Package',
+      items: [
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
+        { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
       ],
     },
   ],
@@ -287,27 +332,74 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
         },
       ],
     },
-    // {
-    //   title: "INSTANSI",
-    //   icon: "Building2",
-    //   items: [
-    //     { label: "Daftar Instansi", href: "/instansi", icon: "Building2" },
-    //     { label: "Tambah Instansi", href: "/tambah-instansi", icon: "PlusSquare" },
-    //   ],
-    // },
     {
       title: 'KONTRAK',
       icon: 'FileSignature',
-      items: [],
+      items: [
+        {
+          label: 'Tambah Kontrak',
+          href: '/kontrak',
+          icon: 'FilePlus',
+        },
+        {
+          label: 'Dokumentasi Project',
+          href: '/dokumentasi-project',
+          icon: 'FileText',
+        },
+      ],
     },
     {
       title: 'FINANCE',
       icon: 'Banknote',
-      items: [],
+      items: [
+        {
+          label: 'Data Project',
+          href: '/data-project',
+          icon: 'FolderKanban',
+        },
+      ],
+    },
+    {
+      title: 'PRODUCT HUB',
+      icon: 'Package',
+      items: [
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
+        {
+          label: 'Kelola Katalog',
+          href: '/katalog-produk/kelola',
+          icon: 'SlidersHorizontal',
+        },
+        {
+          label: 'Tambah Produk',
+          href: '/katalog-produk/tambah',
+          icon: 'PlusSquare',
+        },
+        { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
+      ],
     },
   ],
 
   LEADER: [
+    {
+      title: 'DATABASE',
+      icon: 'Database',
+      items: [
+        {
+          label: 'Database Prospek',
+          href: '/database-prospek',
+          icon: 'DatabaseZap',
+        },
+        {
+          label: 'Database Tracking',
+          href: '/database-tracking',
+          icon: 'Database',
+        },
+      ],
+    },
     {
       title: 'VISIT',
       icon: 'CalendarCheck',
@@ -341,33 +433,31 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       ],
     },
     {
+      title: 'SALES',
+      icon: 'User',
+      items: [
+        { label: 'Validasi Sales', href: '/validasi-sales', icon: 'User' },
+        {
+          label: 'Submit Plan',
+          href: '/sales-report-system',
+          icon: 'FileText',
+        },
+        {
+          label: 'Plan',
+          href: '/list-plan',
+          icon: 'Book',
+        },
+      ],
+    },
+    {
       title: 'MONITORING',
-      icon: 'Dashboard',
+      icon: 'Activity',
       items: [
         {
           label: 'Instansi No Phone',
           href: '/monitoring-leader',
           icon: 'Phone',
         },
-        {
-          label: ''
-        }
-      ],
-    },
-    {
-      title: 'DATABASE',
-      icon: 'Database',
-      items: [
-        {
-          label: 'Database Prospek',
-          href: '/database-prospek',
-          icon: 'DatabaseZap',
-        },
-        {
-          label: 'Database Tracking',
-          href: '/database-tracking',
-          icon: 'Database',
-        },
       ],
     },
     {
@@ -386,9 +476,48 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
         },
       ],
     },
+    {
+      title: 'KONTRAK',
+      icon: 'FileSignature',
+      items: [
+        {
+          label: 'Dokumentasi Project',
+          href: '/dokumentasi-project',
+          icon: 'FileText',
+        },
+      ],
+    },
+    {
+      title: 'PRODUCT HUB',
+      icon: 'Package',
+      items: [
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
+        { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
+      ],
+    },
   ],
 
   SALES: [
+    {
+      title: 'DATABASE',
+      icon: 'Database',
+      items: [
+        {
+          label: 'Database Prospek',
+          href: '/database-prospek',
+          icon: 'DatabaseZap',
+        },
+        {
+          label: 'Database Tracking',
+          href: '/database-tracking',
+          icon: 'Database',
+        },
+      ],
+    },
     {
       title: 'VISIT',
       icon: 'CalendarCheck',
@@ -422,6 +551,48 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       ],
     },
     {
+      title: 'E-PROCUREMENT',
+      icon: 'ShoppingCart',
+      items: [
+        {
+          label: 'Form E-Procurement',
+          href: '/e-procurement',
+          icon: 'FilePlus',
+        },
+        {
+          label: 'Tracking E-Procurement',
+          href: '/rekapitulasi-Eproc',
+          icon: 'PieChart',
+        },
+      ],
+    },
+    {
+      title: 'KONTRAK',
+      icon: 'FileSignature',
+      items: [
+        {
+          label: 'Dokumentasi Project',
+          href: '/dokumentasi-project',
+          icon: 'FileText',
+        },
+      ],
+    },
+    {
+      title: 'PRODUCT HUB',
+      icon: 'Package',
+      items: [
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
+        { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
+      ],
+    },
+  ],
+
+  'ADMIN SALES': [
+    {
       title: 'DATABASE',
       icon: 'Database',
       items: [
@@ -438,25 +609,6 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       ],
     },
     {
-      title: 'E-PROCUREMENT',
-      icon: 'ShoppingCart',
-      items: [
-        {
-          label: 'Form E-Procurement',
-          href: '/e-procurement',
-          icon: 'FilePlus',
-        },
-        {
-          label: 'Tracking E-Procurement',
-          href: '/rekapitulasi-Eproc',
-          icon: 'PieChart',
-        },
-      ],
-    },
-  ],
-
-  'ADMIN SALES': [
-    {
       title: 'VISIT',
       icon: 'CalendarCheck',
       items: [
@@ -472,7 +624,7 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
           icon: 'BarChart3',
         },
         {
-          label: 'Sales Report System',
+          label: 'Submit Plan',
           href: '/sales-report-system',
           icon: 'FileText',
         },
@@ -494,22 +646,6 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       ],
     },
     {
-      title: 'DATABASE',
-      icon: 'Database',
-      items: [
-        {
-          label: 'Database Prospek',
-          href: '/database-prospek',
-          icon: 'DatabaseZap',
-        },
-        {
-          label: 'Database Tracking',
-          href: '/database-tracking',
-          icon: 'Database',
-        },
-      ],
-    },
-    {
       title: 'E-PROCUREMENT',
       icon: 'ShoppingCart',
       items: [
@@ -523,6 +659,29 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
           href: '/rekapitulasi-Eproc',
           icon: 'PieChart',
         },
+      ],
+    },
+    {
+      title: 'KONTRAK',
+      icon: 'FileSignature',
+      items: [
+        {
+          label: 'Dokumentasi Project',
+          href: '/dokumentasi-project',
+          icon: 'FileText',
+        },
+      ],
+    },
+    {
+      title: 'PRODUCT HUB',
+      icon: 'Package',
+      items: [
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
+        { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
       ],
     },
   ],

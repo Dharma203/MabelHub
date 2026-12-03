@@ -1,12 +1,25 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertAdminOrSuperadmin } from "@/lib/auth-server";
+import {
+  CONTRACT_SORT,
+  LEGACY_LIMIT,
+  buildContractFilter,
+  clampPage,
+  parseContractQuery,
+  parsePagination,
+  totalPagesOf,
+} from "@/lib/contract-query";
+import { todayString } from "@/lib/contract-status";
+import { CONTRACTS_COL, loadFacets, withDokSales } from "@/lib/contracts-data";
 
 const DB_NAME = getDbName();
-const COL_NAME = "contracts";
+const COL_NAME = CONTRACTS_COL;
+
+export const dynamic = "force-dynamic";
 
 declare global {
-  // eslint-disable-next-line no-var
+   
   var __contracts_indexes_promise: Promise<void> | undefined;
 }
 
@@ -18,34 +31,82 @@ async function ensureIndexes(db: any) {
       await col.createIndex({ perusahaan: 1 });
       await col.createIndex({ tanggalBerakhirKontrak: 1 });
       await col.createIndex({ createdAt: -1 });
+      // Urutan stabil untuk paginasi + kolom yang dipakai filter di server
+      await col.createIndex({ createdAt: -1, nomorKontrak: 1 });
+      await col.createIndex({ tanggalKontrak: 1 });
+      await col.createIndex({ marketing: 1 });
+      await col.createIndex({ pic: 1 });
+      await col.createIndex({ bendera: 1 });
     })();
   }
   await global.__contracts_indexes_promise;
 }
 
+const NO_STORE = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+  Pragma: "no-cache",
+  Expires: "0",
+};
+
+/**
+ * Dua mode:
+ *  - Tanpa `page`/`pageSize`  -> mode lama: maks. 500 baris terbaru, `{ data }`.
+ *    Dipertahankan karena halaman Data Project & Dokumentasi Project masih memakainya.
+ *  - Dengan `page`/`pageSize` -> filter, pencarian, dan paginasi dikerjakan di database:
+ *    `{ data, pagination }`, plus `facets` & `totalAll` bila `facets=1`.
+ *
+ * Filter (opsional, keduanya mode): perusahaan, q, dateFrom, dateTo, marketing, bendera,
+ * pic, status (AKTIF|SEGERA_BERAKHIR|KEDALUWARSA), jenis (UTAMA|PERPANJANGAN|ADENDUM).
+ */
 export async function GET(req: Request) {
   const gate = assertAdminOrSuperadmin(req);
   if (!gate.ok)
     return NextResponse.json({ error: gate.error }, { status: gate.status });
 
   const { searchParams } = new URL(req.url);
-  const perusahaan = searchParams.get("perusahaan") || "";
+  const query = parseContractQuery(searchParams);
+  const paging = parsePagination(searchParams);
+  const filter = buildContractFilter(query, todayString());
 
   const client = await clientPromise;
   const db = client.db(DB_NAME);
   await ensureIndexes(db);
+  const col = db.collection(COL_NAME);
 
-  const filter: any = {};
-  if (perusahaan) filter.perusahaan = perusahaan;
+  if (!paging) {
+    const items = await col
+      .find(filter, { projection: { _id: 0 } })
+      .sort(CONTRACT_SORT)
+      .limit(LEGACY_LIMIT)
+      .toArray();
+    return NextResponse.json({ data: await withDokSales(db, items) }, { headers: NO_STORE });
+  }
 
-  const items = await db
-    .collection(COL_NAME)
+  const total = await col.countDocuments(filter);
+  const page = clampPage(paging.page, total, paging.pageSize);
+  const items = await col
     .find(filter, { projection: { _id: 0 } })
-    .sort({ createdAt: -1 })
-    .limit(500)
+    .sort(CONTRACT_SORT)
+    .skip((page - 1) * paging.pageSize)
+    .limit(paging.pageSize)
     .toArray();
 
-  return NextResponse.json({ data: items });
+  const data = await withDokSales(db, items);
+
+  const body: Record<string, unknown> = {
+    data,
+    pagination: {
+      page,
+      pageSize: paging.pageSize,
+      total,
+      totalPages: totalPagesOf(total, paging.pageSize),
+    },
+  };
+  if (searchParams.get("facets") === "1") {
+    Object.assign(body, await loadFacets(db, query.perusahaan));
+  }
+
+  return NextResponse.json(body, { headers: NO_STORE });
 }
 
 export async function POST(req: Request) {
@@ -59,6 +120,23 @@ export async function POST(req: Request) {
   if (!nomorKontrak) {
     return NextResponse.json(
       { error: "Nomor Kontrak wajib diisi" },
+      { status: 400 },
+    );
+  }
+
+  const tanggalKontrak = String(body.tanggalKontrak ?? "").trim();
+  const tanggalBerakhirKontrak = String(body.tanggalBerakhirKontrak ?? "").trim();
+  if (tanggalKontrak && tanggalBerakhirKontrak && tanggalBerakhirKontrak < tanggalKontrak) {
+    return NextResponse.json(
+      { error: "Tanggal Berakhir harus lebih besar atau sama dengan Tanggal Kontrak" },
+      { status: 400 },
+    );
+  }
+
+  const nominalKontrak = Number(body.nominalKontrak) || 0;
+  if (nominalKontrak < 0) {
+    return NextResponse.json(
+      { error: "Nominal Kontrak tidak boleh bernilai negatif" },
       { status: 400 },
     );
   }
@@ -103,6 +181,8 @@ export async function POST(req: Request) {
     catatan: String(body.catatan ?? "").trim(),
     pic: String(body.pic ?? "").trim(),
     tanggalBerakhirKontrak: String(body.tanggalBerakhirKontrak ?? "").trim(),
+    status: String(body.status ?? "PENAGIHAN").trim(),
+    dokSales: String(body.dokSales ?? "Belum Upload").trim(),
 
     // Penagihan (embedded, one per contract)
     penagihan: {
@@ -110,6 +190,35 @@ export async function POST(req: Request) {
       tanggalBerakhir: String(body.penagihan?.tanggalBerakhir ?? "").trim(),
       nominalPenagihan: Number(body.penagihan?.nominalPenagihan) || 0,
     },
+
+    pembayaran: Array.isArray(body.pembayaran)
+      ? body.pembayaran.map((p: any) => ({
+          id: String(p.id || `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
+          tanggal: String(p.tanggal ?? "").trim(),
+          jumlah: Number(p.jumlah) || 0,
+          keterangan: String(p.keterangan ?? "").trim(),
+          createdAt: now,
+          createdBy: gate.session.fullName || gate.session.username || "Admin",
+        }))
+      : [],
+
+    history: [
+      {
+        id: `hist_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        at: now,
+        by: gate.session.fullName || gate.session.username || "Admin",
+        role: gate.session.role || "ADMIN",
+        action: "CREATE",
+        changes: [
+          {
+            field: "nomorKontrak",
+            label: "Pembuatan Kontrak",
+            oldValue: "-",
+            newValue: nomorKontrak,
+          },
+        ],
+      },
+    ],
 
     createdAt: now,
     updatedAt: now,

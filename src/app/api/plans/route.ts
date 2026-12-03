@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 
@@ -5,7 +6,7 @@ export async function POST(req: Request) {
   const body = await req.json();
 
   const client = await clientPromise;
-  const db = client.db("MabelHub");
+  const db = client.db(getDbName());
 
   const doc = {
     tanggal_plan: body.tanggal_plan ? new Date(body.tanggal_plan) : null,
