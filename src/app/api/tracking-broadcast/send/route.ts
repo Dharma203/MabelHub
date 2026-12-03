@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import clientPromise from "@/lib/mongodb";
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
         }
 
         const client = await clientPromise
-        const db = client.db("MabelHub")
+        const db = client.db(getDbName())
         const col = db.collection("tracking_broadcast")
 
         const now = new Date()

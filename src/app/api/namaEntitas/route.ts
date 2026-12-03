@@ -1,3 +1,4 @@
+import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/mongodb'
 
@@ -11,7 +12,7 @@ export async function GET(req: Request) {
     }
 
     const client = await clientPromise
-    const db = client.db('MabelHub')
+    const db = client.db(getDbName())
     const col = db.collection('database_b2b')
 
     // Cari nama_perusahaan yang mengandung kata kunci, case-insensitive
