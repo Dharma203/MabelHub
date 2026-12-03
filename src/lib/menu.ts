@@ -1,10 +1,5 @@
-export type Role =
-  | 'SUPERADMIN'
-  | 'ADMIN'
-  | 'LEADER'
-  | 'SALES'
-  | 'TELEMARKETING'
-  | 'ADMIN SALES'
+import type { Role } from '@/lib/roles'
+export type { Role }
 
 export type MenuItem = {
   label: string
@@ -20,6 +15,10 @@ export type MenuSection = {
 }
 
 export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
+  LEADER_PROJECT: [],
+  ADMIN_SPECIALIST: [],
+  ADMIN_PROCUREMENT: [],
+  PURCHASING: [],
   SUPERADMIN: [
     {
       title: 'TELEMARKETING',
@@ -75,7 +74,7 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
           label: 'Tracking',
           href: '/tracking',
           icon: 'BarChart',
-        }
+        },
       ],
     },
     {
@@ -201,9 +200,21 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       title: 'PRODUCT HUB',
       icon: 'Package',
       items: [
-        { label: 'Katalog Produk', href: '/katalog-produk', icon: 'ShoppingBag' },
-        { label: 'Kelola Katalog', href: '/katalog-produk/kelola', icon: 'SlidersHorizontal' },
-        { label: 'Tambah Produk', href: '/katalog-produk/tambah', icon: 'PlusSquare' },
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
+        {
+          label: 'Kelola Katalog',
+          href: '/katalog-produk/kelola',
+          icon: 'SlidersHorizontal',
+        },
+        {
+          label: 'Tambah Produk',
+          href: '/katalog-produk/tambah',
+          icon: 'PlusSquare',
+        },
         { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
       ],
     },
@@ -264,7 +275,11 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       title: 'PRODUCT HUB',
       icon: 'Package',
       items: [
-        { label: 'Katalog Produk', href: '/katalog-produk', icon: 'ShoppingBag' },
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
         { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
       ],
     },
@@ -348,9 +363,21 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       title: 'PRODUCT HUB',
       icon: 'Package',
       items: [
-        { label: 'Katalog Produk', href: '/katalog-produk', icon: 'ShoppingBag' },
-        { label: 'Kelola Katalog', href: '/katalog-produk/kelola', icon: 'SlidersHorizontal' },
-        { label: 'Tambah Produk', href: '/katalog-produk/tambah', icon: 'PlusSquare' },
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
+        {
+          label: 'Kelola Katalog',
+          href: '/katalog-produk/kelola',
+          icon: 'SlidersHorizontal',
+        },
+        {
+          label: 'Tambah Produk',
+          href: '/katalog-produk/tambah',
+          icon: 'PlusSquare',
+        },
         { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
       ],
     },
@@ -464,7 +491,11 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       title: 'PRODUCT HUB',
       icon: 'Package',
       items: [
-        { label: 'Katalog Produk', href: '/katalog-produk', icon: 'ShoppingBag' },
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
         { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
       ],
     },
@@ -550,7 +581,11 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       title: 'PRODUCT HUB',
       icon: 'Package',
       items: [
-        { label: 'Katalog Produk', href: '/katalog-produk', icon: 'ShoppingBag' },
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
         { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
       ],
     },
@@ -641,7 +676,11 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
       title: 'PRODUCT HUB',
       icon: 'Package',
       items: [
-        { label: 'Katalog Produk', href: '/katalog-produk', icon: 'ShoppingBag' },
+        {
+          label: 'Katalog Produk',
+          href: '/katalog-produk',
+          icon: 'ShoppingBag',
+        },
         { label: 'Dokumen Produk', href: '/produk', icon: 'FileText' },
       ],
     },

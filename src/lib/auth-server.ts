@@ -1,59 +1,59 @@
-import { verifySession, type SessionPayload } from "@/lib/jwt";
+import { verifySession, type SessionPayload } from '@/lib/jwt'
+import { Role } from '@/lib/roles'
 
 function getTokenFromReq(req: Request) {
-  const cookie = req.headers.get("cookie") || "";
-  const match = cookie.match(/(?:^|;\s*)session=([^;]+)/);
-  return match?.[1] ? decodeURIComponent(match[1]) : "";
+  const cookie = req.headers.get('cookie') || ''
+  const match = cookie.match(/(?:^|;\s*)session=([^;]+)/)
+  return match?.[1] ? decodeURIComponent(match[1]) : ''
 }
 
 export function getSession(req: Request): SessionPayload | null {
-  const token = getTokenFromReq(req);
-  if (!token) return null;
-  return verifySession(token);
+  const token = getTokenFromReq(req)
+  if (!token) return null
+  return verifySession(token)
 }
 
 export function assertLoggedIn(req: Request) {
-  const session = getSession(req);
+  const session = getSession(req)
   if (!session) {
-    return { ok: false as const, status: 401, error: "UNAUTHORIZED" };
+    return { ok: false as const, status: 401, error: 'UNAUTHORIZED' }
   }
-  return { ok: true as const, session };
+  return { ok: true as const, session }
+}
+
+export function assertRole(
+  req: Request,
+  allowed: readonly Role[],
+  message?: string,
+) {
+  const auth = assertLoggedIn(req)
+  if (!auth.ok) return auth
+  if (!allowed.includes(auth.session.role)) {
+    return {
+      ok: false as const,
+      status: 403,
+      error: message ?? `FORBIDDEN: ${allowed.join('/')} only`,
+    }
+  }
+  return auth
 }
 
 export function assertSuperadmin(req: Request) {
-  const auth = assertLoggedIn(req);
-  if (!auth.ok) return auth;
-
-  if (auth.session.role !== "SUPERADMIN") {
-    return {
-      ok: false as const,
-      status: 403,
-      error: "FORBIDDEN: SUPERADMIN only",
-    };
-  }
-  return auth;
+  return assertRole(req, ['SUPERADMIN'], 'FORBIDDEN: SUPERADMIN only')
 }
 
 export function assertAdminOrSuperadmin(req: Request) {
-  const auth = assertLoggedIn(req);
-  if (!auth.ok) return auth;
-
-  if (auth.session.role !== "SUPERADMIN" && auth.session.role !== "ADMIN" && auth.session.role !== "ADMIN SALES") {
-    return { ok: false as const, status: 403, error: "ADMIN/SUPERADMIN only" };
-  }
-  return auth;
+  return assertRole(
+    req,
+    ['SUPERADMIN', 'ADMIN', 'ADMIN SALES'],
+    'ADMIN/SUPERADMIN only',
+  )
 }
 
 export function assertLeaderOrSales(req: Request) {
-  const auth = assertLoggedIn(req);
-  if (!auth.ok) return auth;
-
-  if (auth.session.role !== "LEADER" && auth.session.role !== "SALES" && auth.session.role !== "ADMIN SALES") {
-    return {
-      ok: false as const,
-      status: 403,
-      error: "LEADER/SALES/ADMIN SALES only",
-    };
-  }
-  return auth;
+  return assertRole(
+    req,
+    ['LEADER', 'SALES', 'ADMIN SALES'],
+    'LEADER/SALES/ADMIN SALES only',
+  )
 }

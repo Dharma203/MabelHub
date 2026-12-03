@@ -2,21 +2,35 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { jwtVerify } from 'jose'
 
-const PUBLIC_PATHS = ['/', '/api/auth/login', '/api/download']
+const PUBLIC_PATHS = ['/', '/api/auth/login']
 
 // Pola untuk mencocokkan file statis di folder public (gambar, ikon, dokumen, dll.)
 const PUBLIC_FILE_PATTERN = /\.(?:png|jpg|jpeg|gif|svg|webp|ico|xlsx|xls|csv)$/i
 
-async function hasValidSession(token: string | undefined): Promise<boolean> {
+const NEW_ROLES = new Set([
+  'LEADER_PROJECT',
+  'ADMIN_SPECIALIST',
+  'ADMIN_PROCUREMENT',
+  'PURCHASING',
+])
+
+// Tambahkan prefix API modul baru di sini saat modulnya selesai dibangun
+const NEW_ROLE_API_ALLOW = ['/api/auth/', '/api/notifications']
+
+async function readSession(
+  token: string | undefined,
+): Promise<{ role?: string } | null> {
   const secret = process.env.JWT_SECRET
-  if (!token || !secret) return false
+  if (!token || !secret) return null
   try {
-    await jwtVerify(token, new TextEncoder().encode(secret), {
-      algorithms: ['HS256'],
-    })
-    return true
+    const { payload } = await jwtVerify(
+      token,
+      new TextEncoder().encode(secret),
+      { algorithms: ['HS256'] },
+    )
+    return { role: typeof payload.role === 'string' ? payload.role : undefined }
   } catch {
-    return false
+    return null
   }
 }
 
@@ -36,21 +50,27 @@ export async function middleware(req: NextRequest) {
   // allow auth endpoints
   if (pathname.startsWith('/api/auth/')) return NextResponse.next()
 
-  const token = req.cookies.get('session')?.value
+  const session = await readSession(req.cookies.get('session')?.value)
 
   // protect all app pages + api
-  if (!(await hasValidSession(token))) {
-    // If it's an API route, return 401 JSON instead of redirecting
-    // This prevents "Unexpected token '<', <!DOCTYPE..." errors in the frontend
+  if (!session) {
+    // API: balas 401 JSON, bukan redirect, supaya frontend tidak menerima HTML
     if (pathname.startsWith('/api/')) {
-      return NextResponse.json(
-        { error: 'Unauthorized: Missing session token' },
-        { status: 401 },
-      )
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     const url = req.nextUrl.clone()
     url.pathname = '/'
     return NextResponse.redirect(url)
+  }
+
+  // role baru: hanya boleh API tertentu sampai modulnya dibangun
+  if (
+    pathname.startsWith('/api/') &&
+    session.role &&
+    NEW_ROLES.has(session.role) &&
+    !NEW_ROLE_API_ALLOW.some((p) => pathname.startsWith(p))
+  ) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
   return NextResponse.next()
