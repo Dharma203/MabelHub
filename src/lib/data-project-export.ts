@@ -11,7 +11,9 @@ export type ProjectContractExportItem = {
   tanggalBerakhirKontrak?: string;
   nominalKontrak?: number;
   biayaLainnya?: number;
+  biayaLainnyaItems?: Array<{ jumlah: number }>;
   pajak?: number;
+  pajakItems?: Array<{ jumlah: number }>;
   statusBuktiPotong?: string;
   marketing?: string;
   pic?: string;
@@ -132,25 +134,35 @@ export const DATA_PROJECT_COLUMNS: ColumnDef[] = [
     header: "Biaya Lainnya (Rp)",
     width: 20,
     kind: "money",
-    getValue: (item) => Number(item.biayaLainnya) || 0,
+    getValue: (item) =>
+      Array.isArray(item.biayaLainnyaItems)
+        ? item.biayaLainnyaItems.reduce((sum, p) => sum + (Number(p.jumlah) || 0), 0)
+        : Number(item.biayaLainnya) || 0,
   },
   {
     header: "Pajak (Rp)",
     width: 20,
     kind: "money",
-    getValue: (item) => Number(item.pajak) || 0,
+    getValue: (item) =>
+      Array.isArray(item.pajakItems)
+        ? item.pajakItems.reduce((sum, p) => sum + (Number(p.jumlah) || 0), 0)
+        : Number(item.pajak) || 0,
   },
   {
     header: "Bukti Potong Pajak",
     width: 20,
     kind: "center",
     getValue: (item) => {
-      const p = Number(item.pajak) || 0;
+      const p = Array.isArray(item.pajakItems)
+        ? item.pajakItems.reduce((sum, x) => sum + (Number(x.jumlah) || 0), 0)
+        : Number(item.pajak) || 0;
       if (p <= 0) return "-";
       return item.statusBuktiPotong || "Belum Diterima";
     },
     getStyle: (item) => {
-      const p = Number(item.pajak) || 0;
+      const p = Array.isArray(item.pajakItems)
+        ? item.pajakItems.reduce((sum, x) => sum + (Number(x.jumlah) || 0), 0)
+        : Number(item.pajak) || 0;
       if (p <= 0) return undefined;
       const bp = item.statusBuktiPotong || "Belum Diterima";
       if (bp === "Sudah Diterima") {

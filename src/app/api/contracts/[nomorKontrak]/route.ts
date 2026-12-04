@@ -198,16 +198,35 @@ export async function PUT(
     };
   }
 
-  // Update pembayaran (embedded array)
-  if (body.pembayaran !== undefined && Array.isArray(body.pembayaran)) {
-    setPayload.pembayaran = body.pembayaran.map((p: any) => ({
-      id: String(p.id || `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
+  const adminName = gate.session.fullName || gate.session.username || "Admin";
+  const adminRole = gate.session.role || "ADMIN";
+
+  const normalizeItems = (arr: any[], prefix: string) =>
+    arr.map((p: any) => ({
+      id: String(p.id || `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
       tanggal: String(p.tanggal ?? "").trim(),
       jumlah: Number(p.jumlah) || 0,
       keterangan: String(p.keterangan ?? "").trim(),
       createdAt: p.createdAt ? new Date(p.createdAt) : now,
-      createdBy: String(p.createdBy || gate.session.fullName || gate.session.username || "Admin"),
+      createdBy: String(p.createdBy || adminName),
     }));
+
+  const normalizeAudits = (arr: any[]) =>
+    arr.map((a: any) => ({
+      id: String(a.id || `audit_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
+      action: String(a.action || "EDIT"),
+      paymentId: String(a.paymentId || ""),
+      tanggal: a.tanggal ? new Date(a.tanggal) : now,
+      user: String(a.user || adminName),
+      role: String(a.role || adminRole),
+      oldData: a.oldData || {},
+      newData: a.newData || undefined,
+      reason: a.reason ? String(a.reason).trim() : undefined,
+    }));
+
+  // Update pembayaran (embedded array)
+  if (body.pembayaran !== undefined && Array.isArray(body.pembayaran)) {
+    setPayload.pembayaran = normalizeItems(body.pembayaran, "pay");
 
     // Validasi: total pembayaran tidak boleh melebihi nominal kontrak
     const effectiveNominalForValidation = setPayload.nominalKontrak !== undefined
@@ -232,17 +251,43 @@ export async function PUT(
 
   // Update audit log pembayaran
   if (body.pembayaranAudit !== undefined && Array.isArray(body.pembayaranAudit)) {
-    setPayload.pembayaranAudit = body.pembayaranAudit.map((a: any) => ({
-      id: String(a.id || `audit_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
-      action: String(a.action || "EDIT"),
-      paymentId: String(a.paymentId || ""),
-      tanggal: a.tanggal ? new Date(a.tanggal) : now,
-      user: String(a.user || gate.session.fullName || gate.session.username || "Admin"),
-      role: String(a.role || gate.session.role || "ADMIN"),
-      oldData: a.oldData || {},
-      newData: a.newData || undefined,
-      reason: a.reason ? String(a.reason).trim() : undefined,
-    }));
+    setPayload.pembayaranAudit = normalizeAudits(body.pembayaranAudit);
+  }
+
+  // Update biayaLainnyaItems & pajakItems (pencatatan rincian biaya lainnya & pajak)
+  for (const cfg of [
+    {
+      itemsKey: "biayaLainnyaItems",
+      auditKey: "biayaLainnyaAudit",
+      totalKey: "biayaLainnya",
+      prefix: "biaya",
+      label: "Biaya Lainnya",
+    },
+    {
+      itemsKey: "pajakItems",
+      auditKey: "pajakAudit",
+      totalKey: "pajak",
+      prefix: "pjk",
+      label: "Pajak",
+    },
+  ] as const) {
+    if (body[cfg.itemsKey] !== undefined && Array.isArray(body[cfg.itemsKey])) {
+      const normalized = normalizeItems(body[cfg.itemsKey], cfg.prefix);
+      if (normalized.some((item) => item.jumlah < 0)) {
+        return NextResponse.json(
+          { error: `Nominal ${cfg.label.toLowerCase()} tidak boleh bernilai negatif` },
+          { status: 400 },
+        );
+      }
+      setPayload[cfg.itemsKey] = normalized;
+      setPayload[cfg.totalKey] = normalized.reduce(
+        (acc: number, item: any) => acc + (Number(item.jumlah) || 0),
+        0,
+      );
+    }
+    if (body[cfg.auditKey] !== undefined && Array.isArray(body[cfg.auditKey])) {
+      setPayload[cfg.auditKey] = normalizeAudits(body[cfg.auditKey]);
+    }
   }
 
   // Otomatisasi status project (DONE PROJECT / PENAGIHAN / PENDING)
@@ -326,7 +371,22 @@ export async function PUT(
     }
   }
 
-  if (setPayload.biayaLainnya !== undefined) {
+  if (setPayload.biayaLainnyaItems !== undefined) {
+    const oldArr: any[] = Array.isArray(existing.biayaLainnyaItems) ? existing.biayaLainnyaItems : [];
+    const newArr: any[] = setPayload.biayaLainnyaItems;
+    const oldSum = Array.isArray(existing.biayaLainnyaItems)
+      ? oldArr.reduce((acc, p) => acc + (Number(p.jumlah) || 0), 0)
+      : (Number(existing.biayaLainnya) || 0);
+    const newSum = Number(setPayload.biayaLainnya) || 0;
+    if (oldSum !== newSum || oldArr.length !== newArr.length) {
+      changes.push({
+        field: "biayaLainnya",
+        label: "Biaya Lainnya",
+        oldValue: `${oldArr.length} catatan (Total: Rp ${oldSum.toLocaleString("id-ID")})`,
+        newValue: `${newArr.length} catatan (Total: Rp ${newSum.toLocaleString("id-ID")})`,
+      });
+    }
+  } else if (setPayload.biayaLainnya !== undefined) {
     const oldB = Number(existing.biayaLainnya) || 0;
     const newB = Number(setPayload.biayaLainnya) || 0;
     if (oldB !== newB) {
@@ -339,7 +399,22 @@ export async function PUT(
     }
   }
 
-  if (setPayload.pajak !== undefined) {
+  if (setPayload.pajakItems !== undefined) {
+    const oldArr: any[] = Array.isArray(existing.pajakItems) ? existing.pajakItems : [];
+    const newArr: any[] = setPayload.pajakItems;
+    const oldSum = Array.isArray(existing.pajakItems)
+      ? oldArr.reduce((acc, p) => acc + (Number(p.jumlah) || 0), 0)
+      : (Number(existing.pajak) || 0);
+    const newSum = Number(setPayload.pajak) || 0;
+    if (oldSum !== newSum || oldArr.length !== newArr.length) {
+      changes.push({
+        field: "pajak",
+        label: "Pajak",
+        oldValue: `${oldArr.length} catatan (Total: Rp ${oldSum.toLocaleString("id-ID")})`,
+        newValue: `${newArr.length} catatan (Total: Rp ${newSum.toLocaleString("id-ID")})`,
+      });
+    }
+  } else if (setPayload.pajak !== undefined) {
     const oldP = Number(existing.pajak) || 0;
     const newP = Number(setPayload.pajak) || 0;
     if (oldP !== newP) {
@@ -407,8 +482,6 @@ export async function PUT(
       });
     }
   }
-
-  const adminName = gate.session.fullName || gate.session.username || "Admin";
 
   if (setPayload.dokSales !== undefined) {
     if (setPayload.dokSales === "Disetujui" || setPayload.dokSales === "Sudah Upload") {
