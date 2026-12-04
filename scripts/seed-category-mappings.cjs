@@ -12,7 +12,7 @@ function loadEnv(file) {
     if (process.env[m[1]] === undefined) process.env[m[1]] = value;
   }
 }
-const GROUP = ["MEBELER", "ELEKTRONIK", "MAIN_PRODUCT", "OTHER_PRODUCTS"];
+const GROUP = ["MEUBELAIR", "ELEKTRONIK", "MAIN_PRODUCT", "OTHER_PRODUCTS"];
 const toKey = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
 async function main() {
