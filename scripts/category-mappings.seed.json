@@ -1,3 +1,426 @@
-[{ "subKategori": "Uji Coba", "group": "OTHER_PRODUCTS" },
- { "subKategori": "Uji Coba", "group": "MEUBELAIR" } 
+[
+  {
+    "subKategori": "Monitor PC",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "LAPTOP/NOTEBOOK",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "DESKTOP PC",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "PC AIO (ALL IN ONE)",
+    "group": "MAIN_PRODUCT"
+  },
+  {
+    "subKategori": "SERVER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "TABLET",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "SMARTPHONE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "SMARTWATCH",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "SMART TV",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "MONITOR",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "PRINTER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "SCANNER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "PROYEKTOR",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "ROUTER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "MODEM",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "ACCESS POINT",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "SWITCH",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "FIREWALL",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "STORAGE DEVICE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "HARD DRIVE EXTERNAL",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "FLASH DRIVE/USB",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "KEYBOARD",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "MOUSE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "HEADSET",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "SPEAKER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "SOUND SYSTEM",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "MICROPHONE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "WEBCAM",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "UPS (UNINTERRUPTIBLE POWER SUPPLY)",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "POWER BANK",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "CHARGER ADAPTER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "DOCKING STATION",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "COOLING PAD",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "GRAPHIC TABLET",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "DIGITAL PEN",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "VR HEADSET",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "GAME CONSOLE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "SMART HOME DEVICE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "CCTV CAMERA",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "BARCODE SCANNER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "POS TERMINAL",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "NETWORK CABLE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "HDMI CABLE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "AUDIO CABLE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "POWER CABLE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "GENSET (GENERATOR SET)",
+    "group": "MAIN_PRODUCT"
+  },
+  {
+    "subKategori": "PANEL ATS (AUTOMATIC TRANSFER SWITCH)",
+    "group": "MAIN_PRODUCT"
+  },
+  {
+    "subKategori": "STABILIZER",
+    "group": "OTHER_PRODUCTS"
+  },
+  {
+    "subKategori": "INVERTER",
+    "group": "OTHER_PRODUCTS"
+  },
+  {
+    "subKategori": "SOLAR PANEL",
+    "group": "OTHER_PRODUCTS"
+  },
+  {
+    "subKategori": "BATTERY",
+    "group": "OTHER_PRODUCTS"
+  },
+  {
+    "subKategori": "TRANSFORMER",
+    "group": "OTHER_PRODUCTS"
+  },
+  {
+    "subKategori": "ELECTRICAL PANEL",
+    "group": "OTHER_PRODUCTS"
+  },
+  {
+    "subKategori": "CIRCUIT BREAKER",
+    "group": "OTHER_PRODUCTS"
+  },
+  {
+    "subKategori": "ELECTRIC METER",
+    "group": "OTHER_PRODUCTS"
+  },
+  {
+    "subKategori": "AIR CONDITIONER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "REFRIGERATOR",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "MICROWAVE OVEN",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "WASHING MACHINE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "VACUUM CLEANER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "ELECTRIC FAN",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "LED LAMP",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "VIDEOTRON",
+    "group": "MAIN_PRODUCT"
+  },
+  {
+    "subKategori": "VIDEOWALL",
+    "group": "MAIN_PRODUCT"
+  },
+  {
+    "subKategori": "LED DISPLAY PANEL",
+    "group": "MAIN_PRODUCT"
+  },
+  {
+    "subKategori": "INTERACTIVE FLAT PANEL",
+    "group": "MAIN_PRODUCT"
+  },
+  {
+    "subKategori": "SPEAKER PORTABLE",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "PRINTER SCANNER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "MEJA",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "KURSI",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "LEMARI",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "RAK",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "SOFA",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "CABINET",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "TEMPAT TIDUR",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "NAKAS",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA RAPAT",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "KURSI RAPAT",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA KANTOR",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "KURSI KANTOR",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA KOMPUTER",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "KURSI KOMPUTER",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA SAMPING",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA TV",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "RAK BUKU",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA MAKAN",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "KURSI MAKAN",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA BAR",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "KURSI BAR",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "LEMARI ARSIP",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "LEMARI PAKAIAN",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "RAK SEPATU",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA KONSOL",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "KURSI TUNGGU",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "PARTISI KANTOR",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA LIPAT",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA BELAJAR",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "RAK DAPUR",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA RIAS",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "KURSI RIAS",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA TAMU",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "KURSI TAMU",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "MEJA TV RAK",
+    "group": "MEUBELAIR"
+  },
+  {
+    "subKategori": "DISPENSER",
+    "group": "ELEKTRONIK"
+  },
+  {
+    "subKategori": "GLASSBOARD",
+    "group": "OTHER_PRODUCTS"
+  },
+  {
+    "subKategori": "SMART CLASSROOM",
+    "group" : "MAIN_PRODUCT"
+  }
 ]

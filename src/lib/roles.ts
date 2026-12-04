@@ -15,7 +15,7 @@ export const CATEGORY_LABELS: Record<SpecialistCategory, string> = {
   MEUBELAIR: "Meubelair",
   ELEKTRONIK: "Elektronik",
   MAIN_PRODUCT: "Main Product",
-  OTHER_PRODUCT: "Other Product",
+  OTHER_PRODUCTS: "Other Product",
 };
 
 
@@ -44,7 +44,7 @@ export const SPECIALIST_CATEGORIES = [
   "MEUBELAIR",
   "ELEKTRONIK",
   "MAIN_PRODUCT",
-  "OTHER_PRODUCT",
+  "OTHER_PRODUCTS",
 ] as const;
 export type SpecialistCategory = (typeof SPECIALIST_CATEGORIES)[number];
 
