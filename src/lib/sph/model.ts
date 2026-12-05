@@ -3,6 +3,7 @@
 // Belum diimpor oleh modul mana pun, jadi tidak mengubah perilaku aplikasi.
 // Angka bertanda "PLACEHOLDER" menunggu keputusan management sebelum Schema Freeze.
 import type { Role, SpecialistCategory } from "@/lib/roles";
+import { isOffDay, warnIfUncovered } from "@/lib/sph/holidays";
 
 /* ========== Status ========== */
 
@@ -179,20 +180,29 @@ export function computeTax(subtotal: number, tax: { ppnRate: number; dppFactor: 
 /* ========== SLA (jam kerja, WIB) ========== */
 
 export const DEFAULT_TASK_SLA_HOURS = 8; // PLACEHOLDER: target total SPH <= 2 hari, matriks final menunggu keputusan #4
-export const WORKDAY = { startHour: 8, endHour: 17, days: [1, 2, 3, 4, 5] } as const; // PLACEHOLDER; libur nasional belum dihitung
+export const WORKDAY = { startHour: 8, endHour: 17, days: [1, 2, 3, 4, 5] } as const; // PLACEHOLDER; libur nasional dan cuti bersama: lihat holidays.ts
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const WIB = 7 * HOUR;
 
-export function addBusinessHours(start: Date, hours: number, w: { startHour: number; endHour: number; days: readonly number[] } = WORKDAY): Date {
+// Menambah jam kerja ke tanggal mulai. Akhir pekan, libur nasional, dan cuti bersama
+// (sesuai COMPANY_FOLLOWS_CUTI_BERSAMA) dilewati. Pengabaian hari libur bisa diganti lewat isOff.
+export function addBusinessHours(
+  start: Date,
+  hours: number,
+  w: { startHour: number; endHour: number; days: readonly number[] } = WORKDAY,
+  isOff: (dateKey: string) => boolean = (k) => isOffDay(k),
+): Date {
   let t = start.getTime() + WIB; // "waktu dinding" WIB, dibaca lewat getter UTC
   let remaining = hours * HOUR;
   while (remaining > 0) {
     const d = new Date(t);
     const dayStart = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), w.startHour);
     const dayEnd = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), w.endHour);
-    if (!w.days.includes(d.getUTCDay()) || t >= dayEnd) {
+    const dateKey = d.toISOString().slice(0, 10); // tanggal kalender WIB
+    warnIfUncovered(dateKey);
+    if (!w.days.includes(d.getUTCDay()) || isOff(dateKey) || t >= dayEnd) {
       t = dayStart + DAY;
       continue;
     }
