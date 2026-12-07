@@ -172,7 +172,7 @@ export default function Sidebar() {
           ? "Leader"
           : role === "TELEMARKETING"
             ? "Telemarketing"
-            : role === "ADMIN SALES"
+            : role === "ADMIN_SALES"
             ? "Admin Sales"
             : "Sales";
 

@@ -328,9 +328,9 @@ describe('TrackingB2GPage', () => {
     })
   })
 
-  it('allows ADMIN SALES access', async () => {
+  it('allows ADMIN_SALES access', async () => {
     setupFetchMock()
-    renderWithSession('ADMIN SALES')
+    renderWithSession('ADMIN_SALES')
 
     await waitFor(() => {
       expect(screen.getAllByText('Dinas Kesehatan').length).toBeGreaterThanOrEqual(1)

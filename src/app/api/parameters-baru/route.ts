@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import clientPromise from "@/lib/mongodb";
+import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertSuperadmin, assertLoggedIn } from "@/lib/auth-server";
 
-const DB_NAME = "MabelHub";
 const COL_NAME = "ParametersBaru";
 const DOC_ID = "global";
 
@@ -31,7 +30,7 @@ function bad(msg: string, status = 400) {
 
 async function ensureDoc() {
   const client = await clientPromise;
-  const db = client.db(DB_NAME);
+  const db = client.db(getDbName());
   const col = db.collection<any>(COL_NAME);
 
   const existing = await col.findOne({ _id: DOC_ID as any });
@@ -63,7 +62,7 @@ export async function GET(req: Request) {
   if (!gate.ok) return bad(gate.error, gate.status);
 
   const client = await clientPromise;
-  const db = client.db(DB_NAME);
+  const db = client.db(getDbName());
   const col = db.collection<any>(COL_NAME);
 
   const doc = await col.findOne({ _id: DOC_ID as any });

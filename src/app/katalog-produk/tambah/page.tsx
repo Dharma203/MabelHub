@@ -92,6 +92,10 @@ import {
 
   PRODUCT_SPEC_REGISTRY,
 
+  buildRegistryFromMappings,
+
+  type MainCategoryConfig,
+
   KBLI_STORE_LIST,
 
   StockLogItem,
@@ -247,6 +251,42 @@ function TambahProdukContent() {
 
 
   // Form State
+
+  const [registry, setRegistry] = useState<MainCategoryConfig[]>(PRODUCT_SPEC_REGISTRY);
+
+  const registryRef = useRef(registry);
+
+  registryRef.current = registry;
+
+  useEffect(() => {
+
+    if (sessionLoading || !user || (user.role !== "SUPERADMIN" && user.role !== "ADMIN")) return;
+
+    let cancelled = false;
+
+    fetch("/api/category-mappings")
+
+      .then((res) => (res.ok ? res.json() : null))
+
+      .then((json) => {
+
+        if (cancelled || !Array.isArray(json?.data)) return;
+
+        const active = json.data.filter((r: any) => r?.aktif !== false);
+
+        if (active.length > 0) setRegistry(buildRegistryFromMappings(active));
+
+      })
+
+      .catch(() => {});
+
+    return () => {
+
+      cancelled = true;
+
+    };
+
+  }, [sessionLoading, user]);
 
   const [kategoriId, setKategoriId] = useState<string>("elektronik");
 
@@ -418,7 +458,7 @@ function TambahProdukContent() {
 
   const currentMainCat =
 
-    PRODUCT_SPEC_REGISTRY.find((m) => m.id === kategoriId) || PRODUCT_SPEC_REGISTRY[0];
+    registry.find((m) => m.id === kategoriId) || registry[0];
 
   const currentSubCat =
 
@@ -474,11 +514,23 @@ function TambahProdukContent() {
 
 
 
-          const matchedCat = PRODUCT_SPEC_REGISTRY.find(
+          const activeRegistry = registryRef.current;
 
-            (c) => c.name.toLowerCase() === (p.kategori || "").toLowerCase()
+          const pSub = (p.subKategori || "").toLowerCase();
 
-          );
+          const matchedCat =
+
+            activeRegistry.find(
+
+              (c) => c.name.toLowerCase() === (p.kategori || "").toLowerCase()
+
+            ) ||
+
+            activeRegistry.find((c) =>
+
+              c.subcategories.some((s) => s.name.toLowerCase() === pSub)
+
+            );
 
           if (matchedCat) {
 
@@ -488,7 +540,7 @@ function TambahProdukContent() {
 
             const matchedSub = matchedCat.subcategories.find(
 
-              (s) => s.name.toLowerCase() === (p.subKategori || "").toLowerCase()
+              (s) => s.name.toLowerCase() === pSub
 
             );
 
@@ -932,7 +984,7 @@ function TambahProdukContent() {
 
     setKategoriId(newMainId);
 
-    const main = PRODUCT_SPEC_REGISTRY.find((m) => m.id === newMainId);
+    const main = registry.find((m) => m.id === newMainId);
 
     if (main && main.subcategories.length > 0) {
 
@@ -1290,11 +1342,21 @@ function TambahProdukContent() {
 
     // Match category & subcategory
 
-    const matchedCat = PRODUCT_SPEC_REGISTRY.find(
+    const itemSub = item.subKategori.toLowerCase();
 
-      (c) => c.name.toLowerCase() === item.kategori.toLowerCase() || c.id === item.kategori.toLowerCase()
+    const matchedCat =
 
-    );
+      registry.find(
+
+        (c) => c.name.toLowerCase() === item.kategori.toLowerCase() || c.id === item.kategori.toLowerCase()
+
+      ) ||
+
+      registry.find((c) =>
+
+        c.subcategories.some((s) => s.name.toLowerCase() === itemSub || s.id === itemSub)
+
+      );
 
     if (matchedCat) {
 
@@ -1304,7 +1366,7 @@ function TambahProdukContent() {
 
       const matchedSub = matchedCat.subcategories.find(
 
-        (s) => s.name.toLowerCase() === item.subKategori.toLowerCase() || s.id === item.subKategori.toLowerCase()
+        (s) => s.name.toLowerCase() === itemSub || s.id === itemSub
 
       );
 
@@ -2103,7 +2165,7 @@ function TambahProdukContent() {
 
                   type="button"
 
-                  onClick={() => downloadKatalogTemplate()}
+                  onClick={() => downloadKatalogTemplate(undefined, registry)}
 
                   className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold transition-colors cursor-pointer"
 
@@ -2225,7 +2287,7 @@ function TambahProdukContent() {
 
                     >
 
-                      {PRODUCT_SPEC_REGISTRY.map((cat) => (
+                      {registry.map((cat) => (
 
                         <option key={cat.id} value={cat.id}>
 
@@ -2260,6 +2322,8 @@ function TambahProdukContent() {
                       className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none shadow-2xs focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium cursor-pointer pr-9"
 
                     >
+
+                      {/* ponytail: dropdown masih <select> native; plafon ~100 sub-kategori/grup, upgrade: ganti searchable combobox */}
 
                       {currentMainCat.subcategories.map((sub) => (
 
@@ -5728,7 +5792,7 @@ function TambahProdukContent() {
 
                         type="button"
 
-                        onClick={() => downloadKatalogTemplate()}
+                        onClick={() => downloadKatalogTemplate(undefined, registry)}
 
                         className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
 

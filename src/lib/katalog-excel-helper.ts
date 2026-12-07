@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx-js-style";
-import { PRODUCT_SPEC_REGISTRY } from "./katalog-specs";
+import { PRODUCT_SPEC_REGISTRY, type MainCategoryConfig } from "./katalog-specs";
 
 // ─── Header Styling ────────────────────────────────────────────────────────
 const BORDER_THIN = { style: "thin", color: { rgb: "CBD5E1" } };
@@ -68,14 +68,14 @@ export const EXCEL_KATALOG_COLUMNS: ExcelKatalogColumn[] = [
     width: 22,
     required: true,
     sample1: "Elektronik",
-    sample2: "Perabot & Furnitur",
+    sample2: "Meubelair",
   },
   {
     key: "subKategori",
     header: "Sub Kategori",
     width: 22,
     sample1: "Monitor PC",
-    sample2: "Kursi",
+    sample2: "KURSI",
   },
   {
     key: "merek",
@@ -259,7 +259,9 @@ export const EXCEL_KATALOG_COLUMNS: ExcelKatalogColumn[] = [
 ];
 
 // ─── Generate Template Workbook ───────────────────────────────────────────
-export function createKatalogExcelWorkbook(): XLSX.WorkBook {
+export function createKatalogExcelWorkbook(
+  registry: MainCategoryConfig[] = PRODUCT_SPEC_REGISTRY,
+): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
 
   // 1. Sheet 1: Template Produk
@@ -325,7 +327,7 @@ export function createKatalogExcelWorkbook(): XLSX.WorkBook {
     ["Kategori", "Sub Kategori", "Kode KBKI Rekomendasi"],
   ];
 
-  PRODUCT_SPEC_REGISTRY.forEach((cat) => {
+  registry.forEach((cat) => {
     cat.subcategories.forEach((sub) => {
       guideData.push([cat.name, sub.name, sub.kbkiDefault || "-"]);
     });
@@ -363,8 +365,11 @@ export function createKatalogExcelWorkbook(): XLSX.WorkBook {
 }
 
 // ─── Browser Download Helper ──────────────────────────────────────────────
-export function downloadKatalogTemplate(filename = "Template_Tambah_Katalog_Produk.xlsx"): void {
-  const wb = createKatalogExcelWorkbook();
+export function downloadKatalogTemplate(
+  filename = "Template_Tambah_Katalog_Produk.xlsx",
+  registry: MainCategoryConfig[] = PRODUCT_SPEC_REGISTRY,
+): void {
+  const wb = createKatalogExcelWorkbook(registry);
   const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
   const blob = new Blob([wbout], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -485,7 +490,7 @@ export async function parseKatalogExcelFile(file: File): Promise<ParseExcelResul
     };
 
     const namaProduk = cleanString(getVal("namaproduk", "nama", "namabarang", "productname"));
-    const kategori = cleanString(getVal("kategori", "kategoriproduk", "category")) || "Umum & Lainnya";
+    const kategori = cleanString(getVal("kategori", "kategoriproduk", "category")) || "Other Product";
     const subKategori = cleanString(getVal("subkategori", "subkategoriproduk", "subcategory"));
     const merek = cleanString(getVal("merek", "merk", "brand")) || "Tanpa Merek";
     const sku = cleanString(getVal("sku", "kodeproduk", "kodesku"));

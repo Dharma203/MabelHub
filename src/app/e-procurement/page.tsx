@@ -181,7 +181,7 @@ export default function EProcurementRequestPage() {
     user?.role === "LEADER" ||
     user?.role === "SUPERADMIN" ||
     user?.role === "ADMIN" ||
-    user?.role === "ADMIN SALES";
+    user?.role === "ADMIN_SALES";
 
   // Prefill requestor untuk non-leader/superadmin (dan tetap bisa edit manual)
   useEffect(() => {
@@ -231,7 +231,7 @@ export default function EProcurementRequestPage() {
         if (
           user.role === "SUPERADMIN" ||
           user.role === "ADMIN" ||
-          user.role === "ADMIN SALES"
+          user.role === "ADMIN_SALES"
         ) {
           const res = await fetch("/api/users", { cache: "no-store" });
           const j = await res.json().catch(() => ({}));
