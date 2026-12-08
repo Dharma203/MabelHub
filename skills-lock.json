@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "caveman": {
+      "computedHash": "c21d1571b103ee398b17ccdaa3246c2ea306dd7ccd816d1c338b25952be5934a",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "https://raw.githubusercontent.com/JuliusBrussee/caveman/main/skills/caveman/SKILL.md",
+      "sourceType": "download",
+      "sourceUrl": "https://raw.githubusercontent.com/JuliusBrussee/caveman/main/skills/caveman/SKILL.md"
+    }
+  },
+  "version": 2
+}
