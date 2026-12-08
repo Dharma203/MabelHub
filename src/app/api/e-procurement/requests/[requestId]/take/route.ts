@@ -30,20 +30,22 @@ export async function POST(
 
   const now = new Date();
 
-  const result = await db.collection("eproc_requests").findOneAndUpdate(
-    { requestId: rid, takenByAdminId: null }, // 🔒 lock
-    {
-      $set: {
-        takenByAdminId: auth.session.userId,
-        takenByAdminName: auth.session.fullName,
-        takenAt: now,
-        updatedAt: now,
+  // driver mongodb 6 mengembalikan dokumen langsung (bukan { value }); kalau
+  // dibaca `.value`, hasilnya null dan update yang berhasil terlihat gagal.
+  const doc = await db
+    .collection<EProcDoc>("eproc_requests")
+    .findOneAndUpdate(
+      { requestId: rid, takenByAdminId: null }, // 🔒 lock
+      {
+        $set: {
+          takenByAdminId: auth.session.userId,
+          takenByAdminName: auth.session.fullName,
+          takenAt: now,
+          updatedAt: now,
+        },
       },
-    },
-    { returnDocument: "after", projection: { _id: 0 } },
-  );
-
-  const doc = result?.value ?? null;
+      { returnDocument: "after", projection: { _id: 0 } },
+    );
 
   if (!doc) {
     return NextResponse.json(
