@@ -205,7 +205,7 @@ export async function PUT(
   const body = await req.json().catch(() => ({}))
 
   const client = await clientPromise
-  const db = client.db(process.env.MONGODB_DB || 'MabelHub')
+  const db = client.db(getDbName())
   const col = db.collection('VisitActivity')
 
   // Ambil dokumen lengkap untuk cek ownership + data PIC lama
@@ -484,7 +484,7 @@ export async function DELETE(
   }
 
   const client = await clientPromise
-  const db = client.db(process.env.MONGODB_DB || 'MabelHub')
+  const db = client.db(getDbName())
   const col = db.collection('VisitActivity')
 
   const existing = await col.findOne(

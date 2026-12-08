@@ -200,8 +200,7 @@ export async function POST(req: Request) {
     session.role !== "SALES" &&
     session.role !== "LEADER" &&
     session.role !== "SUPERADMIN" &&
-    session.role !== "ADMIN" &&
-    session.role !== "ADMIN SALES"
+    session.role !== "ADMIN"
   ) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
@@ -286,8 +285,7 @@ export async function POST(req: Request) {
 
     if (
       session.role === "SUPERADMIN" ||
-      session.role === "ADMIN" ||
-      session.role === "ADMIN SALES"
+      session.role === "ADMIN"
     ) {
       if (assignedToUserIdRaw !== session.userId) {
         const u = await getUserLite(db, assignedToUserIdRaw);

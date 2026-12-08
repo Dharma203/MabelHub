@@ -282,7 +282,7 @@ function AddPlansContent() {
         user.role === 'LEADER' ||
         user.role === 'ADMIN' ||
         user.role === 'SUPERADMIN' ||
-        user.role === 'ADMIN SALES'
+        user.role === 'ADMIN_SALES'
       if (!ok) router.replace('/')
     }
   }, [sessionLoading, user, router])
@@ -293,7 +293,7 @@ function AddPlansContent() {
       user?.role === 'LEADER' ||
       user?.role === 'SUPERADMIN' ||
       user?.role === 'ADMIN' ||
-      user?.role === 'ADMIN SALES'
+      user?.role === 'ADMIN_SALES'
     )
   }, [user?.role])
 
@@ -327,7 +327,7 @@ function AddPlansContent() {
         } else if (
           user.role === 'SUPERADMIN' ||
           user.role === 'ADMIN' ||
-          user.role === 'ADMIN SALES'
+          user.role === 'ADMIN_SALES'
         ) {
           const res = await fetch('/api/users', { cache: 'no-store' })
           const json = await res.json().catch(() => ({}))

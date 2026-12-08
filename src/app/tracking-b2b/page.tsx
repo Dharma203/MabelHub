@@ -194,7 +194,7 @@ export default function TrackingB2BPage() {
         user.role === 'ADMIN' ||
         user.role === 'LEADER' ||
         user.role === 'SALES' ||
-        user.role === 'ADMIN SALES'
+        user.role === 'ADMIN_SALES'
       if (!ok) router.replace('/')
     }
   }, [sessionLoading, user, router])

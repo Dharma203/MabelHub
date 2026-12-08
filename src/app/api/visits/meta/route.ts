@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import clientPromise from '@/lib/mongodb'
+import clientPromise, { getDbName } from '@/lib/mongodb'
 import { assertLoggedIn } from '@/lib/auth-server'
 import { getVisitAuthMatch } from '@/lib/visit-auth'
 import { normalizeRing } from '@/lib/ring'
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const filterStatsB2B = searchParams.get('filterStatsB2B') === 'true'
 
   const client = await clientPromise
-  const db = client.db(process.env.MONGODB_DB || 'MabelHub')
+  const db = client.db(getDbName())
   const col = db.collection('VisitActivity')
 
   const extraMatch: any = {}

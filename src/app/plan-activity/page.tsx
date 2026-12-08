@@ -657,7 +657,7 @@ export default function PlanActivityPage() {
         user.role === 'LEADER' ||
         user.role === 'ADMIN' ||
         user.role === 'SUPERADMIN' ||
-        user.role === 'ADMIN SALES'
+        user.role === 'ADMIN_SALES'
       if (!ok) router.replace('/')
     }
   }, [sessionLoading, user, router])
