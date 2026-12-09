@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import { readFile } from 'fs/promises'
 import path from 'path'
-import clientPromise from '@/lib/mongodb'
+import clientPromise, { getDbName } from '@/lib/mongodb'
 
 const unavailableImage = () =>
   new NextResponse(
@@ -26,7 +26,7 @@ export async function GET(
   }
 
   const client = await clientPromise
-  const db = client.db(process.env.MONGODB_DB || 'MabelHub')
+  const db = client.db(getDbName())
   const col = db.collection('VisitActivity')
 
   const doc = await col.findOne(

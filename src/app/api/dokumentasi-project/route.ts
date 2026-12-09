@@ -143,7 +143,7 @@ export async function GET(req: Request) {
 
   const usersCol = db.collection("users");
   const salesCount = await usersCol.countDocuments({
-    role: { $in: ["SALES", "LEADER", "ADMIN SALES"] },
+    role: { $in: ["SALES", "LEADER", "ADMIN_SALES"] },
     isActive: true,
   });
 

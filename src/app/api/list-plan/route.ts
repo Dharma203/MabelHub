@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import clientPromise from '@/lib/mongodb'
+import clientPromise, { getDbName } from '@/lib/mongodb'
 import { sumPlanTimSalesTargets } from '@/utils/planTimSales'
 
 const isStringRecord = (
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   if (code) {
     try {
       const client = await clientPromise
-      const db = client.db(process.env.MONGODB_DB || 'MabelHub')
+      const db = client.db(getDbName())
       const plan = await db
         .collection('sales-report-system')
         .find({ code_submit: code })
@@ -59,7 +59,7 @@ export async function GET(req: Request) {
 
   try {
     const client = await clientPromise
-    const db = client.db(process.env.MONGODB_DB || 'MabelHub')
+    const db = client.db(getDbName())
     const plans = await db
       .collection('sales-report-system')
       .find(
@@ -204,7 +204,7 @@ export async function PUT(req: Request) {
 
   try {
     const client = await clientPromise
-    const db = client.db(process.env.MONGODB_DB || 'MabelHub')
+    const db = client.db(getDbName())
     const collection = db.collection('sales-report-system')
     const existing = await collection
       .find({ code_submit: code })

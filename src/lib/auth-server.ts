@@ -45,7 +45,7 @@ export function assertSuperadmin(req: Request) {
 export function assertAdminOrSuperadmin(req: Request) {
   return assertRole(
     req,
-    ['SUPERADMIN', 'ADMIN', 'ADMIN SALES'],
+    ['SUPERADMIN', 'ADMIN'],
     'ADMIN/SUPERADMIN only',
   )
 }
@@ -62,7 +62,7 @@ export function assertEProcAdmin(req: Request) {
 export function assertLeaderOrSales(req: Request) {
   return assertRole(
     req,
-    ['LEADER', 'SALES', 'ADMIN SALES'],
-    'LEADER/SALES/ADMIN SALES only',
+    ['LEADER', 'SALES'],
+    'LEADER/SALES only',
   )
 }

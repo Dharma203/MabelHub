@@ -386,8 +386,7 @@ export async function POST(req: Request) {
 
     if (
       session.role === "SUPERADMIN" ||
-      session.role === "ADMIN" ||
-      session.role === "ADMIN SALES"
+      session.role === "ADMIN"
     ) {
       if (assignedToUserIdRaw !== session.userId) {
         const u = await getUserLite(db, assignedToUserIdRaw);
