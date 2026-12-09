@@ -173,6 +173,11 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
           href: '/data-project',
           icon: 'FolderKanban',
         },
+        {
+          label: 'Data Fee',
+          href: '/data-fee',
+          icon: 'BadgePercent',
+        },
       ],
     },
     {
@@ -331,6 +336,11 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
           label: 'Data Project',
           href: '/data-project',
           icon: 'FolderKanban',
+        },
+        {
+          label: 'Data Fee',
+          href: '/data-fee',
+          icon: 'BadgePercent',
         },
       ],
     },

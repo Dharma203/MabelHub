@@ -97,7 +97,7 @@ export async function PUT(
     "link", "namaFolder", "instansi", "tanggalKontrak",
     "namaPengadaan", "keterangan", "marketing", "bendera",
     "tanggalPenyerahan", "catatan", "pic", "tanggalBerakhirKontrak",
-    "perusahaan", "status", "dokSales", "statusBuktiPotong",
+    "perusahaan", "status", "dokSales", "statusBuktiPotong", "feeNote",
   ];
 
   for (const f of stringFields) {
@@ -164,6 +164,28 @@ export async function PUT(
       );
     }
     setPayload.pajak = p;
+  }
+
+  if (body.feePersen !== undefined) {
+    const fp = Number(body.feePersen) || 0;
+    if (fp < 0 || fp > 100) {
+      return NextResponse.json(
+        { error: "Persentase fee harus berada di antara 0% sampai 100%" },
+        { status: 400 },
+      );
+    }
+    setPayload.feePersen = fp;
+  }
+
+  if (body.feeNominal !== undefined) {
+    const fn = Number(body.feeNominal) || 0;
+    if (fn < 0) {
+      return NextResponse.json(
+        { error: "Nominal fee tidak boleh bernilai negatif" },
+        { status: 400 },
+      );
+    }
+    setPayload.feeNominal = fn;
   }
 
   const tglKontrak = setPayload.tanggalKontrak !== undefined ? setPayload.tanggalKontrak : existing.tanggalKontrak;
@@ -290,6 +312,21 @@ export async function PUT(
     }
   }
 
+  // Update pencatatan pencairan fee sales (feeItems & feeAudit)
+  if (body.feeItems !== undefined && Array.isArray(body.feeItems)) {
+    const normalizedFee = normalizeItems(body.feeItems, "fee");
+    if (normalizedFee.some((item) => item.jumlah < 0)) {
+      return NextResponse.json(
+        { error: "Nominal pencairan fee tidak boleh bernilai negatif" },
+        { status: 400 },
+      );
+    }
+    setPayload.feeItems = normalizedFee;
+  }
+  if (body.feeAudit !== undefined && Array.isArray(body.feeAudit)) {
+    setPayload.feeAudit = normalizeAudits(body.feeAudit);
+  }
+
   // Otomatisasi status project (DONE PROJECT / PENAGIHAN / PENDING)
   const effectiveNominal = setPayload.nominalKontrak !== undefined ? setPayload.nominalKontrak : existing.nominalKontrak;
   const effectivePembayaran = setPayload.pembayaran !== undefined ? setPayload.pembayaran : existing.pembayaran;
@@ -334,6 +371,7 @@ export async function PUT(
     biayaLainnya: "Biaya Lainnya",
     pajak: "Pajak",
     statusBuktiPotong: "Status Bukti Potong Pajak",
+    feeNote: "Catatan Fee",
   };
 
   const changes: {
@@ -479,6 +517,47 @@ export async function PUT(
         label: "Pencatatan Pembayaran",
         oldValue: `${oldArr.length} pembayaran (Total: Rp ${oldSum.toLocaleString("id-ID")})`,
         newValue: `${newArr.length} pembayaran (Total: Rp ${newSum.toLocaleString("id-ID")})`,
+      });
+    }
+  }
+
+  if (setPayload.feePersen !== undefined) {
+    const oldFp = Number(existing.feePersen) || 0;
+    const newFp = Number(setPayload.feePersen) || 0;
+    if (oldFp !== newFp) {
+      changes.push({
+        field: "feePersen",
+        label: "Fee (%)",
+        oldValue: `${oldFp}%`,
+        newValue: `${newFp}%`,
+      });
+    }
+  }
+
+  if (setPayload.feeNominal !== undefined) {
+    const oldFn = Number(existing.feeNominal) || 0;
+    const newFn = Number(setPayload.feeNominal) || 0;
+    if (oldFn !== newFn) {
+      changes.push({
+        field: "feeNominal",
+        label: "Target Fee (Rp)",
+        oldValue: `Rp ${oldFn.toLocaleString("id-ID")}`,
+        newValue: `Rp ${newFn.toLocaleString("id-ID")}`,
+      });
+    }
+  }
+
+  if (setPayload.feeItems !== undefined) {
+    const oldArr: any[] = Array.isArray(existing.feeItems) ? existing.feeItems : [];
+    const newArr: any[] = setPayload.feeItems;
+    const oldSum = oldArr.reduce((acc, p) => acc + (Number(p.jumlah) || 0), 0);
+    const newSum = newArr.reduce((acc, p) => acc + (Number(p.jumlah) || 0), 0);
+    if (oldSum !== newSum || oldArr.length !== newArr.length) {
+      changes.push({
+        field: "feeItems",
+        label: "Pencairan Fee Sales",
+        oldValue: `${oldArr.length} pencairan (Total: Rp ${oldSum.toLocaleString("id-ID")})`,
+        newValue: `${newArr.length} pencairan (Total: Rp ${newSum.toLocaleString("id-ID")})`,
       });
     }
   }

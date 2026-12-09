@@ -281,6 +281,8 @@ function DataProjectContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const perusahaanQuery = searchParams.get("perusahaan") || "";
+  const nomorKontrakQuery = searchParams.get("nomorKontrak") || "";
+  const marketingQuery = searchParams.get("marketing") || "";
   const { user, loading: sessionLoading } = useSession();
 
   const [contracts, setContracts] = useState<Contract[]>([]);
@@ -289,10 +291,10 @@ function DataProjectContent() {
   const [error, setError] = useState("");
 
   // Filters
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(nomorKontrakQuery);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [filterMarketing, setFilterMarketing] = useState("Semua");
+  const [filterMarketing, setFilterMarketing] = useState(marketingQuery || "Semua");
   const [filterBendera, setFilterBendera] = useState("Semua");
   const [filterPic, setFilterPic] = useState("Semua");
   const [filterStatus, setFilterStatus] = useState("Semua");
