@@ -338,8 +338,6 @@ function TambahProdukContent() {
 
   const [hargaModal, setHargaModal] = useState<string>("");
 
-  const [feeAdminPersen, setFeeAdminPersen] = useState<string>("5");
-
   const [grosirList, setGrosirList] = useState<GrosirItem[]>([]);
 
 
@@ -615,8 +613,6 @@ function TambahProdukContent() {
           setHargaProduk(p.hargaProduk ? String(p.hargaProduk) : "");
 
           setHargaModal(p.hargaModal !== undefined ? String(p.hargaModal) : "");
-
-          setFeeAdminPersen(p.feeAdminPersen !== undefined ? String(p.feeAdminPersen) : "5");
 
           setJumlahStok(p.jumlahStok !== undefined ? String(p.jumlahStok) : "");
 
@@ -986,18 +982,6 @@ function TambahProdukContent() {
 
     setSpesifikasiValues((prev) => ({ ...prev, [key]: value }));
 
-    if (key === "merek") {
-
-      if (value.trim()) {
-
-        setAdaMerek(true);
-
-        setMerek(value);
-
-      }
-
-    }
-
   };
 
 
@@ -1008,15 +992,11 @@ function TambahProdukContent() {
 
   const modalNumber = parseFloat(hargaModal) || 0;
 
-  const feePersenNumber = parseFloat(feeAdminPersen) || 0;
-
   const hargaTayang = Math.round(hargaNumber + (hargaNumber * persenPajak) / 100);
-
-  const feeAdminNominal = Math.round((hargaNumber * feePersenNumber) / 100);
 
   const labaKotor = hargaNumber - modalNumber;
 
-  const labaBersih = labaKotor - feeAdminNominal;
+  const labaBersih = labaKotor;
 
   const persenMargin = hargaNumber > 0 ? Math.round((labaBersih / hargaNumber) * 1000) / 10 : 0;
 
@@ -1364,7 +1344,6 @@ function TambahProdukContent() {
       ...prev,
       ...(item.garansi && item.garansi !== "-" ? { garansi: item.garansi } : {}),
       ...(item.kelengkapanProduk && item.kelengkapanProduk !== "-" ? { kelengkapanProduk: item.kelengkapanProduk } : {}),
-      ...(item.merek && item.merek !== "Tanpa Merek" ? { merek: item.merek } : {}),
     }));
 
     if (item.deskripsi) setDeskripsi(item.deskripsi);
@@ -1553,6 +1532,8 @@ function TambahProdukContent() {
 
 
 
+      const { merek: _omittedSpecMerek, ...cleanSpesifikasiDetail } = spesifikasiValues;
+
       const payload = {
 
         namaProduk: namaProduk.trim(),
@@ -1563,7 +1544,7 @@ function TambahProdukContent() {
 
         subKategori: currentSubCat.name,
 
-        merek: adaMerek ? merek.trim() || "Tanpa Merek" : (spesifikasiValues.merek || "Tanpa Merek"),
+        merek: adaMerek ? merek.trim() || "Tanpa Merek" : "Tanpa Merek",
 
         jenisProduk: "Barang",
 
@@ -1625,10 +1606,6 @@ function TambahProdukContent() {
 
         hargaModal: modalNumber,
 
-        feeAdminPersen: feePersenNumber,
-
-        feeAdminNominal,
-
         labaKotor,
 
         labaBersih,
@@ -1657,7 +1634,7 @@ function TambahProdukContent() {
 
         layananTambahan: layananList,
 
-        spesifikasiDetail: spesifikasiValues,
+        spesifikasiDetail: cleanSpesifikasiDetail,
 
         spesifikasiProduk: spesifikasiValues.spesifikasiProduk || namaProduk.trim(),
 
@@ -1768,8 +1745,6 @@ function TambahProdukContent() {
         setHargaProduk("");
 
         setHargaModal("");
-
-        setFeeAdminPersen("5");
 
         setJumlahStok("");
 
@@ -4031,9 +4006,9 @@ function TambahProdukContent() {
 
 
 
-              {/* Input Harga Modal & Harga Tayang & Fee Admin */}
+              {/* Input Harga Modal & Harga Tayang */}
               <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* 1. Harga Modal (HPP) */}
                   <div className="space-y-1.5 p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80">
                     <div className="flex items-center justify-between">
@@ -4088,34 +4063,6 @@ function TambahProdukContent() {
                       />
                     </div>
                   </div>
-
-                  {/* 3. Fee Admin (%) */}
-                  <div className="space-y-1.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        Fee Admin / E-Katalog (%)
-                      </label>
-                      <span className="text-[10px] font-extrabold text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded">
-                        CRM Sinkron
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500">Estimasi potongan fee transaksi / katalog.</p>
-                    <div className="flex items-center w-full rounded-xl border border-slate-300 bg-white overflow-hidden shadow-2xs focus-within:border-slate-600 focus-within:ring-2 focus-within:ring-slate-400/20 transition-all">
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        max="100"
-                        placeholder="5"
-                        value={feeAdminPersen}
-                        onChange={(e) => setFeeAdminPersen(e.target.value)}
-                        className="flex-1 px-3 py-2 text-sm bg-transparent outline-none font-bold text-slate-900"
-                      />
-                      <span className="px-3 py-2 text-xs font-bold text-slate-600 bg-slate-50 border-l border-slate-200">
-                        %
-                      </span>
-                    </div>
-                  </div>
                 </div>
 
                 {/* ── LIVE KALKULATOR PROFIT & MARGIN OTOMATIS (TERLIHAT DI CRM) ── */}
@@ -4132,7 +4079,7 @@ function TambahProdukContent() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     {/* Harga Tayang Final (Inc. PPN) */}
                     <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-xs space-y-0.5">
                       <span className="text-[10px] text-slate-500 font-semibold block uppercase">
@@ -4153,17 +4100,6 @@ function TambahProdukContent() {
                         Rp {modalNumber.toLocaleString("id-ID")}
                       </div>
                       <span className="text-[9px] text-slate-400 block">Dasar perolehan barang</span>
-                    </div>
-
-                    {/* Fee Admin / Katalog */}
-                    <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-xs space-y-0.5">
-                      <span className="text-[10px] text-slate-500 font-semibold block uppercase">
-                        Fee Admin ({feePersenNumber}%)
-                      </span>
-                      <div className="text-sm sm:text-base font-black text-rose-600">
-                        -Rp {feeAdminNominal.toLocaleString("id-ID")}
-                      </div>
-                      <span className="text-[9px] text-slate-400 block">Potongan operasional</span>
                     </div>
 
                     {/* Estimasi Laba Bersih */}

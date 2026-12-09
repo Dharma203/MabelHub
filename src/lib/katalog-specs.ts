@@ -90,7 +90,6 @@ export const PRODUCT_SPEC_REGISTRY: MainCategoryConfig[] = [
         name: "Monitor PC",
         kbkiDefault: "4528100001",
         informasiUtama: [
-          { key: "merek", label: "Merek", placeholder: "Masukkan Merek", required: true },
           { key: "tipe", label: "Tipe", placeholder: "Masukkan Tipe", required: true },
           { key: "ukuranLayar", label: "Ukuran Layar", placeholder: "Masukkan Ukuran Layar", required: true },
           { key: "resolusiLayar", label: "Resolusi Layar", placeholder: "Masukkan Resolusi Layar", required: true },
