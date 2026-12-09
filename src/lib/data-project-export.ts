@@ -21,10 +21,30 @@ export type ProjectContractExportItem = {
   dokSales?: string;
   alasanPenolakan?: string;
   pembayaran?: Array<{
+    id?: string;
     tanggal: string;
     jumlah: number;
     keterangan?: string;
     createdBy?: string;
+  }>;
+  pembayaranAudit?: Array<{
+    id: string;
+    action: "EDIT" | "DELETE" | string;
+    paymentId: string;
+    tanggal: string;
+    user: string;
+    role?: string;
+    oldData: {
+      tanggal: string;
+      jumlah: number;
+      keterangan?: string;
+    };
+    newData?: {
+      tanggal: string;
+      jumlah: number;
+      keterangan?: string;
+    };
+    reason?: string;
   }>;
   dokVerifikasi?: {
     status?: string;
@@ -359,18 +379,127 @@ function formatCell(
   };
 }
 
+function formatAuditTimestamp(d?: string): string {
+  if (!d) return "-";
+  const dt = new Date(d);
+  if (isNaN(dt.getTime())) return String(d);
+  return `${dt.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  })} ${dt.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  })}`;
+}
+
+function buildTerminColumns(maxTermin: number): ColumnDef[] {
+  const cols: ColumnDef[] = [];
+  for (let i = 0; i < maxTermin; i++) {
+    const terminNo = i + 1;
+    cols.push({
+      header: `Termin ${terminNo} (Rp)`,
+      width: 19,
+      kind: "money",
+      getValue: (item) => {
+        const pay = (item.pembayaran || [])[i];
+        return pay ? Number(pay.jumlah) || 0 : null;
+      },
+    });
+    cols.push({
+      header: `Ket. Termin ${terminNo}`,
+      width: 26,
+      kind: "wrap",
+      getValue: (item) => {
+        const pay = (item.pembayaran || [])[i];
+        if (!pay) return "-";
+        const tgl = pay.tanggal || "-";
+        const ket = pay.keterangan ? ` (${pay.keterangan})` : "";
+        return `${tgl}${ket}`;
+      },
+    });
+  }
+  return cols;
+}
+
+const TERMIN_HISTORY_COLUMN: ColumnDef = {
+  header: "History Perubahan Termin",
+  width: 52,
+  kind: "wrap",
+  getValue: (item) => {
+    const audits = item.pembayaranAudit || [];
+    if (audits.length === 0) return "-";
+
+    const pays = item.pembayaran || [];
+    return audits
+      .map((a, idx) => {
+        const terminIdx = pays.findIndex((p) => p.id && p.id === a.paymentId);
+        const terminTag = terminIdx >= 0 ? `Termin ${terminIdx + 1}` : "Termin";
+        const actionLabel = a.action === "DELETE" ? "DIHAPUS" : "DIEDIT";
+        const who = a.user || "Admin";
+        const when = formatAuditTimestamp(a.tanggal);
+        const oldNom = (Number(a.oldData?.jumlah) || 0).toLocaleString("id-ID");
+        const oldKet = a.oldData?.keterangan ? ` (${a.oldData.keterangan})` : "";
+        const oldStr = `${a.oldData?.tanggal || "-"} Rp ${oldNom}${oldKet}`;
+
+        let detail = `[${idx + 1}] ${terminTag} ${actionLabel} (${when} oleh ${who})\nSebelum: ${oldStr}`;
+        if (a.newData) {
+          const newNom = (Number(a.newData.jumlah) || 0).toLocaleString("id-ID");
+          const newKet = a.newData.keterangan ? ` (${a.newData.keterangan})` : "";
+          detail += `\nSesudah: ${a.newData.tanggal || "-"} Rp ${newNom}${newKet}`;
+        }
+        if (a.reason) {
+          detail += `\nAlasan: ${a.reason}`;
+        }
+        return detail;
+      })
+      .join("\n\n");
+  },
+  getStyle: (item) => {
+    if ((item.pembayaranAudit || []).length > 0) {
+      return {
+        font: { color: { rgb: "92400E" } },
+        fill: { patternType: "solid", fgColor: { rgb: "FEF3C7" } },
+      };
+    }
+    return undefined;
+  },
+};
+
 export function buildDataProjectWorkbook(
   items: ProjectContractExportItem[],
   meta: DataProjectExportMeta
 ): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
 
+  // Hitung jumlah termin maksimal & apakah ada history perubahan termin
+  const maxTerminCount = items.reduce(
+    (max, item) => Math.max(max, (item.pembayaran || []).length),
+    0
+  );
+  const hasTerminHistory = items.some(
+    (item) => (item.pembayaranAudit || []).length > 0
+  );
+
+  const terminCols = maxTerminCount > 0 ? buildTerminColumns(maxTerminCount) : [];
+  const rincianIdx = DATA_PROJECT_COLUMNS.findIndex(
+    (c) => c.header === "Rincian Pembayaran Masuk"
+  );
+  const insertAt = rincianIdx >= 0 ? rincianIdx + 1 : DATA_PROJECT_COLUMNS.length;
+
+  const columns: ColumnDef[] = [
+    ...DATA_PROJECT_COLUMNS.slice(0, insertAt),
+    ...terminCols,
+    ...DATA_PROJECT_COLUMNS.slice(insertAt),
+    ...(hasTerminHistory ? [TERMIN_HISTORY_COLUMN] : []),
+  ];
+
   // ─── Sheet 1: Data Project ───
   const ws: XLSX.WorkSheet = {};
-  const lastCol = DATA_PROJECT_COLUMNS.length - 1;
+  const lastCol = columns.length - 1;
 
   // Header Row
-  DATA_PROJECT_COLUMNS.forEach((col, c) => {
+  columns.forEach((col, c) => {
     ws[XLSX.utils.encode_cell({ r: 0, c })] = {
       t: "s",
       v: col.header,
@@ -380,14 +509,22 @@ export function buildDataProjectWorkbook(
 
   // Data Rows
   items.forEach((item, rIdx) => {
-    DATA_PROJECT_COLUMNS.forEach((col, cIdx) => {
+    columns.forEach((col, cIdx) => {
       const val = col.getValue(item, rIdx + 1);
       const style = col.getStyle ? col.getStyle(item) : undefined;
-      ws[XLSX.utils.encode_cell({ r: rIdx + 1, c: cIdx })] = formatCell(
-        col.kind,
-        val,
-        style
-      );
+      if (col.kind === "money" && val === null) {
+        ws[XLSX.utils.encode_cell({ r: rIdx + 1, c: cIdx })] = formatCell(
+          "center",
+          "-",
+          style
+        );
+      } else {
+        ws[XLSX.utils.encode_cell({ r: rIdx + 1, c: cIdx })] = formatCell(
+          col.kind,
+          val,
+          style
+        );
+      }
     });
   });
 
@@ -396,7 +533,7 @@ export function buildDataProjectWorkbook(
     s: { r: 0, c: 0 },
     e: { r: lastRow, c: lastCol },
   });
-  ws["!cols"] = DATA_PROJECT_COLUMNS.map((c) => ({ wch: c.width }));
+  ws["!cols"] = columns.map((c) => ({ wch: c.width }));
   ws["!rows"] = [{ hpt: 30 }]; // header height
   ws["!autofilter"] = { ref: ws["!ref"] };
 
