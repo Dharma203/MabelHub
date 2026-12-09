@@ -1,11 +1,22 @@
 import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
+import {
+  isValidStatusRing,
+  isSwastaKlpd,
+  validateBrandPhotos,
+  validateProductFields,
+} from "@/lib/eproc-product-fields";
+import { persistBrandPhotos } from "@/lib/eproc-brand-photo-storage";
 
+export const runtime = "nodejs";
 type ProductItem = {
   id: string;
   merek: string;
+  kategori?: string;
   subKategori: string;
+  klpd?: string;
   qty: number;
   spesifikasi: string;
   paguPerItem: number | "";
@@ -22,6 +33,8 @@ type EProcDoc = {
   requestId: string;
   requestor: string;
   pemohon: string;
+  klpd?: string;
+  statusRing?: string;
   lokasi: string;
   statusUsulan: string;
   segmen: string;
@@ -30,6 +43,7 @@ type EProcDoc = {
   catatan?: string;
 
   items: ProductItem[];
+  brandPhotos?: Record<string, string>;
 
   createdBy: {
     userId: string;
@@ -83,7 +97,6 @@ async function getLeaderAllowedUserIds(db: any, leaderId: string) {
 }
 
 async function getUserLite(db: any, userId: string) {
-  const { ObjectId } = require("mongodb");
   if (!ObjectId.isValid(userId)) return null;
   const u = await db
     .collection("users")
@@ -133,11 +146,17 @@ export async function GET(
     );
   }
 
+  const klpd =
+    doc.klpd ?? doc.items?.find((item) => item.klpd)?.klpd ?? "";
   return NextResponse.json({
     data: {
       header: {
         requestor: doc.requestor,
         pemohon: doc.pemohon,
+        klpd,
+        statusRing:
+          doc.statusRing ||
+          (isSwastaKlpd(klpd) ? "RING 4" : ""),
         segmen: doc.segmen,
         deadline: doc.deadlineUsulan,
         lokasi: doc.lokasi,
@@ -145,6 +164,7 @@ export async function GET(
         assignedToUserId: doc.assignedTo?.userId ?? doc.createdBy?.userId ?? "",
       },
       items: doc.items ?? [],
+      brandPhotos: doc.brandPhotos ?? {},
       infoId: doc.requestId,
       tanggalSubmit: doc.tanggalSubmit,
     },
@@ -165,6 +185,28 @@ export async function PUT(
   const body = await req.json().catch(() => ({}));
   const header = body?.header ?? {};
   const items: ProductItem[] = Array.isArray(body?.items) ? body.items : [];
+  const klpd = String(header.klpd ?? items.find((item) => item.klpd)?.klpd ?? "").trim();
+  const statusRing = String(header.statusRing ?? "").trim();
+  if (!isValidStatusRing(klpd, statusRing)) {
+    return NextResponse.json(
+      { error: "Status Ring tidak sesuai dengan KLPD" },
+      { status: 400 },
+    );
+  }
+  const productFieldsError = validateProductFields(items, klpd);
+  if (productFieldsError) {
+    return NextResponse.json({ error: productFieldsError }, { status: 400 });
+  }
+  const photoValidation =
+    body?.brandPhotos === undefined
+      ? null
+      : validateBrandPhotos(body.brandPhotos, items);
+  if (photoValidation && !photoValidation.ok) {
+    return NextResponse.json(
+      { error: photoValidation.error },
+      { status: 400 },
+    );
+  }
 
   const requestor = String(header.requestor ?? "").trim();
   const pemohon = String(header.pemohon ?? "").trim();
@@ -305,6 +347,16 @@ export async function PUT(
       `Catatan Header: "${existing.catatan || ""}" -> "${catatan}"`,
     );
   }
+  const previousKlpd =
+    existing.klpd ?? existing.items?.find((item) => item.klpd)?.klpd ?? "";
+  if ((previousKlpd || "") !== klpd) {
+    historyDetails.push(`KLPD: "${previousKlpd || ""}" -> "${klpd}"`);
+  }
+  if ((existing.statusRing || "") !== statusRing) {
+    historyDetails.push(
+      `Status Ring: "${existing.statusRing || ""}" -> "${statusRing}"`,
+    );
+  }
 
   // Items tracking
   const oldItems = existing.items || [];
@@ -330,9 +382,13 @@ export async function PUT(
         const itemChanges = [];
         if (oItem.merek !== nItem.merek)
           itemChanges.push(`Merek ("${oItem.merek}" -> "${nItem.merek}")`);
+        if (oItem.kategori !== nItem.kategori)
+          itemChanges.push(
+            `Grup Kategori ("${oItem.kategori || ""}" -> "${nItem.kategori || ""}")`,
+          );
         if (oItem.subKategori !== nItem.subKategori)
           itemChanges.push(
-            `Kategori ("${oItem.subKategori}" -> "${nItem.subKategori}")`,
+            `Sub-kategori ("${oItem.subKategori}" -> "${nItem.subKategori}")`,
           );
         if (oItem.qty !== nItem.qty)
           itemChanges.push(`Qty (${oItem.qty} -> ${nItem.qty})`);
@@ -350,10 +406,15 @@ export async function PUT(
     }
   });
 
+  const persistedBrandPhotos = photoValidation?.ok
+    ? await persistBrandPhotos(photoValidation.photos, rid)
+    : null;
   const updateDoc: any = {
     $set: {
       requestor,
       pemohon,
+      klpd,
+      statusRing,
       segmen,
       deadlineUsulan,
       lokasi,
@@ -362,6 +423,9 @@ export async function PUT(
       updatedAt: now,
     },
   };
+  if (persistedBrandPhotos) {
+    updateDoc.$set.brandPhotos = persistedBrandPhotos;
+  }
 
   if (historyDetails.length > 0) {
     const actorName = auth.session.fullName || auth.session.username || "User";

@@ -2,13 +2,22 @@ import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { ObjectId } from "mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
+import {
+  isValidStatusRing,
+  validateBrandPhotos,
+  validateProductFields,
+} from "@/lib/eproc-product-fields";
+import { persistBrandPhotos } from "@/lib/eproc-brand-photo-storage";
 
+export const runtime = "nodejs";
 type Segment = "RING 1" | "RING 2" | "RING 3" | "RING 4" | string;
 
 type ProductItem = {
   id: string;
   merek: string;
+  kategori?: string;
   subKategori: string;
+  klpd?: string;
   qty: number;
   spesifikasi: string;
   paguPerItem: number | "";
@@ -33,6 +42,8 @@ type EProcDoc = {
   requestId: string;
   requestor: string;
   pemohon: string;
+  klpd?: string;
+  statusRing?: string;
   lokasi: string;
   segmen: Segment;
   deadlineUsulan: string;
@@ -40,6 +51,7 @@ type EProcDoc = {
   catatan?: string;
 
   items: ProductItem[];
+  brandPhotos?: Record<string, string>;
 
   createdBy: {
     userId: string;
@@ -180,7 +192,7 @@ export async function GET(req: Request) {
   // }
 
   const items = await col
-    .find(filter, { projection: { _id: 0 } })
+    .find(filter, { projection: { _id: 0, brandPhotos: 0 } })
     .sort({ takenAt: -1, createdAt: -1 })
     .limit(500)
     .toArray();
@@ -208,6 +220,25 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const header = body?.header ?? {};
   const items: ProductItem[] = Array.isArray(body?.items) ? body.items : [];
+  const klpd = String(header.klpd ?? items.find((item) => item.klpd)?.klpd ?? "").trim();
+  const statusRing = String(header.statusRing ?? "").trim();
+  if (!isValidStatusRing(klpd, statusRing)) {
+    return NextResponse.json(
+      { error: "Status Ring tidak sesuai dengan KLPD" },
+      { status: 400 },
+    );
+  }
+  const productFieldsError = validateProductFields(items, klpd);
+  if (productFieldsError) {
+    return NextResponse.json({ error: productFieldsError }, { status: 400 });
+  }
+  const photoValidation = validateBrandPhotos(body?.brandPhotos, items);
+  if (!photoValidation.ok) {
+    return NextResponse.json(
+      { error: photoValidation.error },
+      { status: 400 },
+    );
+  }
 
   const requestor = String(header.requestor ?? "").trim();
   const pemohon = String(header.pemohon ?? "").trim();
@@ -317,11 +348,17 @@ export async function POST(req: Request) {
 
   const requestId = makeRequestId();
   const now = new Date();
+  const persistedBrandPhotos = await persistBrandPhotos(
+    photoValidation.photos,
+    requestId,
+  );
 
   const doc: EProcDoc = {
     requestId,
     requestor,
     pemohon,
+    klpd,
+    statusRing,
     lokasi,
     statusUsulan: "masuk",
     segmen,
@@ -330,6 +367,7 @@ export async function POST(req: Request) {
     catatan: catatan || "",
 
     items,
+    brandPhotos: persistedBrandPhotos,
 
     createdBy: {
       userId: session.userId,
@@ -349,5 +387,6 @@ export async function POST(req: Request) {
   };
 
   await db.collection<EProcDoc>("eproc_requests").insertOne(doc);
-  return NextResponse.json({ data: doc }, { status: 201 });
+  const responseDoc = { ...doc };
+  return NextResponse.json({ data: responseDoc }, { status: 201 });
 }

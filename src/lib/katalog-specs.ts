@@ -84,16 +84,22 @@ export interface MainCategoryConfig {
 
 // ─── Categories & Subcategories Specification Registry ─────────────────────────
 const GROUP_ORDER: readonly SpecialistCategory[] = [
-  "ELEKTRONIK",
+  "ELEKTRONIK_HOME_USE",
+  "ELEKTRONIK_OFFICE",
+  "ELEKTRONIK_INSTALASI",
   "MEUBELAIR",
   "MAIN_PRODUCT",
+  "LAINNYA_MAIN_PRODUCT",
   "OTHER_PRODUCTS",
 ];
 
 const GROUP_ID: Record<SpecialistCategory, string> = {
-  ELEKTRONIK: "elektronik",
+  ELEKTRONIK_HOME_USE: "elektronik-home-use",
+  ELEKTRONIK_OFFICE: "elektronik-office",
+  ELEKTRONIK_INSTALASI: "elektronik-instalasi",
   MEUBELAIR: "meubelair",
   MAIN_PRODUCT: "main-product",
+  LAINNYA_MAIN_PRODUCT: "lainnya-main-product",
   OTHER_PRODUCTS: "other-products",
 };
 
@@ -242,39 +248,29 @@ const SPEC_MEJA: SpecPreset = {
 
 // ponytail: sub-kategori di luar preset memakai field spesifikasi generik per grup;
 // jalur upgrade: tambah entri di resolveSpecPreset saat LKPP mewajibkan field khusus untuk sub-kategori tertentu.
+const DEFAULT_GENERAL_SPEC: SpecPreset = {
+    informasiUtama: [
+      { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
+      { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+      { key: "dayaListrik", label: "Daya Listrik", placeholder: "Contoh: 220V / 100W" },
+      {
+        key: "sertifikatTelekomunikasi",
+        label: "Sertifikat Alat Telekomunikasi",
+        type: "select",
+        options: OPTI_SERTIFIKAT_TELEKOMUNIKASI,
+        required: true,
+      },
+      { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+      { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+    ],
+};
+
 const DEFAULT_SPEC_BY_GROUP: Record<SpecialistCategory, SpecPreset> = {
-  ELEKTRONIK: {
-    informasiUtama: [
-      { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
-      { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-      { key: "dayaListrik", label: "Daya Listrik", placeholder: "Contoh: 220V / 100W" },
-      {
-        key: "sertifikatTelekomunikasi",
-        label: "Sertifikat Alat Telekomunikasi",
-        type: "select",
-        options: OPTI_SERTIFIKAT_TELEKOMUNIKASI,
-        required: true,
-      },
-      { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-      { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
-    ],
-  },
-  MAIN_PRODUCT: {
-    informasiUtama: [
-      { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
-      { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-      { key: "dayaListrik", label: "Daya Listrik", placeholder: "Contoh: 220V / 100W" },
-      {
-        key: "sertifikatTelekomunikasi",
-        label: "Sertifikat Alat Telekomunikasi",
-        type: "select",
-        options: OPTI_SERTIFIKAT_TELEKOMUNIKASI,
-        required: true,
-      },
-      { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-      { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
-    ],
-  },
+  ELEKTRONIK_HOME_USE: DEFAULT_GENERAL_SPEC,
+  ELEKTRONIK_OFFICE: DEFAULT_GENERAL_SPEC,
+  ELEKTRONIK_INSTALASI: DEFAULT_GENERAL_SPEC,
+  MAIN_PRODUCT: DEFAULT_GENERAL_SPEC,
+  LAINNYA_MAIN_PRODUCT: DEFAULT_GENERAL_SPEC,
   MEUBELAIR: {
     informasiUtama: [
       { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
@@ -323,9 +319,12 @@ export function buildRegistryFromMappings(
 ): MainCategoryConfig[] {
   const seen = new Set<string>();
   const buckets: Record<SpecialistCategory, SubCategoryConfig[]> = {
-    ELEKTRONIK: [],
+    ELEKTRONIK_HOME_USE: [],
+    ELEKTRONIK_OFFICE: [],
+    ELEKTRONIK_INSTALASI: [],
     MEUBELAIR: [],
     MAIN_PRODUCT: [],
+    LAINNYA_MAIN_PRODUCT: [],
     OTHER_PRODUCTS: [],
   };
 

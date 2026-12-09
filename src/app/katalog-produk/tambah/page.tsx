@@ -288,11 +288,11 @@ function TambahProdukContent() {
 
   }, [sessionLoading, user]);
 
-  const [kategoriId, setKategoriId] = useState<string>("elektronik");
+  const [kategoriId, setKategoriId] = useState<string>("elektronik-office");
 
   const [subKategoriId, setSubKategoriId] = useState<string>("monitor-pc");
 
-  const [kategori, setKategori] = useState<string>("Elektronik");
+  const [kategori, setKategori] = useState<string>("Elektronik - Office");
 
   const [subKategori, setSubKategori] = useState<string>("Monitor PC");
 

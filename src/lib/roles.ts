@@ -11,14 +11,6 @@ export const ROLE_LABELS: Record<Role, string> = {
   PURCHASING: "Purchasing",
 };
 
-export const CATEGORY_LABELS: Record<SpecialistCategory, string> = {
-  MEUBELAIR: "Meubelair",
-  ELEKTRONIK: "Elektronik",
-  MAIN_PRODUCT: "Main Product",
-  OTHER_PRODUCTS: "Other Product",
-};
-
-
 export const ROLES = [
   'SUPERADMIN',
   'ADMIN', // legacy: belum dipetakan (keputusan: dibiarkan dulu)
@@ -42,11 +34,35 @@ export function isRole(value: unknown): value is Role {
 
 export const SPECIALIST_CATEGORIES = [
   "MEUBELAIR",
-  "ELEKTRONIK",
+  "ELEKTRONIK_HOME_USE",
+  "ELEKTRONIK_OFFICE",
+  "ELEKTRONIK_INSTALASI",
   "MAIN_PRODUCT",
+  "LAINNYA_MAIN_PRODUCT",
   "OTHER_PRODUCTS",
 ] as const;
 export type SpecialistCategory = (typeof SPECIALIST_CATEGORIES)[number];
+
+// PIC utama harus tepat pada kategori; cakupan keluarga hanya berlaku untuk PIC backup.
+export const ELEKTRONIK_FAMILY: readonly SpecialistCategory[] = [
+  "ELEKTRONIK_HOME_USE",
+  "ELEKTRONIK_OFFICE",
+  "ELEKTRONIK_INSTALASI",
+];
+
+export function backupFamily(group: SpecialistCategory): readonly SpecialistCategory[] {
+  return ELEKTRONIK_FAMILY.includes(group) ? ELEKTRONIK_FAMILY : [group];
+}
+
+export const CATEGORY_LABELS: Record<SpecialistCategory, string> = {
+  MEUBELAIR: "Meubelair",
+  ELEKTRONIK_HOME_USE: "Elektronik - Home Use",
+  ELEKTRONIK_OFFICE: "Elektronik - Office",
+  ELEKTRONIK_INSTALASI: "Elektronik - Instalasi",
+  MAIN_PRODUCT: "Main Product",
+  LAINNYA_MAIN_PRODUCT: "Lainnya & Main Product",
+  OTHER_PRODUCTS: "Other Products",
+};
 
 export function parseRole(input: unknown): Role | null {
   if (typeof input !== "string") return null;

@@ -1,5 +1,9 @@
 import { ObjectId, type Db } from 'mongodb'
-import { SPECIALIST_CATEGORIES, type SpecialistCategory } from '@/lib/roles'
+import {
+  backupFamily,
+  SPECIALIST_CATEGORIES,
+  type SpecialistCategory,
+} from '@/lib/roles'
 
 export type CategoryMappingDoc = {
   subKategori: string
@@ -70,15 +74,19 @@ export async function checkPics(
         { _id: new ObjectId(id) },
         { projection: { role: 1, isActive: 1, specialistCategories: 1 } },
       )
+    const allowed = label === 'PIC backup' ? backupFamily(group) : [group]
+    const cats: string[] = u?.specialistCategories ?? []
     if (
       !u ||
       u.isActive === false ||
       u.role !== 'ADMIN_SPECIALIST' ||
-      !(u.specialistCategories ?? []).includes(group)
+      !cats.some((c) => allowed.includes(c as SpecialistCategory))
     ) {
+      const scope =
+        allowed.length > 1 ? `salah satu dari ${allowed.join(', ')}` : group
       return {
         ok: false,
-        error: `${label} harus Admin Specialist aktif untuk group ${group}`,
+        error: `${label} harus Admin Specialist aktif untuk grup ${scope}`,
       }
     }
     out.push(id)
