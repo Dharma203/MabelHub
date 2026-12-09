@@ -49,7 +49,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error:
-            'Field wajib: subKategori, group (MEUBELAIR | ELEKTRONIK | MAIN_PRODUCT | OTHER_PRODUCTS)',
+            'Field wajib: subKategori, group (MEUBELAIR | ELEKTRONIK_OFFICE | ELEKTRONIK_HOME_USE | ELEKTRONIK_INSTALASI | MAIN_PRODUCT | OTHER_PRODUCTS)',
         },
         { status: 400 },
       )

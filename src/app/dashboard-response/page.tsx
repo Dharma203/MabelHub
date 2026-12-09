@@ -257,7 +257,7 @@ export default function DashboardResponsePage() {
     if (!sessionLoading) {
       if (!user) {
         router.replace("/");
-      } else if (user.role !== "SUPERADMIN" && user.role !== "ADMIN") {
+      } else if (user.role !== "SUPERADMIN" && user.role !== "ADMIN" && user.role !== "ADMIN_SPECIALIST") {
         router.replace("/dashboard-request");
       }
     }

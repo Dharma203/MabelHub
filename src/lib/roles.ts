@@ -13,7 +13,9 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const CATEGORY_LABELS: Record<SpecialistCategory, string> = {
   MEUBELAIR: "Meubelair",
-  ELEKTRONIK: "Elektronik",
+  ELEKTRONIK_OFFICE: "Elektronik Office",
+  ELEKTRONIK_HOME_USE: "Elektronik Home Use",
+  ELEKTRONIK_INSTALASI: "Elektronik Instalasi",
   MAIN_PRODUCT: "Main Product",
   OTHER_PRODUCTS: "Other Product",
 };
@@ -42,7 +44,9 @@ export function isRole(value: unknown): value is Role {
 
 export const SPECIALIST_CATEGORIES = [
   "MEUBELAIR",
-  "ELEKTRONIK",
+  "ELEKTRONIK_OFFICE",
+  "ELEKTRONIK_HOME_USE",
+  "ELEKTRONIK_INSTALASI",
   "MAIN_PRODUCT",
   "OTHER_PRODUCTS",
 ] as const;

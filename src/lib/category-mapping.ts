@@ -31,6 +31,29 @@ export function ensureCategoryIndexes(db: Db) {
   return indexReady
 }
 
+/** Tambahkan `kategori` (group pemetaan) ke tiap item untuk ditampilkan. */
+export async function withKategori<T extends { subKategori?: string }>(
+  db: Db,
+  items: T[],
+): Promise<Array<T & { kategori: string }>> {
+  const keys = [...new Set(items.map((it) => toKey(it.subKategori ?? "")).filter(Boolean))]
+  const map = new Map<string, string>()
+  if (keys.length > 0) {
+    const docs = await db
+      .collection<CategoryMappingDoc>('category_mappings')
+      .find(
+        { subKategoriKey: { $in: keys }, aktif: true },
+        { projection: { _id: 0, subKategoriKey: 1, group: 1 } },
+      )
+      .toArray()
+    for (const d of docs) map.set(d.subKategoriKey, d.group)
+  }
+  return items.map((it) => ({
+    ...it,
+    kategori: map.get(toKey(it.subKategori ?? "")) ?? "",
+  }))
+}
+
 // dipakai modul auto-split SPH nanti: sub-kategori -> group + pic
 export function findMapping(db: Db, subKategori: string) {
   return db
