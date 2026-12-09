@@ -1,23 +1,15 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
-import { assertAdminOrSuperadmin } from "@/lib/auth-server";
+import { assertEProcAdmin } from "@/lib/auth-server";
+import { claimRequest, scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
+import { specialistScope } from "@/lib/specialist-scope";
 
-type EProcDoc = {
-  requestId: string;
-  takenByAdminId: string | null;
-  takenByAdminName: string | null;
-  takenAt: Date | null;
-};
-
-async function getParams<T>(ctx: { params: T | Promise<T> }) {
-  return await Promise.resolve(ctx.params);
-}
-
+/** Klaim semua kategori request yang ada di cakupan admin dan belum dipegang. */
 export async function POST(
   req: Request,
-  { params } : { params: Promise<{ requestId : string}>}
+  { params }: { params: Promise<{ requestId: string }> },
 ) {
-  const auth = assertAdminOrSuperadmin(req);
+  const auth = assertEProcAdmin(req);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -28,31 +20,18 @@ export async function POST(
   const client = await clientPromise;
   const db = client.db(getDbName());
 
-  const now = new Date();
-
-  // driver mongodb 6 mengembalikan dokumen langsung (bukan { value }); kalau
-  // dibaca `.value`, hasilnya null dan update yang berhasil terlihat gagal.
-  const doc = await db
-    .collection<EProcDoc>("eproc_requests")
-    .findOneAndUpdate(
-      { requestId: rid, takenByAdminId: null }, // 🔒 lock
-      {
-        $set: {
-          takenByAdminId: auth.session.userId,
-          takenByAdminName: auth.session.fullName,
-          takenAt: now,
-          updatedAt: now,
-        },
-      },
-      { returnDocument: "after", projection: { _id: 0 } },
-    );
-
-  if (!doc) {
-    return NextResponse.json(
-      { error: "Request sudah diambil admin lain / tidak ditemukan" },
-      { status: 409 },
-    );
+  const { groups } = await specialistScope(db, auth.session.userId);
+  const viewer = {
+    userId: auth.session.userId,
+    fullName: auth.session.fullName,
+    groups,
+  };
+  const result = await claimRequest(db, viewer, rid, "take");
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
-  return NextResponse.json({ data: doc });
+  return NextResponse.json({
+    data: withViewerClaims(await scopeItems(db, result.doc, groups), viewer),
+  });
 }

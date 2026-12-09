@@ -6,10 +6,13 @@ import { clampPage, totalPagesOf } from "@/lib/contract-query";
 import {
   FACET_FIELDS,
   buildEProcListFilter,
+  buildEProcScope,
   buildEProcSort,
   derivedSortStage,
   parseEProcListParams,
 } from "@/lib/e-procurement-query";
+import { specialistScope } from "@/lib/specialist-scope";
+import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 
 const NO_STORE = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -183,7 +186,17 @@ export async function GET(req: Request) {
   // Tanpa `paginated=1` perilaku lama dipertahankan agar pemanggil lain tidak berubah.
   if (searchParams.get("paginated") === "1") {
     const params = parseEProcListParams(searchParams);
-    const built = buildEProcListFilter(params) as Filter<EProcDoc>;
+    const scope = await specialistScope(db, auth.session.userId);
+    const viewer = {
+      userId: auth.session.userId,
+      fullName: auth.session.fullName,
+      groups: scope.groups,
+    };
+    const built = buildEProcListFilter(
+      params,
+      Date.now(),
+      scope.subKategori,
+    ) as Filter<EProcDoc>;
     const paged: Filter<EProcDoc> =
       Object.keys(filter).length > 0 ? { $and: [built, filter] } : built;
     const { spec, derivedField } = buildEProcSort(params.sort);
@@ -214,14 +227,18 @@ export async function GET(req: Request) {
 
     // Opsi filter diambil dari seluruh antrean (bukan hasil filter aktif) supaya
     // pengguna bisa menambah nilai lain tanpa menghapus pilihannya sendiri.
-    const facetBase = { takenByAdminId: null };
+    const facetBase = buildEProcScope(scope.subKategori);
     const facets = await Promise.all(
       FACET_FIELDS.map((field) => col.distinct(field, facetBase)),
     );
 
     return NextResponse.json(
       {
-        data: items,
+        data: await Promise.all(
+          items.map(async (doc) =>
+            withViewerClaims(await scopeItems(db, doc, viewer.groups), viewer),
+          ),
+        ),
         pagination: {
           page: safePage,
           pageSize: params.pageSize,
@@ -283,6 +300,7 @@ export async function POST(req: Request) {
     session.role !== "LEADER" &&
     session.role !== "SUPERADMIN" &&
     session.role !== "ADMIN" &&
+    session.role !== "ADMIN_SPECIALIST" &&
     session.role !== "ADMIN SALES"
   ) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });

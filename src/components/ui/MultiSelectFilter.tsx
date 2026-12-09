@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 export type MultiSelectOption = { value: string; label: string };
 
@@ -75,10 +76,11 @@ export default function MultiSelectFilter({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="true"
+        aria-label={`Filter ${label}`}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-lg border px-2.5 text-left text-xs font-semibold transition-colors",
+          "flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2.5 text-left text-xs font-semibold transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
           value.length
-            ? "border-indigo-300 bg-indigo-50 text-indigo-800"
+            ? "border-primary/40 bg-primary/5 text-primary"
             : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
         )}
       >
@@ -96,16 +98,16 @@ export default function MultiSelectFilter({
           {options.length > 6 ? (
             <div className="relative mb-2">
               <Search
-                className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
                 aria-hidden
               />
-              <input
+              <Input
                 autoFocus
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label={`Cari ${label}`}
-                className="h-8 w-full rounded-md border border-slate-200 pl-7 pr-2 text-xs text-slate-800 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="h-8 border-slate-200 pl-7 text-xs text-slate-800 placeholder:text-slate-500"
               />
             </div>
           ) : null}
@@ -125,12 +127,12 @@ export default function MultiSelectFilter({
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggle(option.value)}
-                      className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      className="text-primary focus:ring-ring h-3.5 w-3.5 shrink-0 rounded border-slate-300"
                     />
                     <span className="truncate" title={option.label}>
                       {option.label}
                     </span>
-                    {checked ? <Check className="ml-auto h-3 w-3 shrink-0 text-indigo-600" aria-hidden /> : null}
+                    {checked ? <Check className="text-primary ml-auto h-3 w-3 shrink-0" aria-hidden /> : null}
                   </label>
                 );
               })

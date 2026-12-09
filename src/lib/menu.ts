@@ -16,7 +16,34 @@ export type MenuSection = {
 
 export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
   LEADER_PROJECT: [],
-  ADMIN_SPECIALIST: [],
+  ADMIN_SPECIALIST: [
+    {
+      title: 'E-PROCUREMENT',
+      icon: 'ShoppingCart',
+      items: [
+        {
+          label: 'Dashboard',
+          href: '/dashboard-response',
+          icon: 'CheckSquare',
+        },
+        {
+          label: 'Form E-Procurement',
+          href: '/e-procurement',
+          icon: 'FilePlus',
+        },
+        {
+          label: 'Request E-Procurement',
+          href: '/e-procurement-response',
+          icon: 'ClipboardList',
+        },
+        {
+          label: 'Tracking E-Procurement',
+          href: '/rekapitulasi-Eproc',
+          icon: 'PieChart',
+        },
+      ],
+    },
+  ],
   ADMIN_PROCUREMENT: [],
   PURCHASING: [],
   SUPERADMIN: [
@@ -236,6 +263,7 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
         { label: 'Add User', href: '/add-user', icon: 'UserPlus' },
         { label: 'Teams', href: '/teams', icon: 'Users' },
         { label: 'Parameter', href: '/parameters', icon: 'Settings' },
+        { label: 'Supplier', href: '/supplier', icon: 'Truck' },
       ],
     },
   ],

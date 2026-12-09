@@ -17,12 +17,29 @@ function clausesOf(filter: Record<string, unknown>): Record<string, unknown>[] {
 }
 
 describe("parseEProcListParams", () => {
-  it("selalu hanya antrean belum diambil, default halaman & urutan", () => {
+  it("request yang dipegang admin kategori lain tetap terlihat; sort default tanggalSubmit desc", () => {
     const params = parseEProcListParams(sp(""));
-    expect(buildEProcListFilter(params, NOW)).toEqual({ takenByAdminId: null });
+    const filter = buildEProcListFilter(params, NOW, ["LAPTOP/NOTEBOOK"]);
+    expect(JSON.stringify(filter)).not.toContain("takenByAdminId");
     expect(params.page).toBe(1);
     expect(params.pageSize).toBe(DEFAULT_PAGE_SIZE);
     expect(params.sort).toEqual(DEFAULT_SORT);
+    expect(params.sort).toEqual({ key: "tanggalSubmit", dir: "desc" });
+  });
+
+  it("default filter kategori: request hanya dari sub-kategori admin", () => {
+    const params = parseEProcListParams(sp(""));
+    expect(clausesOf(buildEProcListFilter(params, NOW, ["LAPTOP/NOTEBOOK"]))).toContainEqual({
+      "items.subKategori": { $in: ["LAPTOP/NOTEBOOK"] },
+    });
+    // Admin khusus tanpa sub-kategori terpetakan tidak melihat apa pun.
+    expect(clausesOf(buildEProcListFilter(params, NOW, []))).toContainEqual({
+      "items.subKategori": { $in: [] },
+    });
+    // null = tanpa batasan (SUPERADMIN/ADMIN).
+    expect(JSON.stringify(buildEProcListFilter(params, NOW, null))).not.toContain(
+      "items.subKategori",
+    );
   });
 
   it("multi-nilai dipisah koma: trim, buang kosong, dedupe", () => {
@@ -60,7 +77,11 @@ describe("parseEProcListParams", () => {
 describe("buildEProcListFilter", () => {
   it("pencarian memakai regex ter-escape pada semua kolom teks", () => {
     const filter = buildEProcListFilter(parseEProcListParams(sp("q=a.b")), NOW);
-    const search = clausesOf(filter).find((c) => "$or" in c) as { $or: Record<string, RegExp>[] };
+    const search = clausesOf(filter).find(
+      (c) =>
+        "$or" in c &&
+        (c.$or as Record<string, unknown>[]).some((k) => "requestId" in k),
+    ) as { $or: Record<string, RegExp>[] };
     expect(search.$or.map((c) => Object.keys(c)[0])).toEqual([
       "requestId",
       "requestor",
@@ -79,6 +100,30 @@ describe("buildEProcListFilter", () => {
     );
     expect(clausesOf(filter)).toContainEqual({ pemohon: { $in: ["PT A", "PT B"] } });
     expect(clausesOf(filter)).toContainEqual({ requestor: { $in: ["Rina"] } });
+  });
+
+  it("filter status menerima status daftar (termasuk Done), case-insensitive", () => {
+    const params = parseEProcListParams(sp("status=drafting,HOLD,Done,ngawur"));
+    expect(params.status).toEqual(["Drafting", "Hold", "Done"]);
+
+    const filter = buildEProcListFilter(params, NOW);
+    expect(clausesOf(filter)).toContainEqual({
+      $or: [
+        { statusUsulan: { $regex: "^Drafting$", $options: "i" } },
+        { statusUsulan: { $regex: "^Hold$", $options: "i" } },
+        { statusUsulan: { $regex: "^Done$", $options: "i" } },
+      ],
+    });
+  });
+
+  it("filter Masuk ikut mencakup dokumen lama tanpa statusUsulan", () => {
+    const filter = buildEProcListFilter(parseEProcListParams(sp("status=Masuk")), NOW);
+    expect(clausesOf(filter)).toContainEqual({
+      $or: [
+        { statusUsulan: { $regex: "^Masuk$", $options: "i" } },
+        { statusUsulan: { $exists: false } },
+      ],
+    });
   });
 
   it("keterlambatan membandingkan batas 3 hari", () => {

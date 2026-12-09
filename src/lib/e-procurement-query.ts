@@ -12,6 +12,7 @@ import {
   escapeRegex,
 } from "./contract-query";
 import { isValidDateString, shiftDate } from "./contract-status";
+import { LIST_STATUSES, normalizeStatus } from "./e-procurement-status";
 
 type ParamsLike = { get(name: string): string | null };
 
@@ -49,6 +50,8 @@ export const SORT_KEYS = [
   "totalQty",
   "tanggalSubmit",
   "deadlineUsulan",
+  "statusUsulan",
+  "draftingStartedAt",
 ] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = "asc" | "desc";
@@ -60,9 +63,10 @@ const DERIVED_FIELD: Record<string, string> = {
   totalQty: "__totalQty",
 };
 
+// Antrean default: request terbaru (tanggal masuk terbaru) di atas.
 export const DEFAULT_SORT: { key: SortKey; dir: SortDir } = {
   key: "tanggalSubmit",
-  dir: "asc",
+  dir: "desc",
 };
 
 export type EProcFilters = {
@@ -71,6 +75,8 @@ export type EProcFilters = {
   pemohon: string[];
   requestor: string[];
   lokasi: string[];
+  /** Status aktif (Masuk/Drafting/Hold); kosong berarti semua yang berjalan. */
+  status: string[];
   keterlambatan: "" | "normal" | "terlambat";
   dateFrom: string;
   dateTo: string;
@@ -101,6 +107,18 @@ function isSortKey(value: string): value is SortKey {
   return (SORT_KEYS as readonly string[]).includes(value);
 }
 
+/** Status yang mungkin muncul di antrean; Done/Cancel ada di rekapitulasi. */
+function parseStatuses(raw: string | null): string[] {
+  const out: string[] = [];
+  for (const value of parseList(raw)) {
+    const status = normalizeStatus(value);
+    if (!(LIST_STATUSES as readonly string[]).includes(status)) continue;
+    if (out.includes(status)) continue;
+    out.push(status);
+  }
+  return out;
+}
+
 function parseDate(raw: string | null): string {
   const value = (raw ?? "").trim();
   return isValidDateString(value) ? value : "";
@@ -108,7 +126,12 @@ function parseDate(raw: string | null): string {
 
 export function parseEProcListParams(sp: ParamsLike): EProcListParams {
   const rawSort = (sp.get("sort") ?? "").trim();
-  const dir = (sp.get("dir") ?? "").trim() === "desc" ? "desc" : "asc";
+  // Tanpa parameter sort, arah ikut DEFAULT_SORT (bukan selalu asc).
+  const dir = !rawSort
+    ? DEFAULT_SORT.dir
+    : (sp.get("dir") ?? "").trim() === "desc"
+      ? "desc"
+      : "asc";
   const rawKeterlambatan = (sp.get("keterlambatan") ?? "").trim();
 
   return {
@@ -117,6 +140,7 @@ export function parseEProcListParams(sp: ParamsLike): EProcListParams {
     pemohon: parseList(sp.get("pemohon")),
     requestor: parseList(sp.get("requestor")),
     lokasi: parseList(sp.get("lokasi")),
+    status: parseStatuses(sp.get("status")),
     keterlambatan:
       rawKeterlambatan === "normal" || rawKeterlambatan === "terlambat"
         ? rawKeterlambatan
@@ -138,14 +162,38 @@ function wibStart(date: string): string {
 }
 
 /**
- * Filter Mongo untuk mode paginasi: selalu hanya request yang belum diambil.
+ * Cakupan admin: hanya request yang punya barang di sub-kategori yang ditangani
+ * admin ini. Kepemilikan per kategori diatur di e-procurement-claims, bukan di sini.
+ * null = tanpa batasan (SUPERADMIN/ADMIN).
+ */
+export function buildEProcScope(
+  allowedSubKategori: string[] | null = null,
+): Record<string, unknown> {
+  if (allowedSubKategori === null) return {};
+  return { "items.subKategori": { $in: allowedSubKategori } };
+}
+
+/**
+ * Filter Mongo untuk mode paginasi. `params.status` menyaring status berjalan;
+ * dokumen lama tanpa `statusUsulan` dihitung sebagai "Masuk".
  * `dateTo` eksklusif (sampai akhir hari tersebut di WIB).
  */
 export function buildEProcListFilter(
   params: EProcListParams,
   nowMs: number = Date.now(),
+  allowedSubKategori: string[] | null = null,
 ): Record<string, unknown> {
-  const clauses: Record<string, unknown>[] = [{ takenByAdminId: null }];
+  const clauses: Record<string, unknown>[] = [buildEProcScope(allowedSubKategori)];
+
+  if (params.status.length) {
+    const matchers: Record<string, unknown>[] = params.status.map((status) => ({
+      statusUsulan: { $regex: `^${escapeRegex(status)}$`, $options: "i" },
+    }));
+    if (params.status.some((status) => normalizeStatus(status) === "Masuk")) {
+      matchers.push({ statusUsulan: { $exists: false } });
+    }
+    clauses.push({ $or: matchers });
+  }
 
   if (params.q) {
     const re = new RegExp(escapeRegex(params.q), "i");

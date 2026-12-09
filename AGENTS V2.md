@@ -185,6 +185,7 @@ Aturan:
 - `globals.css` menetapkan `html { font-size: 11px }` dan menyembunyikan scrollbar. Jangan mengubahnya untuk satu halaman.
 - Dark mode: kelas `.dark` via `next-themes` (`ThemeProvider` di `src/app/layout.tsx`). Setiap warna baru harus punya pasangan `dark:`.
 - Komposisi className: `cn()` lokal per berkas adalah utang; untuk berkas baru pakai satu implementasi `cn` bersama.
+- **Standar kontrol form admin:** pakai `FormField`, `FIELD_CONTROL`, dan `ADMIN_BUTTON` dari `src/components/ui/form-field.tsx` (acuan `/e-procurement`). Kontrol setinggi `3rem` (`h-12`), sudut `rounded-xl`, border `gray-200`, teks `text-sm`; label hitam (`text-slate-900`) dengan tanda wajib merah. Input, textarea, `Select`, dan `SearchableSelect` wajib sama tinggi — jangan biarkan dropdown lebih tinggi dari input. Implementasi acuan: `/supplier`.
 - Gambar: pakai `next/image`. `<img>` memicu `@next/next/no-img-element`; kalau butuh `<img>` (mis. data URI), beri alasan di komentar.
 - Ikon: `lucide-react`.
 - Animasi: `motion/react` (`motion` package), bukan library baru.

@@ -1,35 +1,44 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  ExternalLink,
-  Inbox,
-  Loader2,
-  Search,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 
 import { useSession } from "@/components/session/SessionProvider";
-import ConfirmModal from "@/components/modals/ConfirmModal";
-import { Toast } from "@/components/Toast";
 import MultiSelectFilter from "@/components/ui/MultiSelectFilter";
-import { cn } from "@/lib/cn";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/ui/data-pagination";
+import { DateField } from "@/components/ui/date-field";
+import { ElapsedHours } from "@/components/ui/elapsed-hours";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { FilterField } from "@/components/ui/filter-field";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { SortableHead } from "@/components/ui/sortable-head";
+import { StatusBadge } from "@/components/ui/status-badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
-import { getPageWindow, pageRange } from "@/lib/pagination";
 import { formatSegmen } from "@/lib/segmen";
+import { LIST_STATUSES, normalizeStatus, statusTone } from "@/lib/e-procurement-status";
 import {
   DEFAULT_SORT,
-  DELAY_MS,
   type SortDir,
   type SortKey,
 } from "@/lib/e-procurement-query";
@@ -56,6 +65,15 @@ type EProcRow = {
   tanggalSubmit: string | Date;
   catatan?: string;
   items?: EProcItem[];
+  statusUsulan?: string | null;
+  viewerStatus?: string | null;
+  categoryStatuses?: Record<string, string>;
+  openable?: boolean;
+  statusAkhir?: string | null;
+  draftingStartedAt?: string | Date | null;
+  takenByAdminId?: string | null;
+  takenByAdminName?: string | null;
+  takenAt?: string | Date | null;
 };
 
 type Pagination = { page: number; pageSize: number; total: number; totalPages: number };
@@ -82,12 +100,19 @@ type FilterState = {
   pemohon: string[];
   requestor: string[];
   lokasi: string[];
+  status: string[];
   keterlambatan: "" | "normal" | "terlambat";
   dateFrom: string;
   dateTo: string;
 };
 
-const PAGE_SIZES = [10, 25, 50, 100];
+/** Radix Select tidak menerima value kosong, jadi "semua" diberi sentinel. */
+const ALL = "all";
+
+const STATUS_OPTIONS = LIST_STATUSES.map((status) => ({
+  value: status,
+  label: status,
+}));
 
 const EMPTY_PAGINATION: Pagination = { page: 1, pageSize: 25, total: 0, totalPages: 1 };
 const EMPTY_FILTERS: FilterState = {
@@ -96,6 +121,7 @@ const EMPTY_FILTERS: FilterState = {
   pemohon: [],
   requestor: [],
   lokasi: [],
+  status: [],
   keterlambatan: "",
   dateFrom: "",
   dateTo: "",
@@ -119,6 +145,7 @@ function countActiveFilters(f: FilterState): number {
     f.pemohon.length +
     f.requestor.length +
     f.lokasi.length +
+    f.status.length +
     (f.keterlambatan ? 1 : 0) +
     (f.dateFrom ? 1 : 0) +
     (f.dateTo ? 1 : 0)
@@ -134,7 +161,8 @@ function sameFilters(a: FilterState, b: FilterState): boolean {
     a.segmen.join("\u0000") === b.segmen.join("\u0000") &&
     a.pemohon.join("\u0000") === b.pemohon.join("\u0000") &&
     a.requestor.join("\u0000") === b.requestor.join("\u0000") &&
-    a.lokasi.join("\u0000") === b.lokasi.join("\u0000")
+    a.lokasi.join("\u0000") === b.lokasi.join("\u0000") &&
+    a.status.join("\u0000") === b.status.join("\u0000")
   );
 }
 
@@ -158,15 +186,15 @@ export default function EProcurementResponsePage() {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [openDetail, setOpenDetail] = useState<string | null>(null);
-  const [takingId, setTakingId] = useState<string | null>(null);
-  const [confirmTakeId, setConfirmTakeId] = useState<string | null>(null);
-  const [toast, setToast] = useState("");
+  const [openingId, setOpeningId] = useState<string | null>(null);
   // Jam server dipakai untuk umur request supaya label tidak berubah antar-render.
   const [nowMs, setNowMs] = useState(0);
 
   const searchRef = useRef<HTMLInputElement>(null);
-  const isAdmin = user?.role === "SUPERADMIN" || user?.role === "ADMIN";
+  const isAdmin =
+    user?.role === "SUPERADMIN" ||
+    user?.role === "ADMIN" ||
+    user?.role === "ADMIN_SPECIALIST";
   const activeCount = countActiveFilters(applied);
   const dirty = !sameFilters(draft, applied);
 
@@ -190,7 +218,7 @@ export default function EProcurementResponsePage() {
           dir: sort.dir,
         });
         if (applied.q) params.set("q", applied.q);
-        for (const field of ["segmen", "pemohon", "requestor", "lokasi"] as const) {
+        for (const field of ["segmen", "pemohon", "requestor", "lokasi", "status"] as const) {
           if (applied[field].length) params.set(field, applied[field].join(","));
         }
         if (applied.keterlambatan) params.set("keterlambatan", applied.keterlambatan);
@@ -242,41 +270,55 @@ export default function EProcurementResponsePage() {
     setSort((prev) =>
       prev.key === key
         ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
-        : // Default arah: tanggal & angka mulai dari terbaru/terbesar.
-          { key, dir: key === "tanggalSubmit" || key === "deadlineUsulan" || key === "totalQty" || key === "itemCount" ? "desc" : "asc" },
+        : // Default arah: tanggal, angka, dan kolom terbuka mulai dari yang terbaru/terbesar.
+          {
+            key,
+            dir:
+              key === "tanggalSubmit" ||
+              key === "deadlineUsulan" ||
+              key === "totalQty" ||
+              key === "itemCount" ||
+              key === "draftingStartedAt"
+                ? "desc"
+                : "asc",
+          },
     );
     setPage(1);
   };
 
-  async function handleConfirmTake() {
-    if (!confirmTakeId) return;
-    const requestId = confirmTakeId;
+  /**
+   * Open = ambil request (bila belum dipegang) + status Drafting di server,
+   * lalu buka halaman detail. Jam mulai drafting dicatat server pada open pertama.
+   */
+  async function handleOpen(requestId: string) {
+    if (openingId) return;
     try {
       setError("");
-      setTakingId(requestId);
+      setOpeningId(requestId);
       const res = await fetch(
-        `/api/e-procurement/requests/${encodeURIComponent(requestId)}/take`,
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
+        `/api/e-procurement/requests/${encodeURIComponent(requestId)}/open`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: "{}",
+        },
       );
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json?.error ?? "Gagal mengambil request");
-      setToast(`Request ${requestId} diambil.`);
-      setReloadKey((k) => k + 1);
+      if (!res.ok) throw new Error(json?.error ?? "Gagal membuka request");
+      router.push(`/e-procurement-response/${encodeURIComponent(requestId)}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal mengambil request");
-    } finally {
-      setTakingId(null);
-      setConfirmTakeId(null);
+      setError(e instanceof Error ? e.message : "Gagal membuka request");
+      setOpeningId(null);
     }
   }
-
-  const { from, to } = pageRange(pagination.page, pagination.pageSize, pagination.total);
-  const windowPages = getPageWindow(pagination.page, pagination.totalPages, 5);
 
   const segmenOptions = useMemo(
     () => options.segmen.map((v) => ({ value: v, label: formatSegmen(v) })),
     [options.segmen],
   );
+
+  const filtersOpen = showFilters || activeCount > 0;
 
   return (
     <div className="min-h-screen bg-blue-50">
@@ -287,29 +329,24 @@ export default function EProcurementResponsePage() {
               Request E-Procurement
             </h1>
             <p className="mt-1.5 text-sm font-medium text-slate-500">
-              Antrean request yang belum diambil admin.
+              Semua status: Masuk, Drafting, Done, Hold, dan Cancel. Tekan Open
+              untuk mulai mengerjakan, Lihat untuk request yang sudah selesai.
             </p>
           </div>
-          <span className="rounded-full border border-indigo-100 bg-white px-3 py-1 text-xs font-bold text-indigo-700 tabular-nums">
-            {pagination.total} belum diambil
-          </span>
+          <Badge
+            variant="outline"
+            className="h-6 rounded-full border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 tabular-nums"
+          >
+            {pagination.total} request
+          </Badge>
         </header>
 
         {error ? (
-          <div
-            role="alert"
-            className="mt-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700"
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            <span className="flex-1">{error}</span>
-            <button
-              type="button"
-              onClick={() => setReloadKey((k) => k + 1)}
-              className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-rose-700"
-            >
-              Coba lagi
-            </button>
-          </div>
+          <ErrorNotice
+            className="mt-5"
+            message={error}
+            onRetry={() => setReloadKey((k) => k + 1)}
+          />
         ) : null}
 
         <section className="mt-5 rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -317,10 +354,10 @@ export default function EProcurementResponsePage() {
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3 sm:p-4">
             <div className="relative min-w-0 flex-1 sm:max-w-md">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
                 aria-hidden
               />
-              <input
+              <Input
                 ref={searchRef}
                 type="search"
                 value={draft.q}
@@ -330,7 +367,7 @@ export default function EProcurementResponsePage() {
                 }}
                 placeholder="Cari request ID, requestor, pemohon, lokasi..."
                 aria-label="Cari request"
-                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-9 pr-8 text-xs text-slate-800 placeholder:text-slate-500 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
+                className="border-slate-200 bg-slate-50/70 pl-9 text-xs text-slate-800 placeholder:text-slate-500 focus-visible:bg-white sm:text-sm"
               />
               {draft.q ? (
                 <button
@@ -340,52 +377,53 @@ export default function EProcurementResponsePage() {
                     searchRef.current?.focus();
                   }}
                   aria-label="Hapus pencarian"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden />
                 </button>
               ) : null}
             </div>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => setShowFilters((v) => !v)}
               aria-expanded={showFilters}
               aria-controls="eproc-filters"
               className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors",
-                showFilters || activeCount
-                  ? "border-indigo-300 bg-indigo-50 text-indigo-800"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                "border-slate-200 text-xs font-bold text-slate-700",
+                filtersOpen && "border-primary/30 bg-primary/5 text-primary hover:bg-primary/10",
               )}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
               Filter
               {activeCount ? (
-                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-bold text-white tabular-nums">
+                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">
                   {activeCount}
                 </span>
               ) : null}
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
               onClick={applyFilters}
               disabled={!dirty}
-              className="inline-flex h-9 items-center justify-center rounded-lg bg-indigo-600 px-4 text-xs font-bold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+              className="px-4 text-xs font-bold"
             >
               Terapkan
-            </button>
+            </Button>
 
             {activeCount ? (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={resetFilters}
-                className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
               >
                 <X className="h-3.5 w-3.5" aria-hidden />
                 Hapus filter
-              </button>
+              </Button>
             ) : null}
           </div>
 
@@ -394,401 +432,258 @@ export default function EProcurementResponsePage() {
               id="eproc-filters"
               className="relative z-20 grid gap-3 border-b border-slate-100 bg-slate-50/60 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3 xl:grid-cols-6"
             >
-              <label className="block">
-                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Segmen
-                </span>
+              <FilterField label="Segmen">
                 <MultiSelectFilter
                   label="Segmen"
                   options={segmenOptions}
                   value={draft.segmen}
                   onChange={(segmen) => setDraft((d) => ({ ...d, segmen }))}
                 />
-              </label>
+              </FilterField>
 
-              <label className="block">
-                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Pemohon
-                </span>
+              <FilterField label="Pemohon">
                 <MultiSelectFilter
                   label="Pemohon"
                   options={options.pemohon.map((v) => ({ value: v, label: v }))}
                   value={draft.pemohon}
                   onChange={(pemohon) => setDraft((d) => ({ ...d, pemohon }))}
                 />
-              </label>
+              </FilterField>
 
-              <label className="block">
-                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Requestor
-                </span>
+              <FilterField label="Requestor">
                 <MultiSelectFilter
                   label="Requestor"
                   options={options.requestor.map((v) => ({ value: v, label: v }))}
                   value={draft.requestor}
                   onChange={(requestor) => setDraft((d) => ({ ...d, requestor }))}
                 />
-              </label>
+              </FilterField>
 
-              <label className="block">
-                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Lokasi
-                </span>
+              <FilterField label="Lokasi">
                 <MultiSelectFilter
                   label="Lokasi"
                   options={options.lokasi.map((v) => ({ value: v, label: v }))}
                   value={draft.lokasi}
                   onChange={(lokasi) => setDraft((d) => ({ ...d, lokasi }))}
                 />
-              </label>
+              </FilterField>
 
-              <div>
-                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Umur request
-                </span>
-                <select
-                  aria-label="Filter umur request"
-                  value={draft.keterlambatan}
-                  onChange={(e) =>
+              <FilterField label="Status">
+                <MultiSelectFilter
+                  label="Status"
+                  options={STATUS_OPTIONS}
+                  value={draft.status}
+                  onChange={(status) => setDraft((d) => ({ ...d, status }))}
+                />
+              </FilterField>
+
+              <FilterField label="Umur request">
+                <Select
+                  value={draft.keterlambatan || ALL}
+                  onValueChange={(v) =>
                     setDraft((d) => ({
                       ...d,
-                      keterlambatan: e.target.value as FilterState["keterlambatan"],
+                      keterlambatan: v === ALL ? "" : (v as FilterState["keterlambatan"]),
                     }))
                   }
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
-                  <option value="">Semua umur</option>
-                  <option value="normal">Belum 3 hari</option>
-                  <option value="terlambat">Lewat 3 hari</option>
-                </select>
-              </div>
+                  <SelectTrigger
+                    aria-label="Filter umur request"
+                    className="w-full rounded-md border-slate-200 bg-white text-xs font-semibold text-slate-700"
+                  >
+                    <SelectValue placeholder="Semua umur" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL}>Semua umur</SelectItem>
+                    <SelectItem value="normal">Belum 3 hari</SelectItem>
+                    <SelectItem value="terlambat">Lewat 3 hari</SelectItem>
+                  </SelectContent>
+                </Select>
+              </FilterField>
 
-              <div>
-                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Tanggal masuk
-                </span>
+              <FilterField label="Tanggal masuk" className="sm:col-span-2">
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="date"
-                    lang="id"
-                    value={draft.dateFrom}
-                    max={draft.dateTo || undefined}
-                    onChange={(e) => setDraft((d) => ({ ...d, dateFrom: e.target.value }))}
-                    aria-label="Tanggal masuk dari"
-                    className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
+                  <div className="min-w-0 flex-1">
+                    <DateField
+                      value={draft.dateFrom}
+                      max={draft.dateTo || undefined}
+                      onChange={(dateFrom) => setDraft((d) => ({ ...d, dateFrom }))}
+                      ariaLabel="Tanggal masuk dari"
+                    />
+                  </div>
                   <span className="text-xs text-slate-400">–</span>
-                  <input
-                    type="date"
-                    lang="id"
-                    value={draft.dateTo}
-                    min={draft.dateFrom || undefined}
-                    onChange={(e) => setDraft((d) => ({ ...d, dateTo: e.target.value }))}
-                    aria-label="Tanggal masuk sampai"
-                    className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
+                  <div className="min-w-0 flex-1">
+                    <DateField
+                      value={draft.dateTo}
+                      min={draft.dateFrom || undefined}
+                      onChange={(dateTo) => setDraft((d) => ({ ...d, dateTo }))}
+                      ariaLabel="Tanggal masuk sampai"
+                    />
+                  </div>
                 </div>
-              </div>
+              </FilterField>
             </div>
           ) : null}
 
-          <div className="overflow-x-auto">
-            <table className="w-full table-fixed border-collapse text-sm">
-              <colgroup>
-                <col className="w-auto md:w-[17%]" />
-                <col className="hidden w-[12%] md:table-column" />
-                <col className="hidden w-[12%] md:table-column" />
-                <col className="hidden w-[10%] md:table-column" />
-                <col className="hidden w-[12%] md:table-column" />
-                <col className="hidden w-[5%] md:table-column" />
-                <col className="hidden w-[5%] md:table-column" />
-                <col className="w-[76px] sm:w-[16%] md:w-[9%]" />
-                <col className="hidden w-[11%] md:table-column" />
-                <col className="w-[88px]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  {/* 26px = lebar tombol expand (20px) + gap (6px) di sel. */}
-                  <SortableTh
-                    label="Request ID"
-                    sortKey="requestId"
-                    sort={sort}
-                    onSort={toggleSort}
-                    indent={18}
-                  />
-                  <SortableTh
-                    label="Requestor"
-                    sortKey="requestor"
-                    sort={sort}
-                    onSort={toggleSort}
-                    className="hidden md:table-cell"
-                  />
-                  <SortableTh
-                    label="Pemohon"
-                    sortKey="pemohon"
-                    sort={sort}
-                    onSort={toggleSort}
-                    className="hidden md:table-cell"
-                  />
-                  <SortableTh
-                    label="Segmen"
-                    sortKey="segmen"
-                    sort={sort}
-                    onSort={toggleSort}
-                    className="hidden md:table-cell"
-                  />
-                  <SortableTh
-                    label="Lokasi"
-                    sortKey="lokasi"
-                    sort={sort}
-                    onSort={toggleSort}
-                    className="hidden md:table-cell"
-                  />
-                  <SortableTh
-                    label="Barang"
-                    sortKey="itemCount"
-                    sort={sort}
-                    onSort={toggleSort}
-                    align="right"
-                    className="hidden md:table-cell"
-                  />
-                  <SortableTh
-                    label="Qty"
-                    sortKey="totalQty"
-                    sort={sort}
-                    onSort={toggleSort}
-                    align="right"
-                    className="hidden md:table-cell"
-                  />
-                  <SortableTh
-                    label="Masuk"
-                    sortKey="tanggalSubmit"
-                    sort={sort}
-                    onSort={toggleSort}
-                  />
-                  <SortableTh
-                    label="Deadline"
-                    sortKey="deadlineUsulan"
-                    sort={sort}
-                    onSort={toggleSort}
-                    className="hidden md:table-cell"
-                  />
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-3 py-3 pr-6 text-right sm:pr-8"
-                  >
-                    Aksi
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  <SkeletonRows />
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={10} className="px-4 py-14">
-                      <div className="flex flex-col items-center gap-2 text-center">
-                        <Inbox className="h-8 w-8 text-slate-300" aria-hidden />
-                        <p className="text-sm font-semibold text-slate-700">
-                          {activeCount ? "Tidak ada request yang cocok" : "Antrean kosong"}
-                        </p>
-                        <p className="max-w-sm text-xs text-slate-500">
-                          {activeCount
-                            ? "Longgarkan pencarian atau filter untuk melihat request lain."
-                            : "Semua request sudah diambil admin. Daftar ini terisi saat sales mengirim request baru."}
-                        </p>
-                        {activeCount ? (
-                          <button
-                            type="button"
-                            onClick={resetFilters}
-                            className="mt-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700"
-                          >
-                            Hapus filter
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  rows.map((r) => {
-                    const isOpen = openDetail === r.requestId;
-                    return (
-                      <React.Fragment key={r.requestId}>
-                        <Row
-                          row={r}
-                          isOpen={isOpen}
-                          isTaking={takingId === r.requestId}
-                          onToggle={() => setOpenDetail(isOpen ? null : r.requestId)}
-                          onTake={() => setConfirmTakeId(r.requestId)}
-                          nowMs={nowMs}
-                        />
-                        {isOpen ? <DetailRow row={r} /> : null}
-                      </React.Fragment>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Paginasi */}
-          <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              <span>Tampilkan</span>
-              <select
-                aria-label="Baris per halaman"
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setPage(1);
-                }}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              >
-                {PAGE_SIZES.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-              <span className="tabular-nums">
-                Menampilkan {from}–{to} dari {pagination.total}
-              </span>
-              {refreshing ? (
-                <span className="inline-flex items-center gap-1 text-slate-400" role="status">
-                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                  memuat
-                </span>
-              ) : null}
-            </div>
-
-            <nav className="flex items-center gap-1" aria-label="Navigasi halaman">
-              <PageIcon
-                label="Halaman pertama"
-                disabled={pagination.page <= 1}
-                onClick={() => setPage(1)}
-              >
-                <ChevronsLeft className="h-4 w-4" aria-hidden />
-              </PageIcon>
-              <PageIcon
-                label="Halaman sebelumnya"
-                disabled={pagination.page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden />
-              </PageIcon>
-
-              {windowPages.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setPage(p)}
-                  aria-label={`Halaman ${p}`}
-                  aria-current={p === pagination.page ? "page" : undefined}
-                  className={cn(
-                    "h-8 min-w-8 rounded-lg px-2 text-xs font-bold tabular-nums transition-colors",
-                    p === pagination.page
-                      ? "bg-indigo-600 text-white"
-                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100",
-                  )}
+          {/* Kolom banyak: di bawah 1200px tabel digeser horizontal, bukan dipaksa muat. */}
+          <Table className="table-fixed border-collapse md:min-w-[1200px]">
+            <colgroup>
+              <col className="w-auto md:w-[15%]" />
+              <col className="hidden w-[8%] md:table-column" />
+              <col className="hidden w-[10%] md:table-column" />
+              <col className="hidden w-[11%] md:table-column" />
+              <col className="hidden w-[9%] md:table-column" />
+              <col className="hidden w-[10%] md:table-column" />
+              <col className="hidden w-[6%] md:table-column" />
+              <col className="hidden w-[6%] md:table-column" />
+              <col className="w-[76px] sm:w-[16%] md:w-[8%]" />
+              <col className="hidden w-[7%] md:table-column" />
+              <col className="hidden w-[7%] md:table-column" />
+              <col className="w-[92px]" />
+            </colgroup>
+            <TableHeader>
+              <TableRow className="border-b border-slate-200 bg-slate-50/80 hover:bg-slate-50/80">
+                <SortableHead label="Request ID" sortKey="requestId" sort={sort} onSort={toggleSort} />
+                <SortableHead
+                  label="Status"
+                  sortKey="statusUsulan"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="hidden md:table-cell"
+                />
+                <SortableHead
+                  label="Requestor"
+                  sortKey="requestor"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="hidden md:table-cell"
+                />
+                <SortableHead
+                  label="Pemohon"
+                  sortKey="pemohon"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="hidden md:table-cell"
+                />
+                <SortableHead
+                  label="Segmen"
+                  sortKey="segmen"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="hidden md:table-cell"
+                />
+                <SortableHead
+                  label="Lokasi"
+                  sortKey="lokasi"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="hidden md:table-cell"
+                />
+                <SortableHead
+                  label="Barang"
+                  sortKey="itemCount"
+                  sort={sort}
+                  onSort={toggleSort}
+                  align="right"
+                  className="hidden md:table-cell"
+                />
+                <SortableHead
+                  label="Qty"
+                  sortKey="totalQty"
+                  sort={sort}
+                  onSort={toggleSort}
+                  align="right"
+                  className="hidden md:table-cell"
+                />
+                <SortableHead
+                  label="Tgl masuk"
+                  sortKey="tanggalSubmit"
+                  sort={sort}
+                  onSort={toggleSort}
+                />
+                <SortableHead
+                  label="Deadline"
+                  sortKey="deadlineUsulan"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="hidden md:table-cell"
+                />
+                <SortableHead
+                  label="Terbuka"
+                  sortKey="draftingStartedAt"
+                  sort={sort}
+                  onSort={toggleSort}
+                  align="right"
+                  className="hidden md:table-cell"
+                />
+                <TableHead
+                  scope="col"
+                  className="h-auto px-3 py-2.5 text-right text-[11px] font-bold tracking-wider whitespace-nowrap text-slate-500 uppercase sm:pr-6"
                 >
-                  {p}
-                </button>
-              ))}
+                  Aksi
+                </TableHead>
+              </TableRow>
+            </TableHeader>
 
-              <PageIcon
-                label="Halaman berikutnya"
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden />
-              </PageIcon>
-              <PageIcon
-                label="Halaman terakhir"
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => setPage(pagination.totalPages)}
-              >
-                <ChevronsRight className="h-4 w-4" aria-hidden />
-              </PageIcon>
-            </nav>
-          </div>
+            <TableBody className="divide-y divide-slate-100">
+              {loading ? (
+                <SkeletonRows />
+              ) : rows.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={12} className="p-0 whitespace-normal">
+                    <EmptyState
+                      title={activeCount ? "Tidak ada request yang cocok" : "Antrean kosong"}
+                      description={
+                        activeCount
+                          ? "Longgarkan pencarian atau filter untuk melihat request lain."
+                          : "Tidak ada request Masuk, Drafting, Done, Hold, atau Cancel. Request baru muncul di sini saat sales mengirim."
+                      }
+                      action={
+                        activeCount ? (
+                          <Button type="button" size="sm" onClick={resetFilters}>
+                            Hapus filter
+                          </Button>
+                        ) : null
+                      }
+                    />
+                  </TableCell>
+                </TableRow>
+              ) : (
+                rows.map((r) => (
+                  <Row
+                    key={r.requestId}
+                    row={r}
+                    isOpening={openingId === r.requestId}
+                    onOpen={() => handleOpen(r.requestId)}
+                    nowMs={nowMs}
+                  />
+                ))
+              )}
+            </TableBody>
+          </Table>
+
+          <DataPagination
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            busy={refreshing}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </section>
       </div>
-
-      <ConfirmModal
-        open={!!confirmTakeId}
-        loading={takingId === confirmTakeId}
-        title="Ambil request ini?"
-        message={`Request ${confirmTakeId} akan masuk ke daftar Anda dan hilang dari antrean admin lain.`}
-        confirmText="AMBIL REQUEST"
-        onConfirm={handleConfirmTake}
-        onCancel={() => setConfirmTakeId(null)}
-      />
-
-      {toast ? <Toast message={toast} onDone={() => setToast("")} /> : null}
     </div>
-  );
-}
-
-function SortableTh({
-  label,
-  sortKey,
-  sort,
-  onSort,
-  align = "left",
-  indent = 0,
-  className,
-}: {
-  label: string;
-  sortKey: SortKey;
-  sort: { key: SortKey; dir: SortDir };
-  onSort: (key: SortKey) => void;
-  align?: "left" | "right";
-  /** Geser label sejauh ini agar sejajar dengan teks sel yang punya ikon di depannya. */
-  indent?: number;
-  className?: string;
-}) {
-  const active = sort.key === sortKey;
-  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
-
-  return (
-    <th
-      scope="col"
-      aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-      className={cn("whitespace-nowrap px-3 py-3", className)}
-    >
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        title={`Urutkan menurut ${label}`}
-        className={cn(
-          "inline-flex w-full items-center gap-1 rounded px-0 py-0 text-left text-[11px] font-bold uppercase tracking-wider transition-colors hover:text-slate-800",
-          align === "right" && "justify-end",
-          active ? "text-slate-900" : "text-slate-500",
-        )}
-      >
-        {/* Ikon sort di kanan untuk kolom teks, di kiri untuk kolom angka agar
-            tepi kanan label sejajar dengan tepi kanan angka. */}
-        {indent ? <span aria-hidden style={{ width: indent }} className="shrink-0" /> : null}
-        {align === "right" ? (
-          <>
-            <Icon className={cn("h-3 w-3 shrink-0", active ? "text-indigo-600" : "text-slate-300")} aria-hidden />
-            {label}
-          </>
-        ) : (
-          <>
-            {label}
-            <Icon className={cn("h-3 w-3 shrink-0", active ? "text-indigo-600" : "text-slate-300")} aria-hidden />
-          </>
-        )}
-      </button>
-    </th>
   );
 }
 
 function SkeletonRows() {
   const widths = [
     { w: 130 },
+    { w: 54, md: true },
     { w: 90, md: true },
     { w: 90, md: true },
     { w: 80, md: true },
@@ -797,271 +692,160 @@ function SkeletonRows() {
     { w: 24, md: true },
     { w: 70 },
     { w: 70, md: true },
+    { w: 46, md: true },
     { w: 40 },
   ];
   return (
     <>
       {Array.from({ length: 6 }).map((_, i) => (
-        <tr key={i} aria-hidden className="animate-pulse">
+        <TableRow key={i} aria-hidden className="animate-pulse hover:bg-transparent">
           {widths.map(({ w, md }, j) => (
-            <td key={j} className={cn("px-3 py-3", md && "hidden md:table-cell")}>
+            <TableCell key={j} className={cn("px-3 py-2.5", md && "hidden md:table-cell")}>
               <div className="h-3 rounded bg-slate-100" style={{ width: w }} />
-            </td>
+            </TableCell>
           ))}
-        </tr>
+        </TableRow>
       ))}
     </>
   );
 }
 
-function PageIcon({
-  label,
-  disabled,
-  onClick,
-  children,
+function CategoryBadges({
+  categories,
+  status,
 }: {
-  label: string;
-  disabled: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
+  categories: Array<[string, string]>;
+  status: string;
 }) {
+  if (categories.length === 0) {
+    return <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>;
+  }
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-      className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-40"
-    >
-      {children}
-    </button>
+    <div className="flex max-w-40 flex-wrap gap-1">
+      {categories.map(([g, s]) => (
+        <StatusBadge key={g} tone={statusTone(s)}>
+          {normalizeStatus(s)}
+        </StatusBadge>
+      ))}
+    </div>
   );
 }
 
 function Row({
   row,
-  isOpen,
-  isTaking,
-  onToggle,
-  onTake,
+  isOpening,
+  onOpen,
   nowMs,
 }: {
   row: EProcRow;
-  isOpen: boolean;
-  isTaking: boolean;
-  onToggle: () => void;
-  onTake: () => void;
+  isOpening: boolean;
+  onOpen: () => void;
   nowMs: number;
 }) {
   const items = row.items ?? [];
   const totalQty = items.reduce((acc, it) => acc + (Number(it.qty) || 0), 0);
-  const masukMs = new Date(row.tanggalSubmit).getTime();
-  const isDelayed = Number.isFinite(masukMs) && nowMs > 0 && nowMs - masukMs > DELAY_MS;
+  const categories = Object.entries(row.categoryStatuses ?? {});
+  const status = normalizeStatus(row.viewerStatus ?? row.statusUsulan);
+  const startedAt = row.draftingStartedAt ?? null;
 
   return (
-    <tr
-      onClick={onToggle}
-      className={cn(
-        "cursor-pointer align-top transition-colors hover:bg-slate-50/80",
-        isOpen && "bg-indigo-50/40",
-      )}
-    >
-      <td className="px-3 py-3">
-        <div className="flex items-start gap-1.5">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggle();
-            }}
-            aria-expanded={isOpen}
-            aria-label={`${isOpen ? "Tutup" : "Buka"} detail ${row.requestId}`}
-            className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-          >
-            {isOpen ? (
-              <ChevronLeft className="h-4 w-4 -rotate-90" aria-hidden />
-            ) : (
-              <ChevronRight className="h-4 w-4" aria-hidden />
-            )}
-          </button>
-          <div className="min-w-0">
-            <div className="truncate font-semibold text-slate-800 tabular-nums" title={row.requestId}>
-              {row.requestId}
-            </div>
-            {isDelayed ? (
-              <span
-                title="Belum diambil lebih dari 3 hari"
-                className="mt-1 inline-flex items-center gap-1 rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden />
-                TERLAMBAT
-              </span>
-            ) : null}
-            {/* Di layar sempit kolom lain disembunyikan, jadi ringkasannya ikut di sini. */}
-            <div className="mt-1 space-y-0.5 text-[11px] leading-snug text-slate-600 md:hidden">
-              <div className="truncate font-medium text-slate-800">
-                {row.requestor || "-"} · {row.pemohon || "-"}
-              </div>
-              <div className="truncate">
-                {formatSegmen(row.segmen)}
-                {row.lokasi ? ` · ${row.lokasi}` : ""}
-              </div>
-            </div>
-          </div>
+    <TableRow className="align-top hover:bg-slate-50/80">
+      <TableCell className="px-3 py-2.5">
+        <div className="truncate font-semibold text-slate-800 tabular-nums" title={row.requestId}>
+          {row.requestId}
         </div>
-      </td>
-      <td className="hidden px-3 py-3 md:table-cell">
+        <div className="mt-1 md:hidden">
+          <CategoryBadges categories={categories} status={status} />
+        </div>
+        {/* Di layar sempit kolom lain disembunyikan, jadi ringkasannya ikut di sini. */}
+        <div className="mt-1 space-y-0.5 text-[11px] leading-snug text-slate-600 md:hidden">
+          <div className="truncate font-medium text-slate-800">
+            {row.requestor || "-"} · {row.pemohon || "-"}
+          </div>
+          <div className="truncate">
+            {formatSegmen(row.segmen)}
+            {row.lokasi ? ` · ${row.lokasi}` : ""}
+          </div>
+          {startedAt ? (
+            <div className="truncate font-medium text-indigo-700">
+              Terbuka <ElapsedHours start={startedAt} nowMs={nowMs} />
+            </div>
+          ) : null}
+        </div>
+      </TableCell>
+      <TableCell className="hidden px-3 py-2.5 md:table-cell">
+        <CategoryBadges categories={categories} status={status} />
+      </TableCell>
+      <TableCell className="hidden px-3 py-2.5 md:table-cell">
         <div className="truncate font-medium text-slate-800" title={row.requestor}>
           {row.requestor || "-"}
         </div>
-      </td>
-      <td className="hidden px-3 py-3 md:table-cell">
+      </TableCell>
+      <TableCell className="hidden px-3 py-2.5 md:table-cell">
         <div className="truncate text-slate-600" title={row.pemohon}>
           {row.pemohon || "-"}
         </div>
-      </td>
-      <td className="hidden px-3 py-3 md:table-cell">
+      </TableCell>
+      <TableCell className="hidden px-3 py-2.5 md:table-cell">
         <div className="truncate text-slate-600" title={formatSegmen(row.segmen)}>
           {formatSegmen(row.segmen)}
         </div>
-      </td>
-      <td className="hidden px-3 py-3 md:table-cell">
+      </TableCell>
+      <TableCell className="hidden px-3 py-2.5 md:table-cell">
         <div className="truncate text-slate-600" title={row.lokasi}>
           {row.lokasi || "-"}
         </div>
-      </td>
-      <td className="hidden px-3 py-3 text-right font-medium text-slate-700 tabular-nums md:table-cell">
+      </TableCell>
+      <TableCell className="hidden px-3 py-2.5 text-right font-medium text-slate-700 tabular-nums md:table-cell">
         {items.length}
-      </td>
-      <td className="hidden px-3 py-3 text-right tabular-nums md:table-cell">
-        <span className="inline-flex rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">
-          {totalQty}
-        </span>
-      </td>
-      <td className="px-3 py-3">
-        <div className={cn("truncate font-medium", isDelayed ? "text-rose-700" : "text-slate-700")}>
+      </TableCell>
+      <TableCell className="hidden px-3 py-2.5 text-right font-semibold text-slate-700 tabular-nums md:table-cell">
+        {totalQty}
+      </TableCell>
+      <TableCell className="px-3 py-2.5">
+        <div className="truncate font-medium text-slate-700">
           {umurMasuk(row.tanggalSubmit, nowMs)}
         </div>
-        <div className="text-[11px] text-slate-500 tabular-nums" title={fmtDateTime(row.tanggalSubmit)}>
-          {fmtDate(row.tanggalSubmit)}
+        <div className="text-[11px] text-slate-500 tabular-nums">
+          {fmtDateTime(row.tanggalSubmit)}
         </div>
-      </td>
-      <td className="hidden px-3 py-3 whitespace-nowrap font-medium text-slate-700 tabular-nums md:table-cell">
+      </TableCell>
+      <TableCell className="hidden px-3 py-2.5 whitespace-nowrap font-medium text-slate-700 tabular-nums md:table-cell">
         {fmtDate(row.deadlineUsulan)}
-      </td>
-      <td className="whitespace-nowrap px-3 py-3 pr-6 text-right sm:pr-8">
-        <button
-          type="button"
-          disabled={isTaking}
-          onClick={(e) => {
-            e.stopPropagation();
-            onTake();
-          }}
-          className={cn(
-            "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold text-white transition-colors",
-            isTaking
-              ? "cursor-not-allowed bg-slate-300"
-              : isDelayed
-                ? "bg-rose-600 hover:bg-rose-700"
-                : "bg-indigo-600 hover:bg-indigo-700",
-          )}
-        >
-          {isTaking ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
-          {isTaking ? "Mengambil..." : "Ambil"}
-        </button>
-      </td>
-    </tr>
-  );
-}
-
-function DetailRow({ row }: { row: EProcRow }) {
-  const items = row.items ?? [];
-  return (
-    <tr className="bg-slate-50/70">
-      <td colSpan={10} className="px-4 py-5 sm:px-6">
-        <dl className="mb-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Waktu submit">{fmtDateTime(row.tanggalSubmit)}</Field>
-          <Field label="Pemohon">{row.pemohon || "-"}</Field>
-          <Field label="Segmen">{formatSegmen(row.segmen)}</Field>
-          <Field label="Lokasi">{row.lokasi || "-"}</Field>
-          <div className="sm:col-span-2 lg:col-span-4">
-            <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Catatan</dt>
-            <dd className="mt-1 whitespace-pre-wrap text-slate-700">{row.catatan?.trim() || "—"}</dd>
-          </div>
-        </dl>
-
-        {items.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-xs text-slate-500">
-            Request ini tidak menyertakan rincian barang.
-          </p>
+      </TableCell>
+      <TableCell className="hidden px-3 py-2.5 text-right whitespace-nowrap tabular-nums md:table-cell">
+        <ElapsedHours
+          start={startedAt}
+          nowMs={nowMs}
+          className={startedAt ? "font-semibold text-indigo-700" : undefined}
+        />
+      </TableCell>
+      <TableCell className="px-3 py-2.5 pr-4 text-right whitespace-nowrap sm:pr-6">
+        {!row.openable ? (
+          <Button
+            variant="outline"
+            size="sm"
+            asChild
+            className="shrink-0 border-slate-200 text-xs font-bold text-slate-700"
+          >
+            <Link href={`/e-procurement-response/${encodeURIComponent(row.requestId)}`}>
+              Lihat
+            </Link>
+          </Button>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left font-bold uppercase tracking-wider text-slate-500">
-                  <th scope="col" className="px-3 py-2">Merek</th>
-                  <th scope="col" className="px-3 py-2">Sub kategori</th>
-                  <th scope="col" className="px-3 py-2">Spesifikasi</th>
-                  <th scope="col" className="px-3 py-2 text-right">Qty</th>
-                  <th scope="col" className="px-3 py-2 text-right">Pagu</th>
-                  <th scope="col" className="px-3 py-2 text-right">Harga tayang</th>
-                  <th scope="col" className="px-3 py-2">Tautan</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {items.map((it, idx) => (
-                  <tr key={it.id ?? idx} className="align-top">
-                    <td className="px-3 py-2.5 font-medium text-slate-800">{it.merek || "-"}</td>
-                    <td className="px-3 py-2.5 text-slate-600">{it.subKategori || "-"}</td>
-                    <td className="max-w-[22rem] px-3 py-2.5 text-slate-600">{it.spesifikasi || "-"}</td>
-                    <td className="px-3 py-2.5 text-right font-semibold text-slate-700 tabular-nums">
-                      {it.qty ?? "-"}
-                    </td>
-                    <td className="px-3 py-2.5 text-right text-slate-600 tabular-nums">
-                      {it.paguPerItem ? Number(it.paguPerItem).toLocaleString("id-ID") : "-"}
-                    </td>
-                    <td className="px-3 py-2.5 text-right text-slate-600 tabular-nums">
-                      {it.hargaTayang ? Number(it.hargaTayang).toLocaleString("id-ID") : "-"}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="flex flex-wrap gap-2">
-                        {it.linkInaproc ? <ItemLink href={it.linkInaproc} label="Inaproc" /> : null}
-                        {it.linkEcom ? <ItemLink href={it.linkEcom} label="E-Com" /> : null}
-                        {!it.linkInaproc && !it.linkEcom ? <span className="text-slate-400">-</span> : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            disabled={isOpening}
+            onClick={onOpen}
+            aria-label={`Open request ${row.requestId}`}
+            className="shrink-0 text-xs font-bold"
+          >
+            {isOpening ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+            {isOpening ? "Membuka..." : "Open"}
+          </Button>
         )}
-      </td>
-    </tr>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</dt>
-      <dd className="mt-1 text-slate-700">{children}</dd>
-    </div>
-  );
-}
-
-function ItemLink({ href, label }: { href: string; label: string }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer noopener"
-      onClick={(e) => e.stopPropagation()}
-      className="inline-flex items-center gap-1 font-semibold text-indigo-600 underline-offset-2 hover:underline"
-    >
-      {label}
-      <ExternalLink className="h-3 w-3" aria-hidden />
-    </a>
+      </TableCell>
+    </TableRow>
   );
 }
