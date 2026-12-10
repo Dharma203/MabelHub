@@ -48,7 +48,8 @@ export async function POST(req: Request) {
     if (!subKategori || !group) {
       return NextResponse.json(
         {
-          error: 'Field wajib: subKategori dan group kategori yang valid',
+          error:
+            'Field wajib: subKategori, group (MEUBELAIR | ELEKTRONIK_OFFICE | ELEKTRONIK_HOME_USE | ELEKTRONIK_INSTALASI | MAIN_PRODUCT | OTHER_PRODUCTS)',
         },
         { status: 400 },
       )
