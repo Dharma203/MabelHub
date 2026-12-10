@@ -167,10 +167,8 @@ export async function POST(req: Request) {
 
     const harga = Number(body.hargaProduk) || 0;
     const hargaModal = Number(body.hargaModal) || 0;
-    const feeAdminPersen = Number(body.feeAdminPersen) || 0;
-    const feeAdminNominal = Math.round((harga * feeAdminPersen) / 100);
     const labaKotor = harga - hargaModal;
-    const labaBersih = labaKotor - feeAdminNominal;
+    const labaBersih = labaKotor;
     const persenMargin = harga > 0 ? Math.round((labaBersih / harga) * 1000) / 10 : 0;
 
     const persenPajak = Number(body.persenPajak) || 0;
@@ -205,8 +203,6 @@ export async function POST(req: Request) {
       durasiPreOrder: Number(body.durasiPreOrder) || 0,
       hargaProduk: harga,
       hargaModal,
-      feeAdminPersen,
-      feeAdminNominal,
       labaKotor,
       labaBersih,
       persenMargin,

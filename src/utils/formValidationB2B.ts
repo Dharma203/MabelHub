@@ -32,16 +32,14 @@ export function validateFormFieldsB2B(data: {
   ]
 
   for (const field of requiredHeader) {
-    if (field.label === 'Sales Internal') {
-      if (data.requestor === 'Sales Internal' && !field.value.trim()) {
-        return { field: field.label, message: `Field "${field.label}" wajib diisi.` }
-      }
-      continue
-    }
-
     if (!field.value.trim()) {
       return { field: field.label, message: `Field "${field.label}" wajib diisi.` }
     }
+  }
+
+  // Field "Nama Sales Internal" hanya tampil (dan wajib) saat Sumber Data = Sales Internal.
+  if (data.sumberData === 'Sales Internal' && !data.salesInternal.trim()) {
+    return { field: 'Sales Internal', message: 'Field "Sales Internal" wajib diisi.' }
   }
 
   return null

@@ -1,31 +1,23 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
-import { ObjectId, type Filter } from "mongodb";
+import { ObjectId } from "mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
-import { clampPage, totalPagesOf } from "@/lib/contract-query";
 import {
-  FACET_FIELDS,
-  buildEProcListFilter,
-  buildEProcScope,
-  buildEProcSort,
-  derivedSortStage,
-  parseEProcListParams,
-} from "@/lib/e-procurement-query";
-import { specialistScope } from "@/lib/specialist-scope";
-import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
+  isValidStatusRing,
+  validateBrandPhotos,
+  validateProductFields,
+} from "@/lib/eproc-product-fields";
+import { persistBrandPhotos } from "@/lib/eproc-brand-photo-storage";
 
-const NO_STORE = {
-  "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
-  Pragma: "no-cache",
-  Expires: "0",
-};
-
+export const runtime = "nodejs";
 type Segment = "RING 1" | "RING 2" | "RING 3" | "RING 4" | string;
 
 type ProductItem = {
   id: string;
   merek: string;
+  kategori?: string;
   subKategori: string;
+  klpd?: string;
   qty: number;
   spesifikasi: string;
   paguPerItem: number | "";
@@ -50,6 +42,8 @@ type EProcDoc = {
   requestId: string;
   requestor: string;
   pemohon: string;
+  klpd?: string;
+  statusRing?: string;
   lokasi: string;
   segmen: Segment;
   deadlineUsulan: string;
@@ -57,6 +51,7 @@ type EProcDoc = {
   catatan?: string;
 
   items: ProductItem[];
+  brandPhotos?: Record<string, string>;
 
   createdBy: {
     userId: string;
@@ -143,15 +138,6 @@ function makeRequestId() {
   return `REQ-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`.toUpperCase();
 }
 
-/** Nilai distinct mentah -> opsi filter: hanya string berisi, unik, terurut. */
-function facetOptions(values: unknown[]): string[] {
-  const out = new Set<string>();
-  for (const value of values) {
-    if (typeof value === "string" && value.trim()) out.add(value.trim());
-  }
-  return Array.from(out).sort((a, b) => a.localeCompare(b, "id"));
-}
-
 export async function GET(req: Request) {
   const auth = assertLoggedIn(req);
   if (!auth.ok) {
@@ -166,6 +152,7 @@ export async function GET(req: Request) {
 
   const validStatusUsulan = ["masuk", "proses", "done", "hold", "cancel"];
   const validStatusAkhir = ["barang terkirim ke user", "terbit bast"];
+  // const mode = (searchParams.get("mode") ?? "takeable").toLowerCase();
 
   const client = await clientPromise;
   const db = client.db(getDbName());
@@ -180,80 +167,6 @@ export async function GET(req: Request) {
   if (validStatusAkhir.includes(statusAkhir)) {
     filter.statusAkhir = { $regex: `^${statusAkhir}$`, $options: "i" }; // case-insensitive
   }
-
-  // Mode tabel standar (halaman /e-procurement-response): pencarian, filter
-  // multi-pilih, rentang tanggal, sort, dan paginasi dihitung di database.
-  // Tanpa `paginated=1` perilaku lama dipertahankan agar pemanggil lain tidak berubah.
-  if (searchParams.get("paginated") === "1") {
-    const params = parseEProcListParams(searchParams);
-    const scope = await specialistScope(db, auth.session.userId);
-    const viewer = {
-      userId: auth.session.userId,
-      fullName: auth.session.fullName,
-      groups: scope.groups,
-    };
-    const built = buildEProcListFilter(
-      params,
-      Date.now(),
-      scope.subKategori,
-    ) as Filter<EProcDoc>;
-    const paged: Filter<EProcDoc> =
-      Object.keys(filter).length > 0 ? { $and: [built, filter] } : built;
-    const { spec, derivedField } = buildEProcSort(params.sort);
-
-    const total = await col.countDocuments(paged);
-    const safePage = clampPage(params.page, total, params.pageSize);
-    const skip = (safePage - 1) * params.pageSize;
-
-    // Sort kolom turunan (jumlah barang / total qty) butuh aggregation karena
-    // nilainya tidak tersimpan di dokumen.
-    const items = derivedField
-      ? await col
-          .aggregate([
-            { $match: paged },
-            derivedSortStage(derivedField),
-            { $sort: spec },
-            { $skip: skip },
-            { $limit: params.pageSize },
-            { $project: { _id: 0 } },
-          ])
-          .toArray()
-      : await col
-          .find(paged, { projection: { _id: 0 } })
-          .sort(spec)
-          .skip(skip)
-          .limit(params.pageSize)
-          .toArray();
-
-    // Opsi filter diambil dari seluruh antrean (bukan hasil filter aktif) supaya
-    // pengguna bisa menambah nilai lain tanpa menghapus pilihannya sendiri.
-    const facetBase = buildEProcScope(scope.subKategori);
-    const facets = await Promise.all(
-      FACET_FIELDS.map((field) => col.distinct(field, facetBase)),
-    );
-
-    return NextResponse.json(
-      {
-        data: await Promise.all(
-          items.map(async (doc) =>
-            withViewerClaims(await scopeItems(db, doc, viewer.groups), viewer),
-          ),
-        ),
-        pagination: {
-          page: safePage,
-          pageSize: params.pageSize,
-          total,
-          totalPages: totalPagesOf(total, params.pageSize),
-        },
-        serverNow: new Date().toISOString(),
-        options: Object.fromEntries(
-          FACET_FIELDS.map((field, i) => [field, facetOptions(facets[i])]),
-        ),
-      },
-      { headers: NO_STORE },
-    );
-  }
-
   // if (mode === "takeable") {
   //   filter.takenByAdminId = null;
   // } else if (mode === "taken") {
@@ -279,7 +192,7 @@ export async function GET(req: Request) {
   // }
 
   const items = await col
-    .find(filter, { projection: { _id: 0 } })
+    .find(filter, { projection: { _id: 0, brandPhotos: 0 } })
     .sort({ takenAt: -1, createdAt: -1 })
     .limit(500)
     .toArray();
@@ -299,9 +212,7 @@ export async function POST(req: Request) {
     session.role !== "SALES" &&
     session.role !== "LEADER" &&
     session.role !== "SUPERADMIN" &&
-    session.role !== "ADMIN" &&
-    session.role !== "ADMIN_SPECIALIST" &&
-    session.role !== "ADMIN SALES"
+    session.role !== "ADMIN"
   ) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
@@ -309,6 +220,25 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const header = body?.header ?? {};
   const items: ProductItem[] = Array.isArray(body?.items) ? body.items : [];
+  const klpd = String(header.klpd ?? items.find((item) => item.klpd)?.klpd ?? "").trim();
+  const statusRing = String(header.statusRing ?? "").trim();
+  if (!isValidStatusRing(klpd, statusRing)) {
+    return NextResponse.json(
+      { error: "Status Ring tidak sesuai dengan KLPD" },
+      { status: 400 },
+    );
+  }
+  const productFieldsError = validateProductFields(items, klpd);
+  if (productFieldsError) {
+    return NextResponse.json({ error: productFieldsError }, { status: 400 });
+  }
+  const photoValidation = validateBrandPhotos(body?.brandPhotos, items);
+  if (!photoValidation.ok) {
+    return NextResponse.json(
+      { error: photoValidation.error },
+      { status: 400 },
+    );
+  }
 
   const requestor = String(header.requestor ?? "").trim();
   const pemohon = String(header.pemohon ?? "").trim();
@@ -418,11 +348,17 @@ export async function POST(req: Request) {
 
   const requestId = makeRequestId();
   const now = new Date();
+  const persistedBrandPhotos = await persistBrandPhotos(
+    photoValidation.photos,
+    requestId,
+  );
 
   const doc: EProcDoc = {
     requestId,
     requestor,
     pemohon,
+    klpd,
+    statusRing,
     lokasi,
     statusUsulan: "masuk",
     segmen,
@@ -431,6 +367,7 @@ export async function POST(req: Request) {
     catatan: catatan || "",
 
     items,
+    brandPhotos: persistedBrandPhotos,
 
     createdBy: {
       userId: session.userId,
@@ -450,5 +387,6 @@ export async function POST(req: Request) {
   };
 
   await db.collection<EProcDoc>("eproc_requests").insertOne(doc);
-  return NextResponse.json({ data: doc }, { status: 201 });
+  const responseDoc = { ...doc };
+  return NextResponse.json({ data: responseDoc }, { status: 201 });
 }

@@ -101,13 +101,24 @@ describe('listStatusByUpdate', () => {
     })
 
     it('should include placeholder as first option', () => {
-      expect(listStatusByUpdate[0]).toEqual({ value: '', label: '-- Pilih Status --' })
+      expect(listStatusByUpdate[0]).toEqual({ value: '', label: '--Pilih Status--' })
     })
 
-    it('should be sorted alphabetically', () => {
+    // Status alur pengiriman WA tampil duluan sesuai urutan funnel,
+    // lalu status respons (dari data) diurutkan alfabetis.
+    it('should list delivery statuses in funnel order, then response statuses alphabetically', () => {
       const statuses = listStatusByUpdate.slice(1).map((o) => o.value)
-      const sortedStatuses = [...statuses].sort()
-      expect(statuses).toEqual(sortedStatuses)
+      const funnel = [
+        'Nomor Invalid',
+        'Terkirim (1C)',
+        'Diterima (2C)',
+        'Aktif Progres',
+        'Dibaca - Belum Respons',
+      ]
+      expect(statuses.slice(0, funnel.length)).toEqual(funnel)
+
+      const responses = statuses.slice(funnel.length)
+      expect(responses).toEqual([...responses].sort())
     })
   })
 })

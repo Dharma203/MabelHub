@@ -47,7 +47,7 @@ type FilterOptions = {
 
 type Option = { value: string; label: string };
 
-export function SelectInput({
+function SelectInput({
     value,
     options,
     onChange,

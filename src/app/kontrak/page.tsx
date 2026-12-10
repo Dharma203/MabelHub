@@ -61,6 +61,7 @@ type Contract = {
   catatan: string;
   pic: string;
   tanggalBerakhirKontrak: string;
+  status?: string;
   penagihan: {
     tanggalMulai: string;
     tanggalBerakhir: string;
@@ -95,6 +96,7 @@ const emptyForm = (): Omit<Contract, "createdAt" | "updatedAt"> => ({
   catatan: "",
   pic: "",
   tanggalBerakhirKontrak: "",
+  status: "PENAGIHAN",
   penagihan: { tanggalMulai: "", tanggalBerakhir: "", nominalPenagihan: 0 },
   history: [],
 });
@@ -149,6 +151,32 @@ function ExpiryBadge({ endDate, today }: { endDate: string; today: string }) {
       title={`${CONTRACT_EXPIRY_LABEL[status]} — ${detail}`}
     >
       {CONTRACT_EXPIRY_LABEL[status]} · {detail}
+    </span>
+  );
+}
+
+/* ─────────── Badge Status Kontrak / Project ─────────── */
+function ContractStatusBadge({ status }: { status?: string }) {
+  const value = (status || "PENAGIHAN").trim() || "PENAGIHAN";
+  const upper = value.toUpperCase();
+
+  const style =
+    upper === "DONE PROJECT"
+      ? { badge: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" }
+      : upper === "PENDING"
+        ? { badge: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" }
+        : upper === "CANCEL"
+          ? { badge: "bg-rose-50 text-rose-600 border-rose-200", dot: "bg-rose-500" }
+          : upper === "PENAGIHAN"
+            ? { badge: "bg-slate-100 text-slate-700 border-slate-200", dot: "bg-slate-400" }
+            : { badge: "bg-slate-50 text-slate-600 border-slate-200", dot: "bg-slate-400" };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap ${style.badge}`}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
+      {value}
     </span>
   );
 }
@@ -536,8 +564,8 @@ function ContractFormModal({
             </div>
           </div>
 
-          {/* Row 6 - Marketing + PIC */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Row 6 - Marketing + PIC + Status Kontrak */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className={labelCls}>Marketing</label>
               <SearchableSelect
@@ -555,6 +583,19 @@ function ContractFormModal({
                 options={adminUsers.map((u) => ({ value: u.fullName, label: u.fullName }))}
                 placeholder="Pilih PIC..."
               />
+            </div>
+            <div>
+              <label className={labelCls}>Status Kontrak</label>
+              <select
+                className={inputCls}
+                value={form.status || "PENAGIHAN"}
+                onChange={(e) => set("status", e.target.value)}
+              >
+                <option value="PENAGIHAN">PENAGIHAN</option>
+                <option value="DONE PROJECT">DONE PROJECT</option>
+                <option value="PENDING">PENDING</option>
+                <option value="CANCEL">CANCEL</option>
+              </select>
             </div>
           </div>
 
@@ -1492,13 +1533,14 @@ function KontrakPageContent() {
                     <th className="px-5 py-4 text-left whitespace-nowrap">PIC</th>
                     <th className="px-5 py-4 text-right whitespace-nowrap">NOMINAL</th>
                     <th className="px-5 py-4 text-left whitespace-nowrap">TGL BERAKHIR</th>
+                    <th className="px-5 py-4 text-left whitespace-nowrap">STATUS KONTRAK</th>
                     <th className="px-5 py-4 text-center whitespace-nowrap">AKSI</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="px-5 py-12 text-center text-slate-400 font-medium">
+                      <td colSpan={11} className="px-5 py-12 text-center text-slate-400 font-medium">
                         {rowsLoading
                           ? "Memuat kontrak..."
                           : hasActiveFilters
@@ -1535,6 +1577,9 @@ function KontrakPageContent() {
                               <ExpiryBadge endDate={c.tanggalBerakhirKontrak} today={today} />
                             </div>
                           </td>
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            <ContractStatusBadge status={c.status} />
+                          </td>
                           <td className="px-5 py-4 text-center whitespace-nowrap">
                             <div className="flex items-center justify-center gap-1.5">
                               <button
@@ -1566,8 +1611,9 @@ function KontrakPageContent() {
                         </tr>
                         {expandedRow === c.nomorKontrak && (
                           <tr className="border-b border-neutral-100 bg-slate-50/50">
-                            <td colSpan={10} className="px-5 py-5 text-sm">
+                            <td colSpan={11} className="px-5 py-5 text-sm">
                               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                                <div><span className="font-semibold text-slate-500 text-xs block mb-1">Status Kontrak:</span> <ContractStatusBadge status={c.status} /></div>
                                 <div><span className="font-semibold text-slate-500 text-xs block mb-1">Link GDrive:</span>{" "}<span className="text-slate-800">{c.link ? <a href={c.link} target="_blank" className="text-blue-600 hover:underline">{c.link}</a> : "-"}</span></div>
                                 <div><span className="font-semibold text-slate-500 text-xs block mb-1">Folder:</span> <span className="text-slate-800">{c.namaFolder || "-"}</span></div>
                                 <div><span className="font-semibold text-slate-500 text-xs block mb-1">Fisik:</span> <span className={`font-bold ${c.fisik === "YA" ? "text-emerald-600" : "text-slate-400"}`}>{c.fisik}</span></div>

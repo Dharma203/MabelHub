@@ -1,5 +1,9 @@
 import { ObjectId, type Db } from 'mongodb'
-import { SPECIALIST_CATEGORIES, type SpecialistCategory } from '@/lib/roles'
+import {
+  backupFamily,
+  SPECIALIST_CATEGORIES,
+  type SpecialistCategory,
+} from '@/lib/roles'
 
 export type CategoryMappingDoc = {
   subKategori: string
@@ -29,29 +33,6 @@ export function ensureCategoryIndexes(db: Db) {
     .collection('category_mappings')
     .createIndex({ subKategoriKey: 1 }, { unique: true })
   return indexReady
-}
-
-/** Tambahkan `kategori` (group pemetaan) ke tiap item untuk ditampilkan. */
-export async function withKategori<T extends { subKategori?: string }>(
-  db: Db,
-  items: T[],
-): Promise<Array<T & { kategori: string }>> {
-  const keys = [...new Set(items.map((it) => toKey(it.subKategori ?? "")).filter(Boolean))]
-  const map = new Map<string, string>()
-  if (keys.length > 0) {
-    const docs = await db
-      .collection<CategoryMappingDoc>('category_mappings')
-      .find(
-        { subKategoriKey: { $in: keys }, aktif: true },
-        { projection: { _id: 0, subKategoriKey: 1, group: 1 } },
-      )
-      .toArray()
-    for (const d of docs) map.set(d.subKategoriKey, d.group)
-  }
-  return items.map((it) => ({
-    ...it,
-    kategori: map.get(toKey(it.subKategori ?? "")) ?? "",
-  }))
 }
 
 // dipakai modul auto-split SPH nanti: sub-kategori -> group + pic
@@ -93,15 +74,19 @@ export async function checkPics(
         { _id: new ObjectId(id) },
         { projection: { role: 1, isActive: 1, specialistCategories: 1 } },
       )
+    const allowed = label === 'PIC backup' ? backupFamily(group) : [group]
+    const cats: string[] = u?.specialistCategories ?? []
     if (
       !u ||
       u.isActive === false ||
       u.role !== 'ADMIN_SPECIALIST' ||
-      !(u.specialistCategories ?? []).includes(group)
+      !cats.some((c) => allowed.includes(c as SpecialistCategory))
     ) {
+      const scope =
+        allowed.length > 1 ? `salah satu dari ${allowed.join(', ')}` : group
       return {
         ok: false,
-        error: `${label} harus Admin Specialist aktif untuk group ${group}`,
+        error: `${label} harus Admin Specialist aktif untuk grup ${scope}`,
       }
     }
     out.push(id)
