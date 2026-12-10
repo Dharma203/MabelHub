@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertEProcAdmin } from "@/lib/auth-server";
-import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
+import { backupActions, scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
+import { canViewRequest } from "@/lib/eproc-access";
 import { specialistScope } from "@/lib/specialist-scope";
 
 /**
@@ -34,19 +35,27 @@ export async function GET(
     );
   }
 
+  if (!(await canViewRequest(db, auth.session, doc))) {
+    return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  }
+
   const scope = await specialistScope(db, auth.session.userId);
   const viewer = {
     userId: auth.session.userId,
     fullName: auth.session.fullName,
     groups: scope.groups,
+    viewGroups: scope.viewGroups,
   };
   const data = withViewerClaims(
-    await scopeItems(db, doc, scope.groups),
+    await scopeItems(db, doc, scope.viewGroups),
     viewer,
   );
 
   return NextResponse.json(
-    { data, serverNow: new Date().toISOString() },
+    {
+      data: { ...data, backupActions: await backupActions(db, viewer, doc) },
+      serverNow: new Date().toISOString(),
+    },
     {
       headers: {
         "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",

@@ -52,6 +52,7 @@ export function subcategoriesForGroup(
 export function validateProductFields(
   items: readonly ProductFields[],
   klpd: unknown,
+  categories: readonly string[] = SPECIALIST_CATEGORIES,
 ) {
   const hasActiveItem = items.some(
     (item) => typeof item.qty === "number" && item.qty > 0,
@@ -64,7 +65,7 @@ export function validateProductFields(
     if (typeof item.qty !== "number" || item.qty <= 0) continue;
     if (
       typeof item.kategori !== "string" ||
-      !(SPECIALIST_CATEGORIES as readonly string[]).includes(item.kategori)
+      !categories.includes(item.kategori)
     ) {
       return `Produk ke-${index + 1}: kategori wajib diisi.`;
     }

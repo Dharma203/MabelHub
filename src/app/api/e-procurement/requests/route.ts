@@ -12,6 +12,7 @@ import {
   parseEProcListParams,
 } from "@/lib/e-procurement-query";
 import { specialistScope } from "@/lib/specialist-scope";
+import { ownerFilter } from "@/lib/eproc-access";
 import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 
 const NO_STORE = {
@@ -172,6 +173,8 @@ export async function GET(req: Request) {
   await ensureIndexes(db);
 
   const col = db.collection<EProcDoc>("eproc_requests");
+  // Sales hanya melihat miliknya, Leader hanya timnya; null = role tidak dibatasi per pemilik.
+  const owned = await ownerFilter(db, auth.session);
   const filter: any = {};
   if (validStatusUsulan.includes(statusUsulan)) {
     filter.statusUsulan = { $regex: `^${statusUsulan}$`, $options: "i" }; // case-insensitive
@@ -191,14 +194,16 @@ export async function GET(req: Request) {
       userId: auth.session.userId,
       fullName: auth.session.fullName,
       groups: scope.groups,
+      viewGroups: scope.viewGroups,
     };
     const built = buildEProcListFilter(
       params,
       Date.now(),
       scope.subKategori,
     ) as Filter<EProcDoc>;
+    const extra = [filter, owned ?? {}].filter((f) => Object.keys(f).length > 0);
     const paged: Filter<EProcDoc> =
-      Object.keys(filter).length > 0 ? { $and: [built, filter] } : built;
+      extra.length > 0 ? { $and: [built, ...extra] } : built;
     const { spec, derivedField } = buildEProcSort(params.sort);
 
     const total = await col.countDocuments(paged);
@@ -227,7 +232,9 @@ export async function GET(req: Request) {
 
     // Opsi filter diambil dari seluruh antrean (bukan hasil filter aktif) supaya
     // pengguna bisa menambah nilai lain tanpa menghapus pilihannya sendiri.
-    const facetBase = buildEProcScope(scope.subKategori);
+    const facetBase = owned
+      ? { $and: [buildEProcScope(scope.subKategori), owned] }
+      : buildEProcScope(scope.subKategori);
     const facets = await Promise.all(
       FACET_FIELDS.map((field) => col.distinct(field, facetBase)),
     );
@@ -236,7 +243,7 @@ export async function GET(req: Request) {
       {
         data: await Promise.all(
           items.map(async (doc) =>
-            withViewerClaims(await scopeItems(db, doc, viewer.groups), viewer),
+            withViewerClaims(await scopeItems(db, doc, viewer.viewGroups), viewer),
           ),
         ),
         pagination: {
@@ -278,13 +285,44 @@ export async function GET(req: Request) {
   //   filter.takenByAdminId = null;
   // }
 
+  // Admin Specialist hanya menerima request kategorinya (plus buatan/tugasnya sendiri).
+  const { userId, role } = auth.session;
+  const scope =
+    role === "ADMIN_SPECIALIST" ? await specialistScope(db, userId) : null;
+  const visible = scope
+    ? {
+        $and: [
+          filter,
+          {
+            $or: [
+              buildEProcScope(scope.subKategori),
+              { "createdBy.userId": userId },
+              { "assignedTo.userId": userId },
+            ],
+          },
+        ],
+      }
+    : owned
+      ? { $and: [filter, owned] }
+      : filter;
+
   const items = await col
-    .find(filter, { projection: { _id: 0 } })
+    .find(visible, { projection: { _id: 0 } })
     .sort({ takenAt: -1, createdAt: -1 })
     .limit(500)
     .toArray();
 
-  return NextResponse.json({ data: items });
+  if (!scope) return NextResponse.json({ data: items });
+
+  // Pada request campuran, barang kategori lain tidak ikut dikirim.
+  const data = await Promise.all(
+    items.map((doc) =>
+      doc.createdBy?.userId === userId || doc.assignedTo?.userId === userId
+        ? doc
+        : scopeItems(db, doc, scope.viewGroups),
+    ),
+  );
+  return NextResponse.json({ data });
 }
 
 export async function POST(req: Request) {

@@ -19,4 +19,7 @@ export function getDbName(): string {
   return 'test'
 }
 
+// Jest juga memakai file ini untuk paket "mongodb" (nama sama), jadi ObjectId asli diteruskan.
+export const { ObjectId } = jest.requireActual('../../../node_modules/bson/lib/bson.cjs')
+
 export default clientPromiseMock

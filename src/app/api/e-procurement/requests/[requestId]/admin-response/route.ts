@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
 import { withKategori } from "@/lib/category-mapping";
-import { SPECIALIST_CATEGORIES, type SpecialistCategory } from "@/lib/roles";
+import type { SpecialistCategory } from "@/lib/roles";
 
 async function getParams<T>(ctx: { params: T | Promise<T> }) {
   return await Promise.resolve(ctx.params);
@@ -77,7 +77,7 @@ export async function PUT(
   // Admin Specialist hanya boleh mengubah item kategori yang sudah dia klaim.
   const scopeGroups: SpecialistCategory[] | null =
     auth.session.role === "ADMIN_SPECIALIST"
-      ? SPECIALIST_CATEGORIES.filter(
+      ? Object.keys(existing.claims ?? {}).filter(
           (g) => existing.claims?.[g]?.userId === auth.session.userId,
         )
       : null;

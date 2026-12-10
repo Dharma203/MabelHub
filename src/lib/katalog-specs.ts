@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, type SpecialistCategory } from "@/lib/roles";
+import { CATEGORY_LABELS, type BuiltinCategory } from "@/lib/roles";
 import seedMappings from "../../scripts/category-mappings.seed.json";
 
 // ─── 25 KBLI Toko MabelHub ───────────────────────────────────────────────────
@@ -83,7 +83,7 @@ export interface MainCategoryConfig {
 }
 
 // ─── Categories & Subcategories Specification Registry ─────────────────────────
-const GROUP_ORDER: readonly SpecialistCategory[] = [
+const GROUP_ORDER: readonly BuiltinCategory[] = [
   "ELEKTRONIK_HOME_USE",
   "ELEKTRONIK_OFFICE",
   "ELEKTRONIK_INSTALASI",
@@ -93,7 +93,7 @@ const GROUP_ORDER: readonly SpecialistCategory[] = [
   "OTHER_PRODUCTS",
 ];
 
-const GROUP_ID: Record<SpecialistCategory, string> = {
+const GROUP_ID: Record<BuiltinCategory, string> = {
   ELEKTRONIK_HOME_USE: "elektronik-home-use",
   ELEKTRONIK_OFFICE: "elektronik-office",
   ELEKTRONIK_INSTALASI: "elektronik-instalasi",
@@ -265,7 +265,7 @@ const DEFAULT_GENERAL_SPEC: SpecPreset = {
     ],
 };
 
-const DEFAULT_SPEC_BY_GROUP: Record<SpecialistCategory, SpecPreset> = {
+const DEFAULT_SPEC_BY_GROUP: Record<BuiltinCategory, SpecPreset> = {
   ELEKTRONIK_HOME_USE: DEFAULT_GENERAL_SPEC,
   ELEKTRONIK_OFFICE: DEFAULT_GENERAL_SPEC,
   ELEKTRONIK_INSTALASI: DEFAULT_GENERAL_SPEC,
@@ -294,7 +294,7 @@ const DEFAULT_SPEC_BY_GROUP: Record<SpecialistCategory, SpecPreset> = {
   },
 };
 
-function resolveSpecPreset(subKategori: string, group: SpecialistCategory): SpecPreset {
+function resolveSpecPreset(subKategori: string, group: BuiltinCategory): SpecPreset {
   const key = subKategori.trim().toLowerCase();
   if (key === "monitor pc" || key === "monitor") return SPEC_MONITOR;
   if (key === "laptop/notebook") return SPEC_LAPTOP;
@@ -315,10 +315,10 @@ function slugifySubKategori(name: string): string {
 }
 
 export function buildRegistryFromMappings(
-  rows: ReadonlyArray<{ subKategori: string; group: SpecialistCategory }>,
+  rows: ReadonlyArray<{ subKategori: string; group: BuiltinCategory }>,
 ): MainCategoryConfig[] {
   const seen = new Set<string>();
-  const buckets: Record<SpecialistCategory, SubCategoryConfig[]> = {
+  const buckets: Record<BuiltinCategory, SubCategoryConfig[]> = {
     ELEKTRONIK_HOME_USE: [],
     ELEKTRONIK_OFFICE: [],
     ELEKTRONIK_INSTALASI: [],
@@ -354,7 +354,7 @@ export function buildRegistryFromMappings(
 }
 
 export const PRODUCT_SPEC_REGISTRY: MainCategoryConfig[] = buildRegistryFromMappings(
-  seedMappings as Array<{ subKategori: string; group: SpecialistCategory }>,
+  seedMappings as Array<{ subKategori: string; group: BuiltinCategory }>,
 );
 
 // Helper to find subcategory by IDs

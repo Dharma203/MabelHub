@@ -10,6 +10,7 @@ import {
   type Role,
   type SpecialistCategory,
 } from '@/lib/roles'
+import { categoryKeys } from '@/lib/categories'
 
 type UserRole = Role
 
@@ -92,7 +93,7 @@ export async function PUT(
       $set.role = r
 
       if (r === 'ADMIN_SPECIALIST') {
-        const cats = parseSpecialistCategories(body.specialistCategories)
+        const cats = parseSpecialistCategories(body.specialistCategories, await categoryKeys(db))
         if (!cats || cats.length === 0) {
           return NextResponse.json(
             {

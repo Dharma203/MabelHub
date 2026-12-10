@@ -76,11 +76,12 @@ export async function POST(
     );
   }
 
-  const { groups } = await specialistScope(db, auth.session.userId);
+  const { groups, viewGroups } = await specialistScope(db, auth.session.userId);
   const viewer = {
     userId: auth.session.userId,
     fullName: auth.session.fullName,
     groups,
+    viewGroups,
   };
   const claims: Claims = existing.claims ?? {};
   const next = target as ClaimStatus;
@@ -111,7 +112,7 @@ export async function POST(
       return NextResponse.json({ error: "Request tidak ditemukan" }, { status: 404 });
     }
     return NextResponse.json({
-      data: withViewerClaims(await scopeItems(db, doc, groups), viewer),
+      data: withViewerClaims(await scopeItems(db, doc, viewGroups), viewer),
     });
   }
 
@@ -145,6 +146,6 @@ export async function POST(
 
   const doc = await syncRequestStatus(db, updated);
   return NextResponse.json({
-    data: withViewerClaims(await scopeItems(db, doc, groups), viewer),
+    data: withViewerClaims(await scopeItems(db, doc, viewGroups), viewer),
   });
 }

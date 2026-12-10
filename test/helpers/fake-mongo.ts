@@ -11,6 +11,13 @@ export function matches(doc: Record<string, any>, filter: Record<string, any>): 
     if (key === "$or") return (cond as any[]).some((c) => matches(doc, c));
     if (key === "$nor") return !(cond as any[]).some((c) => matches(doc, c));
 
+    if (key.includes(".")) {
+      const [head, ...rest] = key.split(".");
+      const child = doc[head];
+      const list: any[] = Array.isArray(child) ? child : [child ?? {}];
+      return list.some((c) => matches(c, { [rest.join(".")]: cond }));
+    }
+
     const val = doc[key];
     if (cond === null || typeof cond !== "object" || cond instanceof Date) return val === cond;
 
@@ -39,7 +46,11 @@ function project(doc: any, projection?: Record<string, 0 | 1>) {
   const inclusive = keys.some((k) => projection[k] === 1);
   if (inclusive) {
     const picked: any = projection._id === 1 ? { _id: out._id } : {};
-    for (const k of keys) if (projection[k] === 1 && k in out) picked[k] = out[k];
+    for (const k of keys) {
+      // "createdBy.userId" disederhanakan: seluruh objek induknya ikut diambil.
+      const head = k.split(".")[0];
+      if (projection[k] === 1 && head in out) picked[head] = out[head];
+    }
     return picked;
   }
   for (const k of keys) delete out[k];

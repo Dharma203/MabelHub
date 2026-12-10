@@ -8,7 +8,7 @@ import { loadXLSX } from '@/lib/xlsx-loader'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import { Toast } from '@/components/Toast'
 import {
-  CATEGORY_LABELS,
+  categoryLabel,
   SPECIALIST_CATEGORIES,
   type SpecialistCategory,
 } from '@/lib/roles'
@@ -205,6 +205,14 @@ export default function EProcurementRequestPage() {
         setCategoryMappingsError(error?.message ?? 'Gagal memuat sub-kategori.')
       })
   }, [])
+
+  // Kategori bawaan plus kategori tambahan yang sudah punya sub-kategori.
+  const categoryOptions = [
+    ...new Set<string>([
+      ...SPECIALIST_CATEGORIES,
+      ...categoryMappings.map((m) => m.group),
+    ]),
+  ]
 
   // ===== ID info (footer) =====
   const [infoId, setInfoId] = useState('REQ-')
@@ -852,7 +860,11 @@ export default function EProcurementRequestPage() {
       return
     }
 
-    const productFieldsError = validateProductFields(items, klpd)
+    const productFieldsError = validateProductFields(
+      items,
+      klpd,
+      categoryOptions,
+    )
     if (productFieldsError) {
       alert(productFieldsError)
       return
@@ -1443,9 +1455,9 @@ export default function EProcurementRequestPage() {
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       >
                         <option value=''>-- Pilih Kategori --</option>
-                        {SPECIALIST_CATEGORIES.map((category) => (
+                        {categoryOptions.map((category) => (
                           <option key={category} value={category}>
-                            {CATEGORY_LABELS[category]}
+                            {categoryLabel(category)}
                           </option>
                         ))}
                       </select>

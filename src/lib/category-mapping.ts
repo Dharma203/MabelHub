@@ -11,6 +11,7 @@ export type CategoryMappingDoc = {
   group: SpecialistCategory
   picUtamaId: string | null
   picBackupId: string | null
+  picBackupIds?: string[]
   aktif: boolean
   createdAt: Date
   updatedAt: Date
@@ -18,13 +19,14 @@ export type CategoryMappingDoc = {
 
 export const toKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 
-export function parsegroup(v: unknown): SpecialistCategory | null {
+export function parsegroup(
+  v: unknown,
+  allowed: readonly string[] = SPECIALIST_CATEGORIES,
+): SpecialistCategory | null {
   const g = String(v ?? '')
     .toUpperCase()
     .trim()
-  return (SPECIALIST_CATEGORIES as readonly string[]).includes(g)
-    ? (g as SpecialistCategory)
-    : null
+  return allowed.includes(g) ? g : null
 }
 
 let indexReady: Promise<unknown> | undefined
@@ -66,28 +68,46 @@ export function findMapping(db: Db, subKategori: string) {
 }
 
 type PicResult =
-  | { ok: true; picUtamaId: string | null; picBackupId: string | null }
+  | {
+      ok: true
+      picUtamaId: string | null
+      /** PIC backup pertama; dipertahankan untuk pembaca data lama. */
+      picBackupId: string | null
+      picBackupIds: string[]
+    }
   | { ok: false; error: string }
+
+/** Daftar PIC backup sebuah mapping, termasuk data lama yang hanya punya satu. */
+export function backupIdsOf(m: {
+  picBackupIds?: string[] | null
+  picBackupId?: string | null
+}): string[] {
+  return m.picBackupIds ?? (m.picBackupId ? [m.picBackupId] : [])
+}
 
 // pic harus admin specialist aktif yang memegang group tersebut
 export async function checkPics(
   db: Db,
   group: SpecialistCategory,
   utama: unknown,
+  /** Satu ID atau daftar ID. */
   backup: unknown,
 ): Promise<PicResult> {
-  const entries: Array<[string, unknown]> = [
-    ['PIC utama', utama],
-    ['PIC backup', backup],
+  const clean = (v: unknown) => (v == null || v === '' ? null : String(v))
+  const utamaId = clean(utama)
+  const backupIds = [
+    ...new Set(
+      (Array.isArray(backup) ? backup : [backup])
+        .map(clean)
+        .filter((id): id is string => id !== null),
+    ),
   ]
-  const out: Array<string | null> = []
+  const entries: Array<[string, string]> = [
+    ...(utamaId ? [['PIC utama', utamaId] as [string, string]] : []),
+    ...backupIds.map((id) => ['PIC backup', id] as [string, string]),
+  ]
 
-  for (const [label, raw] of entries) {
-    const id = raw == null || raw === '' ? null : String(raw)
-    if (id === null) {
-      out.push(null)
-      continue
-    }
+  for (const [label, id] of entries) {
     if (!ObjectId.isValid(id))
       return { ok: false, error: `${label} tidak valid` }
 
@@ -112,14 +132,18 @@ export async function checkPics(
         error: `${label} harus Admin Specialist aktif untuk grup ${scope}`,
       }
     }
-    out.push(id)
   }
 
-  if (out[0] && out[0] === out[1]) {
+  if (utamaId && backupIds.includes(utamaId)) {
     return {
       ok: false,
       error: 'PIC utama dan backup tidak boleh orang yang sama',
     }
   }
-  return { ok: true, picUtamaId: out[0], picBackupId: out[1] }
+  return {
+    ok: true,
+    picUtamaId: utamaId,
+    picBackupId: backupIds[0] ?? null,
+    picBackupIds: backupIds,
+  }
 }

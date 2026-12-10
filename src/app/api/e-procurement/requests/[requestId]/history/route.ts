@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
+import { canViewRequest } from "@/lib/eproc-access";
 
 export async function GET(
   req: Request,
@@ -23,6 +24,16 @@ export async function GET(
   try {
     const client = await clientPromise;
     const db = client.db(getDbName());
+
+    const doc = await db
+      .collection("eproc_requests")
+      .findOne(
+        { requestId },
+        { projection: { _id: 0, items: 1, createdBy: 1, assignedTo: 1 } },
+      );
+    if (!(await canViewRequest(db, auth.session, doc ?? {}))) {
+      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    }
 
     // Fetch from eproc_history collection where requestId matches
     const history = await db

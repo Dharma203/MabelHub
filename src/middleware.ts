@@ -19,10 +19,24 @@ const NEW_ROLE_API_ALLOW = ['/api/auth/', '/api/notifications']
 
 // Antrean e-procurement dikerjakan ADMIN_SPECIALIST; parameter dan supplier dibaca halaman Admin.
 // Tulis tetap dibatasi di route (assertSuperadmin), jadi prefix tidak perlu per method.
-const SPECIALIST_API_ALLOW = ['/api/e-procurement', '/api/parameters', '/api/supplier']
+const SPECIALIST_API_ALLOW = [
+  '/api/e-procurement',
+  '/api/uploads/e-procurement',
+  '/api/parameters',
+  '/api/supplier',
+]
 
 function isPathUnder(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`)
+}
+
+// Ekstensi file tidak boleh membuat API atau foto unggahan e-procurement jadi publik.
+function isPublicFile(pathname: string) {
+  return (
+    PUBLIC_FILE_PATTERN.test(pathname) &&
+    !pathname.startsWith('/api/') &&
+    !pathname.startsWith('/uploads/e-procurement/')
+  )
 }
 
 async function readSession(
@@ -50,7 +64,7 @@ export async function middleware(req: NextRequest) {
     PUBLIC_PATHS.includes(pathname) ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon') ||
-    PUBLIC_FILE_PATTERN.test(pathname)
+    isPublicFile(pathname)
   ) {
     return NextResponse.next()
   }

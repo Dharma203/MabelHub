@@ -3,12 +3,14 @@ import { ObjectId } from 'mongodb'
 import clientPromise, { getDbName } from '@/lib/mongodb'
 import { assertSuperadmin } from '@/lib/auth-server'
 import {
+  backupIdsOf,
   checkPics,
   ensureCategoryIndexes,
   parsegroup,
   toKey,
   type CategoryMappingDoc,
 } from '@/lib/category-mapping'
+import { categoryKeys } from '@/lib/categories'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -46,7 +48,7 @@ export async function PUT(req: Request, { params }: Ctx) {
       $set.subKategoriKey = toKey(s)
     }
     if (body.group !== undefined) {
-      const g = parsegroup(body.group)
+      const g = parsegroup(body.group, await categoryKeys(db))
       if (!g) {
         return NextResponse.json({ error: 'Group tidak valid' }, { status: 400 })
       }
@@ -55,23 +57,27 @@ export async function PUT(req: Request, { params }: Ctx) {
     }
     if (body.aktif !== undefined) $set.aktif = Boolean(body.aktif)
 
+    const backupInput =
+      body.picBackupIds !== undefined ? body.picBackupIds : body.picBackupId
+
     // PIC divalidasi ulang kalau group atau PIC berubah
     if (
       body.group !== undefined ||
       body.picUtamaId !== undefined ||
-      body.picBackupId !== undefined
+      backupInput !== undefined
     ) {
       const pics = await checkPics(
         db,
         group,
         body.picUtamaId !== undefined ? body.picUtamaId : current.picUtamaId,
-        body.picBackupId !== undefined ? body.picBackupId : current.picBackupId,
+        backupInput !== undefined ? backupInput : backupIdsOf(current),
       )
       if (!pics.ok) {
         return NextResponse.json({ error: pics.error }, { status: 400 })
       }
       $set.picUtamaId = pics.picUtamaId
       $set.picBackupId = pics.picBackupId
+      $set.picBackupIds = pics.picBackupIds
     }
 
     if (Object.keys($set).length === 0) {

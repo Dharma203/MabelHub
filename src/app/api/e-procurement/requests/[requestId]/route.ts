@@ -8,6 +8,7 @@ import {
   validateBrandPhotos,
   validateProductFields,
 } from "@/lib/eproc-product-fields";
+import { categoryKeys } from "@/lib/categories";
 import { persistBrandPhotos } from "@/lib/eproc-brand-photo-storage";
 
 export const runtime = "nodejs";
@@ -193,7 +194,8 @@ export async function PUT(
       { status: 400 },
     );
   }
-  const productFieldsError = validateProductFields(items, klpd);
+  const categories = await categoryKeys((await clientPromise).db(getDbName()));
+  const productFieldsError = validateProductFields(items, klpd, categories);
   if (productFieldsError) {
     return NextResponse.json({ error: productFieldsError }, { status: 400 });
   }

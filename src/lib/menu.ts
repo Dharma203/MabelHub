@@ -269,6 +269,7 @@ export const MENUS_BY_ROLE: Record<Role, MenuSection[]> = {
         { label: 'Teams', href: '/teams', icon: 'Users' },
         { label: 'Parameter', href: '/parameters', icon: 'Settings' },
         { label: 'Supplier', href: '/supplier', icon: 'Truck' },
+        { label: 'Category', href: '/category', icon: 'Tags' },
       ],
     },
   ],
