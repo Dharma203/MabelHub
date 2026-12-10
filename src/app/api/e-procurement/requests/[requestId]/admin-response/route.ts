@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
+import { withKategori } from "@/lib/category-mapping";
+import { SPECIALIST_CATEGORIES, type SpecialistCategory } from "@/lib/roles";
 
 async function getParams<T>(ctx: { params: T | Promise<T> }) {
   return await Promise.resolve(ctx.params);
@@ -14,8 +16,12 @@ export async function PUT(
   if (!auth.ok)
     return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  // Hanya ADMIN dan SUPERADMIN yang boleh mengubah status response
-  if (auth.session.role !== "ADMIN" && auth.session.role !== "SUPERADMIN") {
+  // Hanya ADMIN, SUPERADMIN, dan ADMIN_SPECIALIST (dibatasi ke kategori klaimnya di bawah)
+  if (
+    auth.session.role !== "ADMIN" &&
+    auth.session.role !== "SUPERADMIN" &&
+    auth.session.role !== "ADMIN_SPECIALIST"
+  ) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
@@ -68,11 +74,39 @@ export async function PUT(
     }
   }
 
+  // Admin Specialist hanya boleh mengubah item kategori yang sudah dia klaim.
+  const scopeGroups: SpecialistCategory[] | null =
+    auth.session.role === "ADMIN_SPECIALIST"
+      ? SPECIALIST_CATEGORIES.filter(
+          (g) => existing.claims?.[g]?.userId === auth.session.userId,
+        )
+      : null;
+  if (scopeGroups && scopeGroups.length === 0) {
+    return NextResponse.json(
+      { error: "Ambil kategori request ini terlebih dahulu" },
+      { status: 403 },
+    );
+  }
+
   const existingItems = existing.items || [];
   const now = new Date();
 
-  // Merge items to manage tanggalProses and tanggalDone
-  const items = incomingItems.map((inItem: any) => {
+  // Merge items to manage tanggalProses and tanggalDone. Item di luar klaim specialist tidak diubah.
+  const kategoriById = new Map<string, string>(
+    scopeGroups === null
+      ? []
+      : (await withKategori<any>(db, existingItems)).map((it): [string, string] => [
+          it.id,
+          it.kategori,
+        ]),
+  );
+  const editable =
+    scopeGroups === null
+      ? incomingItems
+      : incomingItems.filter((inItem: any) =>
+          scopeGroups.includes(kategoriById.get(inItem.id) as SpecialistCategory),
+        );
+  const merged = editable.map((inItem: any) => {
     const exItem = existingItems.find((e: any) => e.id === inItem.id) || {};
     const outItem = { ...inItem };
 
@@ -103,8 +137,18 @@ export async function PUT(
       outItem.perusahaanAdminItem = String(inItem.perusahaanAdminItem).trim();
     }
 
+    // New: Per-item Vendor Admin (supplier untuk perusahaanAdminItem)
+    if (inItem.vendorAdminItem !== undefined) {
+      outItem.vendorAdminItem = String(inItem.vendorAdminItem).trim();
+    }
+
     return outItem;
   });
+
+  const items =
+    scopeGroups === null
+      ? merged
+      : existingItems.map((ex: any) => merged.find((m: any) => m.id === ex.id) ?? ex);
 
   // Backward compatibility: set global perusahaan to the first item's vendor if available
   const finalPerusahaan =
@@ -146,15 +190,11 @@ export async function PUT(
     }
   }
 
-  const finalStatusAkhir = computedStatus === "Done" ? statusAkhirInput : "";
-
-  // Set the payload for MongoDB
+  // Admin Specialist tidak mengubah perusahaan, statusAkhir, kontrak, atau pembayaran (milik ADMIN).
   const setPayload: any = {
-    perusahaan: finalPerusahaan,
     catatanAdmin: CATATAN_GLOBAL_OBSOLETE, // Blank out the old one
     items,
     statusUsulan: computedStatus,
-    statusAkhir: finalStatusAkhir,
     updatedAt: now,
   };
 
@@ -167,26 +207,32 @@ export async function PUT(
     setPayload.statusUsulanResolvedAt = null;
   }
 
-  const isRilisKontrak = finalStatusAkhir.toUpperCase() === "RILIS KONTRAK";
-  const isTerbitBast = finalStatusAkhir.toUpperCase() === "TERBIT BAST";
+  if (scopeGroups === null) {
+    const finalStatusAkhir = computedStatus === "Done" ? statusAkhirInput : "";
+    const isRilisKontrak = finalStatusAkhir.toUpperCase() === "RILIS KONTRAK";
+    const isTerbitBast = finalStatusAkhir.toUpperCase() === "TERBIT BAST";
 
-  // Only bind finance fields if the status allows it
-  if (isRilisKontrak || isTerbitBast) {
-    setPayload.tanggalKontrak = tanggalKontrak;
-    setPayload.nominalKontrak = nominalKontrak;
-  } else {
-    // Clear out if downgraded
-    setPayload.tanggalKontrak = "";
-    setPayload.nominalKontrak = 0;
-  }
+    setPayload.perusahaan = finalPerusahaan;
+    setPayload.statusAkhir = finalStatusAkhir;
 
-  if (isTerbitBast) {
-    setPayload.tanggalPembayaran = tanggalPembayaran;
-    setPayload.nominalPembayaran = nominalPembayaran;
-  } else {
-    // Clear out if downgraded
-    setPayload.tanggalPembayaran = "";
-    setPayload.nominalPembayaran = 0;
+    // Only bind finance fields if the status allows it
+    if (isRilisKontrak || isTerbitBast) {
+      setPayload.tanggalKontrak = tanggalKontrak;
+      setPayload.nominalKontrak = nominalKontrak;
+    } else {
+      // Clear out if downgraded
+      setPayload.tanggalKontrak = "";
+      setPayload.nominalKontrak = 0;
+    }
+
+    if (isTerbitBast) {
+      setPayload.tanggalPembayaran = tanggalPembayaran;
+      setPayload.nominalPembayaran = nominalPembayaran;
+    } else {
+      // Clear out if downgraded
+      setPayload.tanggalPembayaran = "";
+      setPayload.nominalPembayaran = 0;
+    }
   }
 
   const rawResult = await col.findOneAndUpdate(
@@ -204,5 +250,12 @@ export async function PUT(
     );
   }
 
-  return NextResponse.json({ data: updated });
+  const savedItems = Array.isArray(updated.items)
+    ? (updated.items as Array<{ subKategori?: string }>)
+    : [];
+  const data = Array.isArray(updated.items)
+    ? { ...updated, items: await withKategori(db, savedItems) }
+    : updated;
+
+  return NextResponse.json({ data });
 }
