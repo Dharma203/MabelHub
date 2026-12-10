@@ -1,5 +1,8 @@
+/** @jest-environment node */
+
 import { readFile, unlink } from "fs/promises";
 import path from "path";
+import { GET as serveBrandPhoto } from "@/app/api/uploads/e-procurement/[filename]/route";
 import { persistBrandPhotos } from "@/lib/eproc-brand-photo-storage";
 
 it("writes base64 brand photos as files and returns a served URL", async () => {
@@ -19,6 +22,15 @@ it("writes base64 brand photos as files and returns a served URL", async () => {
   );
   try {
     expect(await readFile(filePath)).toEqual(Buffer.from("hello"));
+    const response = await serveBrandPhoto(
+      new Request(`http://localhost${url}`),
+      { params: Promise.resolve({ filename }) },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(
+      Buffer.from("hello"),
+    );
   } finally {
     await unlink(filePath);
   }

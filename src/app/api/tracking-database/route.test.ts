@@ -82,19 +82,21 @@ describe('GET /api/tracking-database', () => {
     expect(json.pagination.page).toBe(1)
   })
 
-  it('should enforce minimum limit of 1 and maximum of 500', async () => {
+  // Limit besar sengaja tidak dibatasi: halaman tracking-database memakai
+  // limit=999999 untuk ekspor. Limit tidak valid jatuh ke default 25.
+  it('should fall back to default limit 25 for invalid limit and pass large limits through', async () => {
     mockAggregation.toArray.mockResolvedValue([])
     mockCollection.countDocuments.mockResolvedValue(0)
     mockCollection.distinct.mockResolvedValue([])
 
-    // Test minimum
+    // Limit tidak valid → default
     const url1 = new URL(
       'http://localhost/api/tracking-database?page=1&limit=0',
     )
     const req1 = new NextRequest(url1)
     const res1 = await GET(req1)
     const json1 = await res1.json()
-    expect(json1.pagination.limit).toBe(1)
+    expect(json1.pagination.limit).toBe(25)
 
     // Test maximum
     jest.clearAllMocks()
@@ -108,7 +110,7 @@ describe('GET /api/tracking-database', () => {
     const req2 = new NextRequest(url2)
     const res2 = await GET(req2)
     const json2 = await res2.json()
-    expect(json2.pagination.limit).toBe(500)
+    expect(json2.pagination.limit).toBe(1000)
   })
 
   it('should filter by single month', async () => {
@@ -304,10 +306,10 @@ describe('GET /api/tracking-database', () => {
   })
 
   it('should include provinsi_kota analytics in response', async () => {
+    // Route menjalankan aggregate terpisah per tabel; tiap hasil berbentuk
+    // { _id: { provinsi, kota }, unik }.
     mockAggregation.toArray.mockResolvedValue([
-      [
-        { no: 1, provinsi: 'Jakarta', kota: 'Jakarta', unik: 50, pct: 100 },
-      ],
+      { _id: { provinsi: 'Jakarta', kota: 'Jakarta' }, unik: 50 },
     ])
     mockCollection.distinct.mockResolvedValue([])
     mockCollection.countDocuments.mockResolvedValue(50)
@@ -324,10 +326,7 @@ describe('GET /api/tracking-database', () => {
 
   it('should include wa_provinsi_kota analytics in response', async () => {
     mockAggregation.toArray.mockResolvedValue([
-      [],
-      [
-        { no: 1, provinsi: 'Jakarta', kota: 'Jakarta', unik: 30, pct: 100 },
-      ],
+      { _id: { provinsi: 'Jakarta', kota: 'Jakarta' }, unik: 30 },
     ])
     mockCollection.distinct.mockResolvedValue([])
     mockCollection.countDocuments.mockResolvedValue(30)

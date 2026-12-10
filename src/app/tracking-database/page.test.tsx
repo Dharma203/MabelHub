@@ -16,13 +16,16 @@ jest.mock('next/navigation', () => ({
   }),
 }))
 
-jest.mock('xlsx', () => ({
-  utils: {
-    json_to_sheet: jest.fn(() => ({})),
-    book_new: jest.fn(() => ({})),
-    book_append_sheet: jest.fn(),
-  },
-  writeFile: jest.fn(),
+// Halaman memuat XLSX secara dinamis lewat loader (xlsx-js-style).
+jest.mock('@/lib/xlsx-loader', () => ({
+  loadXLSX: jest.fn(async () => ({
+    utils: {
+      json_to_sheet: jest.fn(() => ({})),
+      book_new: jest.fn(() => ({})),
+      book_append_sheet: jest.fn(),
+    },
+    writeFile: jest.fn(),
+  })),
 }))
 
 // ─── 2. MOCK DATA ────────────────────────────────────────────────────────────

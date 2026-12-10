@@ -9,7 +9,11 @@ import PlanSalesPage from './plan-sales/page'
 import PlanTimPage from './plan-tim/page'
 import PlanVisitPage from './plan-visit/page'
 import ReviewSubmitPage from './review-submit/page'
-import { planTimSalesNames } from '@/utils/planTimSales'
+import {
+  createInitialPlanTimSalesTargets,
+  planTimSalesNames,
+  sumPlanTimSalesTargets,
+} from '@/utils/planTimSales'
 
 const mockPush = jest.fn()
 const mockReplace = jest.fn()
@@ -617,43 +621,45 @@ describe('Plan Sales', () => {
   })
 })
 
+// Plan Tim sejak commit 2264a0b: target per sales tidak lagi diedit di form,
+// tetapi diambil dari data target (reporthelper) dan ditampilkan sebagai kartu
+// ringkasan read-only. Total draft dihitung dari data awal tersebut.
 describe('Plan Tim', () => {
-  it('menampilkan target tim dan memvalidasi periode wajib', () => {
+  const pilihPeriodeBulanan = () => {
+    const selects = screen.getAllByTestId('searchable-select')
+    fireEvent.change(selects[0], { target: { value: 'Bulanan' } })
+    fireEvent.change(selects[2], { target: { value: 'January' } })
+    fireEvent.change(selects[3], { target: { value: '2026' } })
+  }
+
+  it('menampilkan ringkasan target tim dan memvalidasi periode wajib', () => {
     render(<PlanTimPage />)
 
     expect(
       screen.getByRole('heading', { name: 'Form Submit Plan Sales' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('TOTAL TIM')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Tambah Sales' })).toBeInTheDocument()
-    const buttons = screen.getAllByRole('button')
-    fireEvent.click(buttons[buttons.length - 1])
+    expect(screen.getByText('Total Visit Tim (YTD)')).toBeInTheDocument()
+    expect(screen.getByText('Total Revenue Tim (YTD)')).toBeInTheDocument()
+    for (const name of planTimSalesNames) {
+      expect(screen.getAllByText(name).length).toBeGreaterThan(0)
+    }
 
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(window.alert).toHaveBeenCalledWith(
       'Periode, Periode Ke, Bulan, dan Tahun wajib dipilih.',
     )
   })
 
-  it('menghitung total, menyimpan draft lengkap, dan berpindah ke Plan Visit', () => {
+  it('menyimpan draft lengkap dari target awal tim dan berpindah ke Plan Visit', () => {
     render(<PlanTimPage />)
-    fireEvent.change(screen.getByLabelText('Target Visit Arie Muhamad Fajar'), {
-      target: { value: '100' },
-    })
-    expect(screen.getByText('TOTAL TIM').parentElement).toHaveTextContent('1220')
-    fireEvent.change(screen.getAllByTestId('searchable-select')[0], {
-      target: { value: 'Bulanan' },
-    })
-    fireEvent.change(screen.getAllByTestId('searchable-select')[2], {
-      target: { value: 'January' },
-    })
-    fireEvent.change(screen.getAllByTestId('searchable-select')[3], {
-      target: { value: '2026' },
-    })
+    pilihPeriodeBulanan()
     fireEvent.change(screen.getByPlaceholderText('Tulis catatan (opsional)'), {
       target: { value: 'Catatan tim' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
+    const initial = createInitialPlanTimSalesTargets()
+    const totals = sumPlanTimSalesTargets(initial)
     const draft = JSON.parse(sessionStorage.getItem('sales-report-plan-tim-draft')!)
     expect(draft).toMatchObject({
       leaderName: 'Arie Muhamad Fajar',
@@ -662,61 +668,49 @@ describe('Plan Tim', () => {
       periodOf: 'X',
       month: 'January',
       year: '2026',
-      total_active_sales: '9',
-      visit_target: '1220',
+      total_active_sales: String(initial.length),
+      visit_target: String(totals.visit_target),
+      revenue: String(totals.revenue),
     })
+    expect(draft.sales_targets.map((row: { nama_sales: string }) => row.nama_sales)).toEqual(
+      planTimSalesNames,
+    )
     expect(mockPush).toHaveBeenCalledWith('/sales-report-system/plan-visit')
     expect(window.alert).toHaveBeenCalledWith(
       expect.stringContaining('Data Plan Tim disimpan sementara'),
     )
   })
 
-  it('menambah/menghapus baris sales dan menangani error sessionStorage', () => {
+  it('menangani error sessionStorage', () => {
     render(<PlanTimPage />)
-    expect(screen.getByRole('button', { name: 'Tambah Sales' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Hapus baris sales 9' }))
-    expect(screen.getAllByRole('button', { name: /Hapus baris sales/ })).toHaveLength(8)
-    fireEvent.click(screen.getByRole('button', { name: 'Tambah Sales' }))
-    expect(screen.getAllByRole('button', { name: /Hapus baris sales/ })).toHaveLength(9)
-    fireEvent.click(screen.getByRole('button', { name: 'Hapus baris sales 9' }))
-    expect(screen.getAllByRole('button', { name: /Hapus baris sales/ })).toHaveLength(8)
-
     jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('Storage unavailable')
     })
-    fireEvent.change(screen.getAllByTestId('searchable-select')[0], {
-      target: { value: 'Bulanan' },
-    })
-    fireEvent.change(screen.getAllByTestId('searchable-select')[2], {
-      target: { value: 'January' },
-    })
-    fireEvent.change(screen.getAllByTestId('searchable-select')[3], {
-      target: { value: '2026' },
-    })
+    pilihPeriodeBulanan()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
     expect(window.alert).toHaveBeenCalledWith(
       'Gagal menyimpan data Plan Tim sementara di browser.',
     )
+    expect(mockPush).not.toHaveBeenCalled()
   })
 
-  it('menampilkan pilihan periode yang sesuai dan menolak menyimpan tanpa sales', () => {
+  it('menampilkan pilihan periode yang sesuai dengan tipe periode', () => {
     render(<PlanTimPage />)
     const [period, periodOf, month] = screen.getAllByTestId('searchable-select')
+
     fireEvent.change(period, { target: { value: 'Mingguan' } })
     expect(periodOf).not.toBeDisabled()
     expect(
       Array.from(periodOf.querySelectorAll('option')).map((option) => option.value),
     ).toContain('5')
 
+    fireEvent.change(period, { target: { value: 'Bulanan' } })
+    expect(periodOf).toBeDisabled()
+    expect(periodOf).toHaveValue('X')
+
     fireEvent.change(period, { target: { value: 'Triwulan' } })
     expect(month).toBeDisabled()
-    while (screen.queryByRole('button', { name: 'Hapus baris sales 1' })) {
-      fireEvent.click(screen.getByRole('button', { name: 'Hapus baris sales 1' }))
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(window.alert).toHaveBeenCalledWith(
-      'Pilih nama sales untuk setiap baris atau hapus baris kosong.',
-    )
   })
 })
 
