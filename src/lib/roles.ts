@@ -11,16 +11,6 @@ export const ROLE_LABELS: Record<Role, string> = {
   PURCHASING: "Purchasing",
 };
 
-export const CATEGORY_LABELS: Record<SpecialistCategory, string> = {
-  MEUBELAIR: "Meubelair",
-  ELEKTRONIK_OFFICE: "Elektronik Office",
-  ELEKTRONIK_HOME_USE: "Elektronik Home Use",
-  ELEKTRONIK_INSTALASI: "Elektronik Instalasi",
-  MAIN_PRODUCT: "Main Product",
-  OTHER_PRODUCTS: "Other Product",
-};
-
-
 export const ROLES = [
   'SUPERADMIN',
   'ADMIN', // legacy: belum dipetakan (keputusan: dibiarkan dulu)
@@ -44,8 +34,8 @@ export function isRole(value: unknown): value is Role {
 
 export const SPECIALIST_CATEGORIES = [
   "MEUBELAIR",
-  "ELEKTRONIK_OFFICE",
   "ELEKTRONIK_HOME_USE",
+  "ELEKTRONIK_OFFICE",
   "ELEKTRONIK_INSTALASI",
   "MAIN_PRODUCT",
   "LAINNYA_MAIN_PRODUCT",

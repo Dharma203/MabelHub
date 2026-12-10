@@ -47,9 +47,7 @@ export default function SearchableSelect({
       styles={{
         control: (base, state) => ({
           ...base,
-          height: "3rem",
-          minHeight: "3rem",
-          padding: 0,
+          minHeight: "3rem", // h-12 (48px)
           borderColor: state.isFocused ? "#bfdbfe" : "#e5e7eb", // blue-200 : gray-200
           boxShadow: state.isFocused ? "0 0 0 2px #bfdbfe" : "none", // ring-2 ring-blue-200
           backgroundColor: state.isDisabled ? "#f8fafc" : base.backgroundColor,
@@ -62,12 +60,7 @@ export default function SearchableSelect({
         }),
         valueContainer: (base) => ({
           ...base,
-          height: "100%",
           padding: "0 1rem", // px-4 (16px) equivalent
-        }),
-        indicatorsContainer: (base) => ({
-          ...base,
-          height: "100%",
         }),
         option: (base, state) => ({
           ...base,

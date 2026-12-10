@@ -1,15 +1,23 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
-import { assertEProcAdmin } from "@/lib/auth-server";
-import { claimRequest, scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
-import { specialistScope } from "@/lib/specialist-scope";
+import { assertAdminOrSuperadmin } from "@/lib/auth-server";
 
-/** Klaim semua kategori request yang ada di cakupan admin dan belum dipegang. */
+type EProcDoc = {
+  requestId: string;
+  takenByAdminId: string | null;
+  takenByAdminName: string | null;
+  takenAt: Date | null;
+};
+
+async function getParams<T>(ctx: { params: T | Promise<T> }) {
+  return await Promise.resolve(ctx.params);
+}
+
 export async function POST(
   req: Request,
-  { params }: { params: Promise<{ requestId: string }> },
+  { params } : { params: Promise<{ requestId : string}>}
 ) {
-  const auth = assertEProcAdmin(req);
+  const auth = assertAdminOrSuperadmin(req);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -20,18 +28,29 @@ export async function POST(
   const client = await clientPromise;
   const db = client.db(getDbName());
 
-  const { groups } = await specialistScope(db, auth.session.userId);
-  const viewer = {
-    userId: auth.session.userId,
-    fullName: auth.session.fullName,
-    groups,
-  };
-  const result = await claimRequest(db, viewer, rid, "take");
-  if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
+  const now = new Date();
+
+  const result = await db.collection("eproc_requests").findOneAndUpdate(
+    { requestId: rid, takenByAdminId: null }, // 🔒 lock
+    {
+      $set: {
+        takenByAdminId: auth.session.userId,
+        takenByAdminName: auth.session.fullName,
+        takenAt: now,
+        updatedAt: now,
+      },
+    },
+    { returnDocument: "after", projection: { _id: 0 } },
+  );
+
+  const doc = result?.value ?? null;
+
+  if (!doc) {
+    return NextResponse.json(
+      { error: "Request sudah diambil admin lain / tidak ditemukan" },
+      { status: 409 },
+    );
   }
 
-  return NextResponse.json({
-    data: withViewerClaims(await scopeItems(db, result.doc, groups), viewer),
-  });
+  return NextResponse.json({ data: doc });
 }

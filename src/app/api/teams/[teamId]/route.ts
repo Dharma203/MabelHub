@@ -87,8 +87,8 @@ export async function PUT(
         { returnDocument: "after" },
       );
 
-    // driver mongodb 6 mengembalikan dokumen langsung, bukan { value }.
-    const updated = res ?? null;
+    // NOTE: driver versi tertentu bisa return null kalau not found
+    const updated = (res as any)?.value ?? null;
     if (!updated)
       return NextResponse.json(
         { error: "Team tidak ditemukan" },

@@ -14,7 +14,7 @@ export default function LoginForm() {
   const [err, setErr] = useState("")
 
   function redirectByRole(role: string) {
-    if (role === "SUPERADMIN" || role === "ADMIN" || role === "ADMIN_SPECIALIST") {
+    if (role === "SUPERADMIN" || role === "ADMIN") {
       router.replace("/dashboard-response")
     } else {
       router.replace("/dashboard-request")
