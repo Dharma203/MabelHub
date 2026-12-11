@@ -63,7 +63,7 @@ export async function POST(req: Request) {
 
       return {
         namaProduk: String(item.namaProduk || "").trim(),
-        kategori: String(item.kategori || "Umum & Lainnya").trim(),
+        kategori: String(item.kategori || "Other Product").trim(),
         subKategori: String(item.subKategori || "").trim(),
         merek: String(item.merek || "Tanpa Merek").trim(),
         jenisProduk: "Barang",

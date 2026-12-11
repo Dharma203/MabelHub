@@ -17,6 +17,28 @@ const NEW_ROLES = new Set([
 // Tambahkan prefix API modul baru di sini saat modulnya selesai dibangun
 const NEW_ROLE_API_ALLOW = ['/api/auth/', '/api/notifications']
 
+// Antrean e-procurement dikerjakan ADMIN_SPECIALIST; parameter dan supplier dibaca halaman Admin.
+// Tulis tetap dibatasi di route (assertSuperadmin), jadi prefix tidak perlu per method.
+const SPECIALIST_API_ALLOW = [
+  '/api/e-procurement',
+  '/api/uploads/e-procurement',
+  '/api/parameters',
+  '/api/supplier',
+]
+
+function isPathUnder(pathname: string, prefix: string) {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`)
+}
+
+// Ekstensi file tidak boleh membuat API atau foto unggahan e-procurement jadi publik.
+function isPublicFile(pathname: string) {
+  return (
+    PUBLIC_FILE_PATTERN.test(pathname) &&
+    !pathname.startsWith('/api/') &&
+    !pathname.startsWith('/uploads/e-procurement/')
+  )
+}
+
 async function readSession(
   token: string | undefined,
 ): Promise<{ role?: string } | null> {
@@ -42,7 +64,7 @@ export async function middleware(req: NextRequest) {
     PUBLIC_PATHS.includes(pathname) ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon') ||
-    PUBLIC_FILE_PATTERN.test(pathname)
+    isPublicFile(pathname)
   ) {
     return NextResponse.next()
   }
@@ -68,7 +90,11 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith('/api/') &&
     session.role &&
     NEW_ROLES.has(session.role) &&
-    !NEW_ROLE_API_ALLOW.some((p) => pathname.startsWith(p))
+    !NEW_ROLE_API_ALLOW.some((p) => pathname.startsWith(p)) &&
+    !(
+      session.role === 'ADMIN_SPECIALIST' &&
+      SPECIALIST_API_ALLOW.some((p) => isPathUnder(pathname, p))
+    )
   ) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }

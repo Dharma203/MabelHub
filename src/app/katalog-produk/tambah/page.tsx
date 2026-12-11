@@ -92,6 +92,10 @@ import {
 
   PRODUCT_SPEC_REGISTRY,
 
+  buildRegistryFromMappings,
+
+  type MainCategoryConfig,
+
   KBLI_STORE_LIST,
 
   StockLogItem,
@@ -248,11 +252,47 @@ function TambahProdukContent() {
 
   // Form State
 
-  const [kategoriId, setKategoriId] = useState<string>("elektronik");
+  const [registry, setRegistry] = useState<MainCategoryConfig[]>(PRODUCT_SPEC_REGISTRY);
+
+  const registryRef = useRef(registry);
+
+  registryRef.current = registry;
+
+  useEffect(() => {
+
+    if (sessionLoading || !user || (user.role !== "SUPERADMIN" && user.role !== "ADMIN")) return;
+
+    let cancelled = false;
+
+    fetch("/api/category-mappings")
+
+      .then((res) => (res.ok ? res.json() : null))
+
+      .then((json) => {
+
+        if (cancelled || !Array.isArray(json?.data)) return;
+
+        const active = json.data.filter((r: any) => r?.aktif !== false);
+
+        if (active.length > 0) setRegistry(buildRegistryFromMappings(active));
+
+      })
+
+      .catch(() => {});
+
+    return () => {
+
+      cancelled = true;
+
+    };
+
+  }, [sessionLoading, user]);
+
+  const [kategoriId, setKategoriId] = useState<string>("elektronik-office");
 
   const [subKategoriId, setSubKategoriId] = useState<string>("monitor-pc");
 
-  const [kategori, setKategori] = useState<string>("Elektronik");
+  const [kategori, setKategori] = useState<string>("Elektronik - Office");
 
   const [subKategori, setSubKategori] = useState<string>("Monitor PC");
 
@@ -338,8 +378,6 @@ function TambahProdukContent() {
 
   const [hargaModal, setHargaModal] = useState<string>("");
 
-  const [feeAdminPersen, setFeeAdminPersen] = useState<string>("5");
-
   const [grosirList, setGrosirList] = useState<GrosirItem[]>([]);
 
 
@@ -418,7 +456,7 @@ function TambahProdukContent() {
 
   const currentMainCat =
 
-    PRODUCT_SPEC_REGISTRY.find((m) => m.id === kategoriId) || PRODUCT_SPEC_REGISTRY[0];
+    registry.find((m) => m.id === kategoriId) || registry[0];
 
   const currentSubCat =
 
@@ -474,11 +512,23 @@ function TambahProdukContent() {
 
 
 
-          const matchedCat = PRODUCT_SPEC_REGISTRY.find(
+          const activeRegistry = registryRef.current;
 
-            (c) => c.name.toLowerCase() === (p.kategori || "").toLowerCase()
+          const pSub = (p.subKategori || "").toLowerCase();
 
-          );
+          const matchedCat =
+
+            activeRegistry.find(
+
+              (c) => c.name.toLowerCase() === (p.kategori || "").toLowerCase()
+
+            ) ||
+
+            activeRegistry.find((c) =>
+
+              c.subcategories.some((s) => s.name.toLowerCase() === pSub)
+
+            );
 
           if (matchedCat) {
 
@@ -488,7 +538,7 @@ function TambahProdukContent() {
 
             const matchedSub = matchedCat.subcategories.find(
 
-              (s) => s.name.toLowerCase() === (p.subKategori || "").toLowerCase()
+              (s) => s.name.toLowerCase() === pSub
 
             );
 
@@ -615,8 +665,6 @@ function TambahProdukContent() {
           setHargaProduk(p.hargaProduk ? String(p.hargaProduk) : "");
 
           setHargaModal(p.hargaModal !== undefined ? String(p.hargaModal) : "");
-
-          setFeeAdminPersen(p.feeAdminPersen !== undefined ? String(p.feeAdminPersen) : "5");
 
           setJumlahStok(p.jumlahStok !== undefined ? String(p.jumlahStok) : "");
 
@@ -932,7 +980,7 @@ function TambahProdukContent() {
 
     setKategoriId(newMainId);
 
-    const main = PRODUCT_SPEC_REGISTRY.find((m) => m.id === newMainId);
+    const main = registry.find((m) => m.id === newMainId);
 
     if (main && main.subcategories.length > 0) {
 
@@ -986,18 +1034,6 @@ function TambahProdukContent() {
 
     setSpesifikasiValues((prev) => ({ ...prev, [key]: value }));
 
-    if (key === "merek") {
-
-      if (value.trim()) {
-
-        setAdaMerek(true);
-
-        setMerek(value);
-
-      }
-
-    }
-
   };
 
 
@@ -1008,15 +1044,11 @@ function TambahProdukContent() {
 
   const modalNumber = parseFloat(hargaModal) || 0;
 
-  const feePersenNumber = parseFloat(feeAdminPersen) || 0;
-
   const hargaTayang = Math.round(hargaNumber + (hargaNumber * persenPajak) / 100);
-
-  const feeAdminNominal = Math.round((hargaNumber * feePersenNumber) / 100);
 
   const labaKotor = hargaNumber - modalNumber;
 
-  const labaBersih = labaKotor - feeAdminNominal;
+  const labaBersih = labaKotor;
 
   const persenMargin = hargaNumber > 0 ? Math.round((labaBersih / hargaNumber) * 1000) / 10 : 0;
 
@@ -1290,11 +1322,21 @@ function TambahProdukContent() {
 
     // Match category & subcategory
 
-    const matchedCat = PRODUCT_SPEC_REGISTRY.find(
+    const itemSub = item.subKategori.toLowerCase();
 
-      (c) => c.name.toLowerCase() === item.kategori.toLowerCase() || c.id === item.kategori.toLowerCase()
+    const matchedCat =
 
-    );
+      registry.find(
+
+        (c) => c.name.toLowerCase() === item.kategori.toLowerCase() || c.id === item.kategori.toLowerCase()
+
+      ) ||
+
+      registry.find((c) =>
+
+        c.subcategories.some((s) => s.name.toLowerCase() === itemSub || s.id === itemSub)
+
+      );
 
     if (matchedCat) {
 
@@ -1304,7 +1346,7 @@ function TambahProdukContent() {
 
       const matchedSub = matchedCat.subcategories.find(
 
-        (s) => s.name.toLowerCase() === item.subKategori.toLowerCase() || s.id === item.subKategori.toLowerCase()
+        (s) => s.name.toLowerCase() === itemSub || s.id === itemSub
 
       );
 
@@ -1364,7 +1406,6 @@ function TambahProdukContent() {
       ...prev,
       ...(item.garansi && item.garansi !== "-" ? { garansi: item.garansi } : {}),
       ...(item.kelengkapanProduk && item.kelengkapanProduk !== "-" ? { kelengkapanProduk: item.kelengkapanProduk } : {}),
-      ...(item.merek && item.merek !== "Tanpa Merek" ? { merek: item.merek } : {}),
     }));
 
     if (item.deskripsi) setDeskripsi(item.deskripsi);
@@ -1553,6 +1594,8 @@ function TambahProdukContent() {
 
 
 
+      const { merek: _omittedSpecMerek, ...cleanSpesifikasiDetail } = spesifikasiValues;
+
       const payload = {
 
         namaProduk: namaProduk.trim(),
@@ -1563,7 +1606,7 @@ function TambahProdukContent() {
 
         subKategori: currentSubCat.name,
 
-        merek: adaMerek ? merek.trim() || "Tanpa Merek" : (spesifikasiValues.merek || "Tanpa Merek"),
+        merek: adaMerek ? merek.trim() || "Tanpa Merek" : "Tanpa Merek",
 
         jenisProduk: "Barang",
 
@@ -1625,10 +1668,6 @@ function TambahProdukContent() {
 
         hargaModal: modalNumber,
 
-        feeAdminPersen: feePersenNumber,
-
-        feeAdminNominal,
-
         labaKotor,
 
         labaBersih,
@@ -1657,7 +1696,7 @@ function TambahProdukContent() {
 
         layananTambahan: layananList,
 
-        spesifikasiDetail: spesifikasiValues,
+        spesifikasiDetail: cleanSpesifikasiDetail,
 
         spesifikasiProduk: spesifikasiValues.spesifikasiProduk || namaProduk.trim(),
 
@@ -1768,8 +1807,6 @@ function TambahProdukContent() {
         setHargaProduk("");
 
         setHargaModal("");
-
-        setFeeAdminPersen("5");
 
         setJumlahStok("");
 
@@ -2103,7 +2140,7 @@ function TambahProdukContent() {
 
                   type="button"
 
-                  onClick={() => downloadKatalogTemplate()}
+                  onClick={() => downloadKatalogTemplate(undefined, registry)}
 
                   className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold transition-colors cursor-pointer"
 
@@ -2225,7 +2262,7 @@ function TambahProdukContent() {
 
                     >
 
-                      {PRODUCT_SPEC_REGISTRY.map((cat) => (
+                      {registry.map((cat) => (
 
                         <option key={cat.id} value={cat.id}>
 
@@ -2260,6 +2297,8 @@ function TambahProdukContent() {
                       className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none shadow-2xs focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium cursor-pointer pr-9"
 
                     >
+
+                      {/* ponytail: dropdown masih <select> native; plafon ~100 sub-kategori/grup, upgrade: ganti searchable combobox */}
 
                       {currentMainCat.subcategories.map((sub) => (
 
@@ -4031,9 +4070,9 @@ function TambahProdukContent() {
 
 
 
-              {/* Input Harga Modal & Harga Tayang & Fee Admin */}
+              {/* Input Harga Modal & Harga Tayang */}
               <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* 1. Harga Modal (HPP) */}
                   <div className="space-y-1.5 p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80">
                     <div className="flex items-center justify-between">
@@ -4088,34 +4127,6 @@ function TambahProdukContent() {
                       />
                     </div>
                   </div>
-
-                  {/* 3. Fee Admin (%) */}
-                  <div className="space-y-1.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        Fee Admin / E-Katalog (%)
-                      </label>
-                      <span className="text-[10px] font-extrabold text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded">
-                        CRM Sinkron
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500">Estimasi potongan fee transaksi / katalog.</p>
-                    <div className="flex items-center w-full rounded-xl border border-slate-300 bg-white overflow-hidden shadow-2xs focus-within:border-slate-600 focus-within:ring-2 focus-within:ring-slate-400/20 transition-all">
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        max="100"
-                        placeholder="5"
-                        value={feeAdminPersen}
-                        onChange={(e) => setFeeAdminPersen(e.target.value)}
-                        className="flex-1 px-3 py-2 text-sm bg-transparent outline-none font-bold text-slate-900"
-                      />
-                      <span className="px-3 py-2 text-xs font-bold text-slate-600 bg-slate-50 border-l border-slate-200">
-                        %
-                      </span>
-                    </div>
-                  </div>
                 </div>
 
                 {/* ── LIVE KALKULATOR PROFIT & MARGIN OTOMATIS (TERLIHAT DI CRM) ── */}
@@ -4132,7 +4143,7 @@ function TambahProdukContent() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     {/* Harga Tayang Final (Inc. PPN) */}
                     <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-xs space-y-0.5">
                       <span className="text-[10px] text-slate-500 font-semibold block uppercase">
@@ -4153,17 +4164,6 @@ function TambahProdukContent() {
                         Rp {modalNumber.toLocaleString("id-ID")}
                       </div>
                       <span className="text-[9px] text-slate-400 block">Dasar perolehan barang</span>
-                    </div>
-
-                    {/* Fee Admin / Katalog */}
-                    <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-xs space-y-0.5">
-                      <span className="text-[10px] text-slate-500 font-semibold block uppercase">
-                        Fee Admin ({feePersenNumber}%)
-                      </span>
-                      <div className="text-sm sm:text-base font-black text-rose-600">
-                        -Rp {feeAdminNominal.toLocaleString("id-ID")}
-                      </div>
-                      <span className="text-[9px] text-slate-400 block">Potongan operasional</span>
                     </div>
 
                     {/* Estimasi Laba Bersih */}
@@ -5728,7 +5728,7 @@ function TambahProdukContent() {
 
                         type="button"
 
-                        onClick={() => downloadKatalogTemplate()}
+                        onClick={() => downloadKatalogTemplate(undefined, registry)}
 
                         className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
 

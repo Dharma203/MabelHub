@@ -45,15 +45,24 @@ export function assertSuperadmin(req: Request) {
 export function assertAdminOrSuperadmin(req: Request) {
   return assertRole(
     req,
-    ['SUPERADMIN', 'ADMIN', 'ADMIN SALES'],
+    ['SUPERADMIN', 'ADMIN'],
     'ADMIN/SUPERADMIN only',
+  )
+}
+
+/** Antrean e-procurement juga dikerjakan ADMIN_SPECIALIST. */
+export function assertEProcAdmin(req: Request) {
+  return assertRole(
+    req,
+    ['SUPERADMIN', 'ADMIN', 'ADMIN_SALES', 'ADMIN_SPECIALIST'],
+    'ADMIN e-procurement only',
   )
 }
 
 export function assertLeaderOrSales(req: Request) {
   return assertRole(
     req,
-    ['LEADER', 'SALES', 'ADMIN SALES'],
-    'LEADER/SALES/ADMIN SALES only',
+    ['LEADER', 'SALES'],
+    'LEADER/SALES only',
   )
 }

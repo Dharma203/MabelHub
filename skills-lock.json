@@ -1,0 +1,29 @@
+{
+  "skills": {
+    "caveman": {
+      "computedHash": "c21d1571b103ee398b17ccdaa3246c2ea306dd7ccd816d1c338b25952be5934a",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "https://raw.githubusercontent.com/JuliusBrussee/caveman/main/skills/caveman/SKILL.md",
+      "sourceType": "download",
+      "sourceUrl": "https://raw.githubusercontent.com/JuliusBrussee/caveman/main/skills/caveman/SKILL.md"
+    },
+    "metronic-module": {
+      "commit": "da07a8abec28e1609e57a642ddb415077c813b48",
+      "computedHash": "063c0d1b957a1f6d7bc2e2c4b329cebb0e5433b9b399cacbdd794c07dbad59c2",
+      "installMode": "copy",
+      "skillPath": ".claude/skills/metronic-module/SKILL.md",
+      "source": "harishafeez1/providr-react",
+      "sourceType": "github"
+    },
+    "reui": {
+      "commit": "34c839ca20c576c99b1eb16739509431f1e5e1aa",
+      "computedHash": "658ecdbcd4ab8e49d9311d6a1ca0c9b6744b2475c22260dfa7647ed3116f714c",
+      "installMode": "copy",
+      "skillPath": "skills/reui/SKILL.md",
+      "source": "keenthemes/reui",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

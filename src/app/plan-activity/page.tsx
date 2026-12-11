@@ -396,6 +396,13 @@ export default function PlanActivityPage() {
   const { user, loading: sessionLoading } = useSession()
 
   const [search, setSearch] = useState('')
+  // Nilai pencarian yang dipakai untuk fetch; mengikuti `search` setelah 350ms
+  // supaya tidak memanggil /api/visits di setiap ketikan.
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 350)
+    return () => clearTimeout(t)
+  }, [search])
 
   const [plans, setPlans] = useState<PlanRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -657,7 +664,7 @@ export default function PlanActivityPage() {
         user.role === 'LEADER' ||
         user.role === 'ADMIN' ||
         user.role === 'SUPERADMIN' ||
-        user.role === 'ADMIN SALES'
+        user.role === 'ADMIN_SALES'
       if (!ok) router.replace('/')
     }
   }, [sessionLoading, user, router])
@@ -681,7 +688,7 @@ export default function PlanActivityPage() {
         })
 
         const query =
-          typeof overrideSearch === 'string' ? overrideSearch : search
+          typeof overrideSearch === 'string' ? overrideSearch : debouncedSearch
         if (query.trim()) qs.set('q', query.trim())
 
         const res = await fetch(`/api/visits?${qs.toString()}`, {
@@ -740,27 +747,15 @@ export default function PlanActivityPage() {
         setLoading(false)
       }
     },
-    [user, calendarView, currentDate, search],
+    [user, calendarView, currentDate, debouncedSearch],
   )
 
-  // Fetch on mount and when date/view changes
+  // Fetch on mount and whenever view, date, or the debounced search changes
   useEffect(() => {
     if (sessionLoading) return
     if (!user) return
-    fetchPlans(search)
-  }, [sessionLoading, user, calendarView, currentDate, fetchPlans, search])
-
-  // Debounce search changes without triggering an extra fetch on mount
-  const didMountSearchEffect = useRef(false)
-  useEffect(() => {
-    if (sessionLoading || !user) return
-    if (!didMountSearchEffect.current) {
-      didMountSearchEffect.current = true
-      return
-    }
-    const t = setTimeout(() => fetchPlans(search), 350)
-    return () => clearTimeout(t)
-  }, [search, sessionLoading, user, fetchPlans])
+    fetchPlans()
+  }, [sessionLoading, user, fetchPlans])
 
   // Group plans by date key
   const plansByDate = useMemo(() => {

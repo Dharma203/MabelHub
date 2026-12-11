@@ -1,0 +1,164 @@
+/**
+ * Surat Penawaran Harga dari request e-procurement: satu surat per penyedia.
+ * Murni (tanpa I/O) agar dipakai API, halaman, dan penyusun PDF.
+ */
+
+export type Signer = { name: string; title: string };
+
+export type QuotationCompany = {
+  key: "mabel" | "ardit" | "mekar" | "bahtera";
+  /** Kode pada nomor surat. */
+  code: string;
+  name: string;
+  kopPath: string;
+  /** null: nama diambil dari requestor. */
+  signer: Signer | null;
+};
+
+export const QUOTATION_COMPANIES: readonly QuotationCompany[] = [
+  {
+    key: "mabel",
+    code: "MBL",
+    name: "Mabel Solusi Mandiri",
+    kopPath: "/images/kop/Mabel Solusi Mandiri.png",
+    signer: { name: "Arie Muhamad Fajar", title: "Account Manager" },
+  },
+  {
+    key: "ardit",
+    code: "ARD",
+    name: "Ardit Solusi Nusantara",
+    kopPath: "/images/kop/Kop Ardit.png",
+    signer: null,
+  },
+  {
+    key: "mekar",
+    code: "MKM",
+    name: "Mekar Kreasi Mandiri",
+    kopPath: "/images/kop/Mekar Kreasi Mandiri.png",
+    signer: null,
+  },
+  {
+    key: "bahtera",
+    code: "BAN",
+    name: "Bahtera Arta Niaga",
+    kopPath: "/images/kop/Bahtera Arta Niaga.png",
+    signer: null,
+  },
+];
+
+const DEFAULT_SIGNER_TITLE = "Account Manager";
+
+export const QUOTATION_CITY = "Bandung";
+
+export const QUOTATION_TERMS: readonly string[] = [
+  "Penawaran berlaku 7 hari sejak tanggal penawaran",
+  "Pembayaran 50% DP, 40% sebelum pengiriman, 10% setelah instalasi selesai",
+  "Harga sudah termasuk ongkos kirim",
+  "Harga sudah termasuk instalasi standar",
+  "Harga sudah termasuk PPN",
+  "Garansi produk 1 Tahun",
+  "Free maintenance 1 Tahun",
+  "Harga dan ketersediaan stok dapat berubah sewaktu-waktu",
+];
+
+export type QuotationItem = {
+  merek?: string;
+  subKategori?: string;
+  spesifikasi?: string;
+  qty?: number | string;
+  hargaTayang?: number | string;
+  realisasiPengajuan?: number | string;
+  statusBarangAdmin?: string;
+  perusahaanAdminItem?: string;
+};
+
+export type QuotationLine = {
+  name: string;
+  spec: string;
+  qty: number;
+  price: number;
+  subtotal: number;
+};
+
+export type QuotationGroup = {
+  /** Kunci stabil penyedia; dipakai untuk menyimpan nomor surat. */
+  key: string;
+  label: string;
+  company: QuotationCompany | null;
+  lines: QuotationLine[];
+  total: number;
+  /** Barang yang belum punya harga tayang atau jumlah; surat tidak boleh terbit. */
+  incomplete: string[];
+};
+
+export function findQuotationCompany(name: string): QuotationCompany | null {
+  const text = name.toLowerCase();
+  return QUOTATION_COMPANIES.find((c) => text.includes(c.key)) ?? null;
+}
+
+/** Hanya barang Done yang sudah punya penyedia, dikelompokkan per penyedia. */
+export function groupQuotationItems(items: readonly QuotationItem[]): QuotationGroup[] {
+  const groups = new Map<string, QuotationGroup>();
+
+  for (const item of items) {
+    const provider = String(item.perusahaanAdminItem ?? "").trim();
+    if (!provider || String(item.statusBarangAdmin ?? "").trim().toLowerCase() !== "done") continue;
+
+    const company = findQuotationCompany(provider);
+    const key = company?.key ?? provider.toLowerCase();
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, label: company?.name ?? provider, company, lines: [], total: 0, incomplete: [] };
+      groups.set(key, group);
+    }
+
+    const name = String(item.merek || item.subKategori || "Barang tanpa nama").trim();
+    const realisasi = item.realisasiPengajuan;
+    const qty = Number(realisasi === "" || realisasi == null ? item.qty : realisasi) || 0;
+    const price = Number(item.hargaTayang) || 0;
+    if (qty <= 0 || price <= 0) {
+      group.incomplete.push(name);
+      continue;
+    }
+
+    group.lines.push({ name, spec: String(item.spesifikasi ?? "").trim(), qty, price, subtotal: qty * price });
+    group.total += qty * price;
+  }
+
+  return Array.from(groups.values());
+}
+
+export function isIssuable(group: QuotationGroup): group is QuotationGroup & { company: QuotationCompany } {
+  return group.company !== null && group.incomplete.length === 0 && group.lines.length > 0;
+}
+
+export function signerFor(company: QuotationCompany, requestor: string): Signer {
+  return company.signer ?? { name: requestor.trim() || company.name, title: DEFAULT_SIGNER_TITLE };
+}
+
+const ROMAN_MONTHS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
+/** `00001/SPH/MBL/XII/2026`; bulan dan tahun mengikuti waktu WIB. */
+export function formatLetterNumber(seq: number, code: string, date: Date): string {
+  const wib = new Date(date.getTime() + 7 * 3_600_000);
+  return `${String(seq).padStart(5, "0")}/SPH/${code}/${ROMAN_MONTHS[wib.getUTCMonth()]}/${wib.getUTCFullYear()}`;
+}
+
+export function formatLetterDate(date: Date): string {
+  return date.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+}
+
+/** `provider` diisi bila request punya lebih dari satu surat, agar nama file tidak bertabrakan. */
+export function quotationFileName(pemohon: string, requestId: string, provider?: string): string {
+  const parts = ["Surat Penawaran Harga", pemohon || "Pemohon", requestId, provider ?? ""];
+  const name = parts
+    .map((part) => part.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(" - ");
+  return `${name}.pdf`;
+}

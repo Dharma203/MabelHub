@@ -19,6 +19,7 @@ jest.mock('@/lib/auth-server', () => ({
 
 jest.mock('@/lib/mongodb', () => ({
   __esModule: true,
+  getDbName: () => 'MabelHub',
   default: Promise.resolve({
     db: jest.fn().mockReturnValue({
       collection: jest.fn((name: string) =>

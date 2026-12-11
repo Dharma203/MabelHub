@@ -1,154 +1,227 @@
 'use client'
 
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, useRef } from 'react'
 
-import { useSession } from "@/components/session/SessionProvider";
-import { useRouter } from "next/navigation";
-import { loadXLSX } from "@/lib/xlsx-loader";
-import SearchableSelect from "@/components/ui/SearchableSelect";
-import { Toast } from "@/components/Toast";
+import { useSession } from '@/components/session/SessionProvider'
+import { useRouter } from 'next/navigation'
+import { loadXLSX } from '@/lib/xlsx-loader'
+import SearchableSelect from '@/components/ui/SearchableSelect'
+import { Toast } from '@/components/Toast'
+import {
+  categoryLabel,
+  SPECIALIST_CATEGORIES,
+  type SpecialistCategory,
+} from '@/lib/roles'
+import {
+  isSwastaKlpd,
+  isValidStatusRing,
+  MAX_BRAND_PHOTO_BYTES,
+  normalizeBrandKey,
+  requestorFieldsForKlpd,
+  subcategoriesForGroup,
+  type SubCategoryMapping,
+  validateBrandPhotos,
+  validateProductFields,
+} from '@/lib/eproc-product-fields'
+import { ProductPhotoThumb } from '@/components/ui/product-photo-thumb'
+import {
+  preparePhoto,
+  uploadPhoto,
+  type PendingPhoto,
+} from '@/lib/eproc-photo-client'
 
 type TeamMember = {
-  userId: string;
-  fullName: string;
-  username: string;
-  role: string;
-};
+  userId: string
+  fullName: string
+  username: string
+  role: string
+}
+
+type SatuanKerjaOption = {
+  _id: string
+  institusiKerja: string
+  satuanKerja: string
+  klpd: string
+  ring?: string
+}
+
+type EntitySuggestion = {
+  institusiKerja?: string
+  namaEntitas?: string
+}
 
 type ProductItem = {
-  id: string;
-  merek: string;
-  subKategori: string;
-  qty: number;
-  spesifikasi: string;
-  paguPerItem: number | "";
-  hargaTayang: number | "";
-  linkInaproc: string;
-  linkEcom: string;
-};
+  id: string
+  merek: string
+  kategori: SpecialistCategory | ''
+  subKategori: string
+  klpd?: string
+  qty: number
+  spesifikasi: string
+  paguPerItem: number | ''
+  hargaTayang: number | ''
+  linkInaproc: string
+  linkEcom: string
+}
 
 function cn(...s: Array<string | false | null | undefined>) {
-  return s.filter(Boolean).join(" ");
+  return s.filter(Boolean).join(' ')
 }
 
 function pickArray(json: any) {
-  if (Array.isArray(json?.data)) return json.data;
-  if (Array.isArray(json?.users)) return json.users;
-  if (Array.isArray(json?.members)) return json.members;
-  if (Array.isArray(json)) return json;
-  return [];
+  if (Array.isArray(json?.data)) return json.data
+  if (Array.isArray(json?.users)) return json.users
+  if (Array.isArray(json?.members)) return json.members
+  if (Array.isArray(json)) return json
+  return []
 }
 
 function displayName(m: {
-  fullName?: string;
-  username?: string;
-  userId: string;
-  role?: string;
+  fullName?: string
+  username?: string
+  userId: string
+  role?: string
 }) {
   const name =
-    (m.fullName || "").trim() || (m.username || "").trim() || m.userId;
-  return m.role ? `${name} • ${m.role}` : name;
+    (m.fullName || '').trim() || (m.username || '').trim() || m.userId
+  return m.role ? `${name} • ${m.role}` : name
 }
 
 async function apiCreateEProc(payload: any) {
-  const res = await fetch("/api/e-procurement/requests", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  const res = await fetch('/api/e-procurement/requests', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json?.error ?? "Gagal kirim request");
-  return json?.data;
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(json?.error ?? 'Gagal kirim request')
+  return json?.data
 }
 
 async function apiLoadEProc(requestId: string) {
   const res = await fetch(
     `/api/e-procurement/requests/${encodeURIComponent(requestId)}`,
-    { cache: "no-store" },
-  );
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json?.error ?? "Gagal load request");
-  return json?.data;
+    { cache: 'no-store' },
+  )
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(json?.error ?? 'Gagal load request')
+  return json?.data
 }
 
 async function apiUpdateEProc(requestId: string, payload: any) {
   const res = await fetch(
     `/api/e-procurement/requests/${encodeURIComponent(requestId)}`,
     {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     },
-  );
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json?.error ?? "Gagal update request");
-  return json?.data;
+  )
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(json?.error ?? 'Gagal update request')
+  return json?.data
 }
 
+/** Batas file asli dari kamera, sebelum diperkecil di browser. */
+const MAX_SOURCE_PHOTO_BYTES = 15 * 1024 * 1024
+
 export default function EProcurementRequestPage() {
-  const router = useRouter();
-  const { user, loading: sessionLoading } = useSession();
+  const router = useRouter()
+  const { user, loading: sessionLoading } = useSession()
 
   // ✅ assignee options (team members or all users)
-  const [assigneeOptions, setAssigneeOptions] = useState<TeamMember[]>([]);
-  const [assignedToUserId, setAssignedToUserId] = useState(""); // "" = self
-  const [statusAkhir, setStatusAkhir] = useState("");
-  const [statusUsulan, setStatusUsulan] = useState("");
-  const [requestor, setRequestor] = useState("");
-  const [pemohon, setPemohon] = useState("");
-  const [segmen, setSegmen] = useState<string>("");
-  const [deadline, setDeadline] = useState<string>("");
-  const [toast, setToast] = useState<string | null>(null);
+  const [assigneeOptions, setAssigneeOptions] = useState<TeamMember[]>([])
+  const [assignedToUserId, setAssignedToUserId] = useState('') // "" = self
+  const [statusAkhir, setStatusAkhir] = useState('')
+  const [statusUsulan, setStatusUsulan] = useState('')
+  const [requestor, setRequestor] = useState('')
+  const [klpd, setKlpd] = useState('')
+  const [klpdSelected, setKlpdSelected] = useState(false)
+  const [statusRing, setStatusRing] = useState('')
+  const [pemohon, setPemohon] = useState('')
+  const [entitySuggestions, setEntitySuggestions] = useState<string[]>([])
+  const [showEntitySuggestions, setShowEntitySuggestions] = useState(false)
+  const [loadingEntitySuggestions, setLoadingEntitySuggestions] =
+    useState(false)
+  const [entitySuggestionsError, setEntitySuggestionsError] = useState('')
+  const [institusiKerja, setInstitusiKerja] = useState('')
+  const [institusiSelected, setInstitusiSelected] = useState(false)
+  const [institusiSuggestions, setInstitusiSuggestions] = useState<string[]>([])
+  const [showInstitusiSuggestions, setShowInstitusiSuggestions] =
+    useState(false)
+  const [loadingInstitusiSuggestions, setLoadingInstitusiSuggestions] =
+    useState(false)
+  const [institusiSuggestionsError, setInstitusiSuggestionsError] = useState('')
+  const [satuanKerja, setSatuanKerja] = useState('')
+  const [satuanKerjaSelected, setSatuanKerjaSelected] = useState(false)
+  const [satuanKerjaSuggestions, setSatuanKerjaSuggestions] = useState<
+    SatuanKerjaOption[]
+  >([])
+  const [showSatuanKerjaSuggestions, setShowSatuanKerjaSuggestions] =
+    useState(false)
+  const [loadingSatuanKerjaSuggestions, setLoadingSatuanKerjaSuggestions] =
+    useState(false)
+  const [satuanKerjaSuggestionsError, setSatuanKerjaSuggestionsError] =
+    useState('')
+  const [deadline, setDeadline] = useState<string>('')
+  const [toast, setToast] = useState<string | null>(null)
 
   const deadlineWarning = useMemo(() => {
-    if (!deadline) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const dlDate = new Date(deadline);
-    dlDate.setHours(0, 0, 0, 0);
-    if (isNaN(dlDate.getTime())) return null;
-    const diffTime = dlDate.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    if (!deadline) return null
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const dlDate = new Date(deadline)
+    dlDate.setHours(0, 0, 0, 0)
+    if (isNaN(dlDate.getTime())) return null
+    const diffTime = dlDate.getTime() - today.getTime()
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
     if (diffDays < 3) {
-      return "Deadline usulan minimal 3 hari dari hari ini.";
+      return 'Deadline usulan minimal 3 hari dari hari ini.'
     }
-    return null;
-  }, [deadline]);
-  const [lokasi, setLokasi] = useState<string[]>([]);
-  const [entity, setEntity] = useState<string[]>([]);
-  const [produk, setProduk] = useState<string[]>([]);
-  const [catatanHeader, setCatatanHeader] = useState("");
+    return null
+  }, [deadline])
+  const [lokasi, setLokasi] = useState<string[]>([])
+  const [produk, setProduk] = useState<string[]>([])
+  const [catatanHeader, setCatatanHeader] = useState('')
 
   // Parameter API
-  const [paramLokasi, setParamLokasi] = useState<string[]>([]);
-  const [paramRing, setParamRing] = useState<string[]>([]);
-  const [paramSegmen, setParamSegmen] = useState<string[]>([]);
-  const [paramEntity, setParamEntity] = useState<string[]>([]);
-  const [paramSubKategori, setParamSubKategori] = useState<string[]>([]);
+  const [paramLokasi, setParamLokasi] = useState<string[]>([])
+  const [categoryMappings, setCategoryMappings] = useState<
+    SubCategoryMapping[]
+  >([])
+  const [categoryMappingsError, setCategoryMappingsError] = useState('')
   useEffect(() => {
-    fetch("/api/parameters")
+    fetch('/api/parameters')
       .then((res) => res.json())
       .then((json) => {
-        const d = json?.data;
+        const d = json?.data
         if (d) {
-          setParamRing(d.ring || []);
-          setParamSegmen(d.segmen || []);
-          setParamLokasi(d.kota_kabupaten || []);
-          setParamEntity(d.entity || []);
-          setParamSubKategori(d.sub_kategori || []);
+          setParamLokasi(d.kota_kabupaten || [])
         }
       })
-      .catch(() => { });
-  }, []);
+      .catch(() => {})
+  }, [])
+  useEffect(() => {
+    fetch('/api/category-mappings/options', { cache: 'no-store' })
+      .then(async (res) => {
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok)
+          throw new Error(json?.error ?? 'Gagal memuat sub-kategori.')
+        setCategoryMappings(Array.isArray(json?.data) ? json.data : [])
+      })
+      .catch((error) => {
+        setCategoryMappings([])
+        setCategoryMappingsError(error?.message ?? 'Gagal memuat sub-kategori.')
+      })
+  }, [])
 
-  const [selectedRing, setSelectedRing] = useState("");
-
-  const availableSegmen = useMemo(() => {
-    if (!selectedRing) return [];
-    return paramSegmen
-      .filter((s) => s.startsWith(selectedRing + "::"))
-      .map((s) => s.split("::")[1]);
-  }, [selectedRing, paramSegmen]);
+  // Kategori bawaan plus kategori tambahan yang sudah punya sub-kategori.
+  const categoryOptions = [
+    ...new Set<string>([
+      ...SPECIALIST_CATEGORIES,
+      ...categoryMappings.map((m) => m.group),
+    ]),
+  ]
 
   // ===== ID info (footer) =====
   const [infoId, setInfoId] = useState('REQ-')
@@ -158,153 +231,170 @@ export default function EProcurementRequestPage() {
     {
       id: '1',
       merek: '',
+      kategori: '',
       subKategori: '',
       qty: 1,
-      spesifikasi: "",
-      paguPerItem: "",
-      hargaTayang: "",
-      linkInaproc: "",
-      linkEcom: "",
+      spesifikasi: '',
+      paguPerItem: '',
+      hargaTayang: '',
+      linkInaproc: '',
+      linkEcom: '',
     },
   ])
+  const [brandPhotos, setBrandPhotos] = useState<Record<string, string>>({})
+  const [brandThumbs, setBrandThumbs] = useState<Record<string, string>>({})
+  /** Foto yang baru dipilih; diunggah saat request dikirim. */
+  const [pendingPhotos, setPendingPhotos] = useState<
+    Record<string, PendingPhoto>
+  >({})
+  const [isKlpdSuggestionsOpen, setIsKlpdSuggestionsOpen] = useState(false)
+  const [klpdSuggestions, setKlpdSuggestions] = useState<string[]>([])
+  const [loadingKlpdSuggestions, setLoadingKlpdSuggestions] = useState(false)
+  const klpdRequestSequence = useRef(0)
+  const entityRequestSequence = useRef(0)
+  const institusiRequestSequence = useRef(0)
+  const satuanKerjaRequestSequence = useRef(0)
+
+  const isSwastaSelected = klpdSelected && isSwastaKlpd(klpd)
 
   const totalProduk = useMemo(() => items.length, [items])
 
   // ===== Modal state =====
-  const [openRevisi, setOpenRevisi] = useState(false);
-  const [openUpload, setOpenUpload] = useState(false);
-  const [revisiId, setRevisiId] = useState("");
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [openRevisi, setOpenRevisi] = useState(false)
+  const [openUpload, setOpenUpload] = useState(false)
+  const [revisiId, setRevisiId] = useState('')
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const canPickAssignee =
-    user?.role === "LEADER" ||
-    user?.role === "SUPERADMIN" ||
-    user?.role === "ADMIN" ||
-    user?.role === "ADMIN SALES";
+    user?.role === 'LEADER' ||
+    user?.role === 'SUPERADMIN' ||
+    user?.role === 'ADMIN' ||
+    user?.role === 'ADMIN_SALES'
 
   // Prefill requestor untuk non-leader/superadmin (dan tetap bisa edit manual)
   useEffect(() => {
-    if (sessionLoading) return;
-    if (!user) return;
+    if (sessionLoading) return
+    if (!user) return
     const myName =
-      (user.fullName || "").trim() || (user.username || "").trim() || "";
-    setRequestor((prev) => prev || myName);
-  }, [sessionLoading, user]);
+      (user.fullName || '').trim() || (user.username || '').trim() || ''
+    setRequestor((prev) => prev || myName)
+  }, [sessionLoading, user])
 
   // ✅ Load options sesuai role
   useEffect(() => {
-    if (!user) return;
+    if (!user) return
 
-    (async () => {
+    ;(async () => {
       try {
         // SALES: no dropdown
-        if (user.role === "SALES") {
-          setAssigneeOptions([]);
-          setAssignedToUserId("");
-          return;
+        if (user.role === 'SALES') {
+          setAssigneeOptions([])
+          setAssignedToUserId('')
+          return
         }
 
         // LEADER: team members (sales)
-        if (user.role === "LEADER") {
-          const res = await fetch("/api/teams/me/members", {
-            cache: "no-store",
-          });
-          const j = await res.json().catch(() => ({}));
-          const arr = pickArray(j);
+        if (user.role === 'LEADER') {
+          const res = await fetch('/api/teams/me/members', {
+            cache: 'no-store',
+          })
+          const j = await res.json().catch(() => ({}))
+          const arr = pickArray(j)
 
           const sales = arr
             .map((m: any) => ({
-              userId: String(m.userId || m._id || ""),
-              fullName: m.fullName ? String(m.fullName) : "",
-              username: m.username ? String(m.username) : "",
-              role: String(m.role || "SALES"),
+              userId: String(m.userId || m._id || ''),
+              fullName: m.fullName ? String(m.fullName) : '',
+              username: m.username ? String(m.username) : '',
+              role: String(m.role || 'SALES'),
             }))
-            .filter((m: TeamMember) => m.userId && m.role === "SALES");
+            .filter((m: TeamMember) => m.userId && m.role === 'SALES')
 
-          setAssigneeOptions(sales);
-          setAssignedToUserId(""); // default self
-          return;
+          setAssigneeOptions(sales)
+          setAssignedToUserId('') // default self
+          return
         }
 
         // SUPERADMIN/ADMIN: all sales + leader
         if (
-          user.role === "SUPERADMIN" ||
-          user.role === "ADMIN" ||
-          user.role === "ADMIN SALES"
+          user.role === 'SUPERADMIN' ||
+          user.role === 'ADMIN' ||
+          user.role === 'ADMIN_SALES'
         ) {
-          const res = await fetch("/api/users", { cache: "no-store" });
-          const j = await res.json().catch(() => ({}));
-          const arr = pickArray(j);
+          const res = await fetch('/api/users', { cache: 'no-store' })
+          const j = await res.json().catch(() => ({}))
+          const arr = pickArray(j)
 
           const list: TeamMember[] = arr
             .map((u: any) => ({
-              userId: String(u._id || u.userId || ""),
-              fullName: u.fullName ? String(u.fullName) : "",
-              username: u.username ? String(u.username) : "",
-              role: String(u.role || ""),
+              userId: String(u._id || u.userId || ''),
+              fullName: u.fullName ? String(u.fullName) : '',
+              username: u.username ? String(u.username) : '',
+              role: String(u.role || ''),
             }))
             .filter(
               (m: TeamMember) =>
-                m.userId && (m.role === "SALES" || m.role === "LEADER"),
-            );
+                m.userId && (m.role === 'SALES' || m.role === 'LEADER'),
+            )
 
-          setAssigneeOptions(list);
-          setAssignedToUserId(""); // default self
-          return;
+          setAssigneeOptions(list)
+          setAssignedToUserId('') // default self
+          return
         }
 
-        setAssigneeOptions([]);
-        setAssignedToUserId("");
+        setAssigneeOptions([])
+        setAssignedToUserId('')
       } catch {
-        setAssigneeOptions([]);
-        setAssignedToUserId("");
+        setAssigneeOptions([])
+        setAssignedToUserId('')
       }
-    })();
-  }, [user]);
+    })()
+  }, [user])
 
   // ✅ kalau assignee berubah: set requestor otomatis (biar dokumen kebaca)
   useEffect(() => {
-    if (!user) return;
-    if (!canPickAssignee) return;
+    if (!user) return
+    if (!canPickAssignee) return
 
     const myName =
-      (user.fullName || "").trim() || (user.username || "").trim() || "";
+      (user.fullName || '').trim() || (user.username || '').trim() || ''
 
     if (!assignedToUserId) {
       // self
-      setRequestor(myName);
-      return;
+      setRequestor(myName)
+      return
     }
 
-    const picked = assigneeOptions.find((x) => x.userId === assignedToUserId);
+    const picked = assigneeOptions.find((x) => x.userId === assignedToUserId)
     if (picked)
-      setRequestor((picked.fullName || picked.username || "").trim() || myName);
-  }, [assignedToUserId, assigneeOptions, user, canPickAssignee]);
+      setRequestor((picked.fullName || picked.username || '').trim() || myName)
+  }, [assignedToUserId, assigneeOptions, user, canPickAssignee])
 
   const addItem = () => {
     const defaultId = String(
       Date.now() + Math.random().toString(36).substr(2, 5),
-    );
+    )
     setItems((prev) => [
       ...prev,
       {
         id: defaultId,
-        merek: "",
-        subKategori: "",
+        merek: '',
+        kategori: '' as const,
+        subKategori: '',
         qty: 1,
-        spesifikasi: "",
+        spesifikasi: '',
         paguPerItem: 0,
         hargaTayang: 0,
-        linkInaproc: "",
-        linkEcom: "",
+        linkInaproc: '',
+        linkEcom: '',
       },
     ])
   }
 
   const removeItem = (id: string) => {
-    setItems((prev) => prev.filter((x) => x.id !== id));
-  };
+    setItems((prev) => prev.filter((x) => x.id !== id))
+  }
 
   const updateItem = <K extends keyof ProductItem>(
     id: string,
@@ -314,6 +404,321 @@ export default function EProcurementRequestPage() {
     setItems((prev) =>
       prev.map((it) => (it.id === id ? { ...it, [key]: value } : it)),
     )
+  }
+
+  const fetchKlpdSuggestions = async (query: string) => {
+    const sequence = ++klpdRequestSequence.current
+    setIsKlpdSuggestionsOpen(true)
+    setLoadingKlpdSuggestions(true)
+    try {
+      const params = new URLSearchParams({ q: query, limit: '20' })
+      const res = await fetch(`/api/companies/suggest-klpd?${params}`, {
+        cache: 'no-store',
+      })
+      const data = res.ok ? await res.json().catch(() => ({})) : {}
+      if (sequence === klpdRequestSequence.current) {
+        setKlpdSuggestions((data?.items ?? []) as string[])
+        setLoadingKlpdSuggestions(false)
+      }
+    } catch {
+      if (sequence === klpdRequestSequence.current) {
+        setKlpdSuggestions([])
+        setLoadingKlpdSuggestions(false)
+      }
+    }
+  }
+
+  const fetchSwastaEntitySuggestions = async (
+    query: string,
+    show = true,
+  ) => {
+    const sequence = ++entityRequestSequence.current
+    setShowEntitySuggestions(show)
+    setLoadingEntitySuggestions(true)
+    setEntitySuggestionsError('')
+
+    try {
+      const params = new URLSearchParams({
+        ring: 'RING 4',
+        q: query,
+        limit: '10',
+      })
+      const res = await fetch(`/api/companies/suggest?${params}`, {
+        cache: 'no-store',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok)
+        throw new Error(data?.error ?? 'Gagal memuat daftar nama entitas.')
+      if (sequence !== entityRequestSequence.current) return
+
+      const suggestions: string[] = Array.isArray(data?.items)
+        ? (data.items as EntitySuggestion[])
+            .map((item) =>
+              (item.namaEntitas || item.institusiKerja || '').trim(),
+            )
+            .filter(Boolean)
+        : []
+      setEntitySuggestions(suggestions)
+    } catch (error) {
+      if (sequence === entityRequestSequence.current) {
+        setEntitySuggestions([])
+        setEntitySuggestionsError(
+          error instanceof Error
+            ? error.message
+            : 'Gagal memuat daftar nama entitas.',
+        )
+      }
+    } finally {
+      if (sequence === entityRequestSequence.current) {
+        setLoadingEntitySuggestions(false)
+      }
+    }
+  }
+
+  const fetchInstitusiSuggestions = async (
+    selectedKlpd: string,
+    query: string,
+    preferredInstitution = '',
+    show = true,
+  ) => {
+    if (!selectedKlpd) return
+    const sequence = ++institusiRequestSequence.current
+    setLoadingInstitusiSuggestions(true)
+    setInstitusiSuggestionsError('')
+    setShowInstitusiSuggestions(show)
+    try {
+      const params = new URLSearchParams({
+        klpd: selectedKlpd,
+        mode: 'institusi',
+        q: query,
+        limit: '50',
+      })
+      const res = await fetch(`/api/companies/by-klpd?${params}`, {
+        cache: 'no-store',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok)
+        throw new Error(data?.error ?? 'Gagal memuat institusi kerja.')
+      if (sequence !== institusiRequestSequence.current) return
+
+      const options: string[] = Array.isArray(data?.items)
+        ? data.items.filter(
+            (item: unknown): item is string => typeof item === 'string',
+          )
+        : []
+      setInstitusiSuggestions(options)
+      if (preferredInstitution) {
+        const selected = options.find(
+          (option) =>
+            option.toLowerCase() === preferredInstitution.toLowerCase(),
+        )
+        if (selected) {
+          setInstitusiKerja(selected)
+          setInstitusiSelected(true)
+        } else {
+          setInstitusiKerja('')
+          setInstitusiSelected(false)
+          setSatuanKerja('')
+          setSatuanKerjaSelected(false)
+        }
+      }
+    } catch (error) {
+      if (sequence === institusiRequestSequence.current) {
+        setInstitusiSuggestions([])
+        if (preferredInstitution) {
+          setInstitusiKerja('')
+          setInstitusiSelected(false)
+          setSatuanKerja('')
+          setSatuanKerjaSelected(false)
+        }
+        setInstitusiSuggestionsError(
+          error instanceof Error
+            ? error.message
+            : 'Gagal memuat institusi kerja.',
+        )
+      }
+    } finally {
+      if (sequence === institusiRequestSequence.current) {
+        setLoadingInstitusiSuggestions(false)
+      }
+    }
+  }
+
+  const fetchSatuanKerjaSuggestions = async (
+    selectedKlpd: string,
+    institution: string,
+    query: string,
+    preferredSatuanKerja = '',
+    show = true,
+  ) => {
+    if (!selectedKlpd || !institution) return
+    const sequence = ++satuanKerjaRequestSequence.current
+    setLoadingSatuanKerjaSuggestions(true)
+    setSatuanKerjaSuggestionsError('')
+    setShowSatuanKerjaSuggestions(show)
+    try {
+      const params = new URLSearchParams({
+        klpd: selectedKlpd,
+        institusi: institution,
+        q: query,
+        limit: '50',
+      })
+      const res = await fetch(`/api/companies/by-klpd?${params}`, {
+        cache: 'no-store',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error ?? 'Gagal memuat satuan kerja.')
+      if (sequence !== satuanKerjaRequestSequence.current) return
+
+      const options = Array.isArray(data?.items)
+        ? (data.items as SatuanKerjaOption[])
+        : []
+      setSatuanKerjaSuggestions(options)
+      if (preferredSatuanKerja) {
+        const selected = options.find(
+          (option) =>
+            option.satuanKerja.toLowerCase() ===
+            preferredSatuanKerja.toLowerCase(),
+        )
+        if (selected) {
+          setSatuanKerja(selected.satuanKerja)
+          setSatuanKerjaSelected(true)
+        } else {
+          setSatuanKerja('')
+          setSatuanKerjaSelected(false)
+        }
+      }
+    } catch (error) {
+      if (sequence === satuanKerjaRequestSequence.current) {
+        setSatuanKerjaSuggestions([])
+        if (preferredSatuanKerja) {
+          setSatuanKerja('')
+          setSatuanKerjaSelected(false)
+        }
+        setSatuanKerjaSuggestionsError(
+          error instanceof Error ? error.message : 'Gagal memuat satuan kerja.',
+        )
+      }
+    } finally {
+      if (sequence === satuanKerjaRequestSequence.current) {
+        setLoadingSatuanKerjaSuggestions(false)
+      }
+    }
+  }
+
+  const selectKlpd = (
+    value: string,
+    preferredInstitution = '',
+    preferredSatuanKerja = '',
+  ) => {
+    const selected = value.trim()
+    klpdRequestSequence.current++
+    institusiRequestSequence.current++
+    satuanKerjaRequestSequence.current++
+    setKlpd(selected)
+    setKlpdSelected(Boolean(selected))
+    setStatusRing(selected && isSwastaKlpd(selected) ? 'RING 4' : '')
+    setIsKlpdSuggestionsOpen(false)
+    setKlpdSuggestions([])
+    setInstitusiKerja(preferredInstitution)
+    setInstitusiSelected(false)
+    setInstitusiSuggestions([])
+    setShowInstitusiSuggestions(false)
+    setLoadingInstitusiSuggestions(false)
+    setInstitusiSuggestionsError('')
+    setSatuanKerja(preferredSatuanKerja)
+    setSatuanKerjaSelected(false)
+    setSatuanKerjaSuggestions([])
+    setShowSatuanKerjaSuggestions(false)
+    setLoadingSatuanKerjaSuggestions(false)
+    setSatuanKerjaSuggestionsError('')
+    setPemohon('')
+    setEntitySuggestions([])
+    setShowEntitySuggestions(false)
+    setLoadingEntitySuggestions(false)
+    setEntitySuggestionsError('')
+    entityRequestSequence.current++
+
+    if (!selected) return
+    if (isSwastaKlpd(selected)) {
+      setPemohon(preferredInstitution)
+      void fetchSwastaEntitySuggestions(preferredInstitution, false)
+      return
+    }
+
+    void fetchInstitusiSuggestions(
+      selected,
+      preferredInstitution,
+      preferredInstitution,
+      !preferredInstitution,
+    )
+    if (preferredInstitution) {
+      setInstitusiSelected(true)
+      void fetchSatuanKerjaSuggestions(
+        selected,
+        preferredInstitution,
+        preferredSatuanKerja,
+        preferredSatuanKerja,
+        false,
+      )
+    }
+  }
+
+  const selectInstitusi = (institution: string) => {
+    setInstitusiKerja(institution)
+    setInstitusiSelected(true)
+    setShowInstitusiSuggestions(false)
+    setInstitusiSuggestionsError('')
+    satuanKerjaRequestSequence.current++
+    setSatuanKerja('')
+    setSatuanKerjaSelected(false)
+    setSatuanKerjaSuggestions([])
+    setShowSatuanKerjaSuggestions(false)
+    setLoadingSatuanKerjaSuggestions(false)
+    setSatuanKerjaSuggestionsError('')
+    void fetchSatuanKerjaSuggestions(klpd, institution, '')
+  }
+
+  const selectSatuanKerja = (option: SatuanKerjaOption) => {
+    setInstitusiKerja(option.institusiKerja || institusiKerja)
+    setInstitusiSelected(true)
+    setSatuanKerja(option.satuanKerja)
+    setSatuanKerjaSelected(true)
+    setShowSatuanKerjaSuggestions(false)
+    setSatuanKerjaSuggestionsError('')
+  }
+
+  const handleBrandPhoto = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+    merek: string,
+  ) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const brandKey = normalizeBrandKey(merek)
+    if (!brandKey) {
+      alert('Isi merek produk sebelum mengunggah foto.')
+      return
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      alert('Foto harus berformat JPG, PNG, atau WebP.')
+      return
+    }
+    if (file.size > MAX_SOURCE_PHOTO_BYTES) {
+      alert('Ukuran foto maksimal 15 MB.')
+      return
+    }
+
+    try {
+      const photo = await preparePhoto(file)
+      if (photo.foto.size > MAX_BRAND_PHOTO_BYTES) {
+        alert('Foto masih lebih dari 2 MB setelah diperkecil. Pilih foto lain.')
+        return
+      }
+      setPendingPhotos((previous) => ({ ...previous, [brandKey]: photo }))
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Gagal membaca foto.')
+    }
   }
 
   const closeModal = () => {
@@ -326,272 +731,595 @@ export default function EProcurementRequestPage() {
 
   const handleLoadId = async () => {
     try {
-      if (!revisiId.trim()) return alert("Masukkan Request ID");
-      const data = await apiLoadEProc(revisiId.trim());
+      if (!revisiId.trim()) return alert('Masukkan Request ID')
+      const data = await apiLoadEProc(revisiId.trim())
 
-      setStatusAkhir(data.statusAkhir ?? data.statusAkhir ?? "");
-      setStatusUsulan(data.statusUsulan ?? data.statusUsulan ?? "");
-      setRequestor(data.header?.requestor ?? data.requestor ?? "");
-      setPemohon(data.header?.pemohon ?? data.pemohon ?? "");
-      setSegmen((data.header?.segmen ?? data.segmen ?? "") as string);
+      setStatusAkhir(data.statusAkhir ?? data.statusAkhir ?? '')
+      setStatusUsulan(data.statusUsulan ?? data.statusUsulan ?? '')
+      setRequestor(data.header?.requestor ?? data.requestor ?? '')
+      const loadedPemohon = data.header?.pemohon ?? data.pemohon ?? ''
+      const loadedKlpd =
+        data.header?.klpd ??
+        data.items?.find((item: ProductItem) => item.klpd)?.klpd ??
+        ''
+      const loadedSatuanKerja = data.header?.segmen ?? data.segmen ?? ''
+      selectKlpd(loadedKlpd, loadedPemohon, loadedSatuanKerja)
+      setStatusRing(
+        data.header?.statusRing ||
+          data.statusRing ||
+          (isSwastaKlpd(loadedKlpd) ? 'RING 4' : ''),
+      )
       setDeadline(
         data.header?.deadlineUsulan ??
-        data.deadlineUsulan ??
-        data.header?.deadline ??
-        "",
-      );
-      setLokasi(data.header?.lokasi ?? data.lokasi ?? "");
-      setCatatanHeader(data.header?.catatanHeader ?? data.catatan ?? "");
+          data.deadlineUsulan ??
+          data.header?.deadline ??
+          '',
+      )
+      setLokasi(data.header?.lokasi ?? data.lokasi ?? '')
+      setCatatanHeader(data.header?.catatanHeader ?? data.catatan ?? '')
 
       setItems(
-        Array.isArray(data.items) && data.items.length ? data.items : items,
-      );
+        Array.isArray(data.items) && data.items.length
+          ? data.items.map((item: ProductItem) => ({
+              ...item,
+              kategori: item.kategori ?? '',
+              klpd: undefined,
+            }))
+          : items,
+      )
+      setBrandPhotos(data.brandPhotos ?? {})
+      setBrandThumbs(data.brandThumbs ?? {})
+      setPendingPhotos({})
 
-      setInfoId(data.infoId ?? data.requestId ?? "REQ-");
-      setOpenRevisi(false);
+      setInfoId(data.infoId ?? data.requestId ?? 'REQ-')
+      setOpenRevisi(false)
     } catch (e: any) {
-      alert(e?.message ?? "Gagal load");
+      alert(e?.message ?? 'Gagal load')
     }
-  };
+  }
 
   const handlePickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null
     setUploadFile(f)
   }
 
-   async function handleSubmitUpload() {
+  async function handleSubmitUpload() {
     const XLSX = await loadXLSX()
     if (!uploadFile) {
-      alert("Pilih file Excel terlebih dahulu");
-      return;
+      alert('Pilih file Excel terlebih dahulu')
+      return
     }
-    const reader = new FileReader();
+    const reader = new FileReader()
     reader.onload = (e) => {
       try {
-        const data = e.target?.result;
-        const workbook = XLSX.read(data, { type: "binary" });
-        const sheetName = workbook.SheetNames[0];
-        const sheet = workbook.Sheets[sheetName];
+        const data = e.target?.result
+        const workbook = XLSX.read(data, { type: 'binary' })
+        const sheetName = workbook.SheetNames[0]
+        const sheet = workbook.Sheets[sheetName]
 
-        const jsonData = XLSX.utils.sheet_to_json<any[]>(sheet, { header: 1 });
-        const rows = jsonData.slice(1); // Lewati header di baris pertama
+        const jsonData = XLSX.utils.sheet_to_json<any[]>(sheet, { header: 1 })
+        const rows = jsonData.slice(1) // Lewati header di baris pertama
 
         const newItems: ProductItem[] = rows
           .map((row, index) => ({
             id: String(Date.now() + index),
-            merek: row[0] ? String(row[0]).trim() : "",
-            subKategori: row[1] ? String(row[1]).trim() : "",
+            merek: row[0] ? String(row[0]).trim() : '',
+            kategori: '' as const,
+            subKategori: row[1] ? String(row[1]).trim() : '',
             qty:
               row[2] && !isNaN(Number(row[2]))
                 ? Math.max(1, Number(row[2]))
                 : 1,
-            spesifikasi: row[3] ? String(row[3]).trim() : "",
+            spesifikasi: row[3] ? String(row[3]).trim() : '',
             paguPerItem: row[4] && !isNaN(Number(row[4])) ? Number(row[4]) : 0,
             hargaTayang: row[5] && !isNaN(Number(row[5])) ? Number(row[5]) : 0,
-            linkInaproc: row[6] ? String(row[6]).trim() : "",
-            linkEcom: row[7] ? String(row[7]).trim() : "",
+            linkInaproc: row[6] ? String(row[6]).trim() : '',
+            linkEcom: row[7] ? String(row[7]).trim() : '',
           }))
-          .filter((item) => item.merek || item.subKategori || item.spesifikasi); // Abaikan baris kosong
+          .filter((item) => item.merek || item.subKategori || item.spesifikasi) // Abaikan baris kosong
 
         if (newItems.length > 0) {
-          setItems(newItems);
-          alert(`Berhasil memuat ${newItems.length} produk dari Excel`);
-          setOpenUpload(false);
-          setUploadFile(null); // Reset file yang dipilih setelah berhasil upload
+          setItems(newItems)
+          alert(`Berhasil memuat ${newItems.length} produk dari Excel`)
+          setOpenUpload(false)
+          setUploadFile(null) // Reset file yang dipilih setelah berhasil upload
         } else {
-          alert("Data Excel kosong atau tidak sesuai dengan format template.");
+          alert('Data Excel kosong atau tidak sesuai dengan format template.')
         }
       } catch (err) {
-        console.error("Excel parse error:", err);
+        console.error('Excel parse error:', err)
         alert(
-          "Terjadi kesalahan saat membaca file Excel. Pastikan file tidak rusak dan sesuai template.",
-        );
+          'Terjadi kesalahan saat membaca file Excel. Pastikan file tidak rusak dan sesuai template.',
+        )
       }
-    };
-    reader.readAsBinaryString(uploadFile);
-  };
+    }
+    reader.readAsBinaryString(uploadFile)
+  }
 
   const handleKirim = async () => {
+    if (!klpdSelected) {
+      alert('Pilih KLPD dari daftar.')
+      return
+    }
+    if (!isValidStatusRing(klpd, statusRing)) {
+      alert('Pilih Status Ring yang sesuai dengan KLPD.')
+      return
+    }
+    if (
+      isSwastaSelected
+        ? !pemohon.trim()
+        : !institusiSelected || !satuanKerjaSelected
+    ) {
+      alert(
+        isSwastaSelected
+          ? 'Pilih nama entitas Swasta.'
+          : 'Pilih institusi kerja dan satuan kerja dari daftar.',
+      )
+      return
+    }
     if (!deadline) {
-      alert("Deadline usulan wajib diisi!");
-      return;
+      alert('Deadline usulan wajib diisi!')
+      return
     }
     if (deadlineWarning) {
-      alert(deadlineWarning);
-      return;
+      alert(deadlineWarning)
+      return
     }
 
     // Validasi kelengkapan data produk
-    const hasActiveItem = items.some((it) => it.qty > 0);
+    const hasActiveItem = items.some((it) => it.qty > 0)
     if (!hasActiveItem) {
-      alert("Minimal harus ada 1 produk.");
-      return;
+      alert('Minimal harus ada 1 produk.')
+      return
+    }
+
+    const productFieldsError = validateProductFields(
+      items,
+      klpd,
+      categoryOptions,
+    )
+    if (productFieldsError) {
+      alert(productFieldsError)
+      return
     }
 
     for (let i = 0; i < items.length; i++) {
-      const it = items[i];
+      const it = items[i]
       if (it.qty > 0) {
         if (
           !String(it.merek).trim() ||
           !String(it.subKategori).trim() ||
           !it.qty ||
           !String(it.spesifikasi).trim() ||
-          it.paguPerItem === "" ||
-          it.hargaTayang === "" ||
+          it.paguPerItem === '' ||
+          it.hargaTayang === '' ||
           !String(it.linkInaproc).trim() ||
           !String(it.linkEcom).trim()
         ) {
-          alert(`Data produk ke-${i + 1} belum lengkap. Harap isi semua kolom (Merek, SubKategori, Qty, Spesifikasi, Pagu, Harga, Link Inaproc, Link Ecom).`);
-          return;
+          alert(
+            `Data produk ke-${i + 1} belum lengkap. Harap isi semua kolom (Merek, SubKategori, Qty, Spesifikasi, Pagu, Harga, Link Inaproc, Link Ecom).`,
+          )
+          return
         }
       }
     }
 
+    const activeBrands = new Set(
+      items
+        .filter((item) => item.qty > 0)
+        .map((item) => normalizeBrandKey(item.merek)),
+    )
+    const photosForSubmit = Object.fromEntries(
+      Object.entries(brandPhotos).filter(
+        ([brand]) => activeBrands.has(brand) && !pendingPhotos[brand],
+      ),
+    )
+    const photoValidation = validateBrandPhotos(photosForSubmit, items)
+    if (!photoValidation.ok) {
+      alert(photoValidation.error)
+      return
+    }
+
     try {
-      setIsSubmitting(true);
+      setIsSubmitting(true)
+      const brandPhotoUploads: Record<string, unknown> = {}
+      for (const [brand, photo] of Object.entries(pendingPhotos)) {
+        if (activeBrands.has(brand)) {
+          brandPhotoUploads[brand] = await uploadPhoto(photo)
+        }
+      }
       const payload = {
         header: {
           requestor,
-          pemohon: entity[0] || "",
-          segmen,
+          ...requestorFieldsForKlpd(
+            klpd,
+            institusiKerja,
+            satuanKerja,
+            pemohon,
+          ),
+          klpd,
+          statusRing,
           deadline,
-          lokasi: lokasi[0] || "",
+          lokasi: lokasi[0] || '',
           catatanHeader,
-          assignedToUserId: canPickAssignee ? assignedToUserId : "",
+          assignedToUserId: canPickAssignee ? assignedToUserId : '',
         },
         items,
-      };
+        brandPhotos: photoValidation.photos,
+        brandPhotoUploads,
+      }
 
-      if (infoId && infoId !== "REQ-") {
-        await apiUpdateEProc(infoId, payload);
-        setToast("Request berhasil diperbarui!");
-
+      if (infoId && infoId !== 'REQ-') {
+        const updated = await apiUpdateEProc(infoId, payload)
+        setBrandPhotos(updated?.brandPhotos ?? photoValidation.photos)
+        setBrandThumbs(updated?.brandThumbs ?? {})
+        setPendingPhotos({})
+        setToast('Request berhasil diperbarui!')
       } else {
-        const created = await apiCreateEProc(payload);
-        setToast(`Request berhasil diajukan! REQ ID: ${created.infoId}`);
+        const created = await apiCreateEProc(payload)
+        setBrandPhotos(created?.brandPhotos ?? photoValidation.photos)
+        setBrandThumbs(created?.brandThumbs ?? {})
+        setPendingPhotos({})
+        setToast(`Request berhasil diajukan! REQ ID: ${created.infoId}`)
       }
     } catch (e: any) {
-      setIsSubmitting(false);
-      alert(e?.message ?? "Gagal kirim");
+      setIsSubmitting(false)
+      alert(e?.message ?? 'Gagal kirim')
     }
-  };
+  }
 
   return (
-    <div className="min-h-screen bg-blue-50">
-      <div className="flex">
-
-
-        <div className="flex-1 p-6 ">
-          <div className="px-3 pt-2 pb-2">
-            <h1 className="text-3xl font-extrabold pl-4 text-black drop-shadow-sm">
+    <div className='min-h-screen bg-blue-50'>
+      <div className='flex'>
+        <div className='flex-1 p-6 '>
+          <div className='px-3 pt-2 pb-2'>
+            <h1 className='text-3xl font-extrabold pl-4 text-black drop-shadow-sm'>
               E-PROCUREMENT
             </h1>
-            <div className="text-sm ml-4 mt-2 text-slate-500 font-medium">
+            <div className='text-sm ml-4 mt-2 text-slate-500 font-medium'>
               Ajukan Request dan Kelola Permintaan Pengadaan.
             </div>
-            <div className="w-full px-6 py-3"></div>
           </div>
 
-          <section className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-black/5">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <section className='rounded-2xl bg-white p-6 shadow-sm ring-1 ring-black/5 md:p-8'>
+            <h2 className='mb-5 text-lg font-bold text-slate-800'>
+              Informasi Request
+            </h2>
+            <div className='grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3'>
               <div>
                 <label className='text-sm font-semibold text-blue-600'>
                   REQUESTOR
                 </label>
 
-                <div className="relative mt-2">
+                <div className='relative mt-2'>
                   {canPickAssignee ? (
                     <SearchableSelect
                       value={assignedToUserId}
                       onChange={(val: string) => setAssignedToUserId(val)}
                       options={[
-                        { value: "", label: "(Diri sendiri)" },
+                        { value: '', label: '(Diri sendiri)' },
                         ...assigneeOptions.map((m) => ({
                           value: m.userId,
                           label: displayName(m),
                         })),
                       ]}
-                      className="border-0 bg-white"
-                      placeholder="Pilih Assignee..."
+                      className='border-0 bg-white'
+                      placeholder='Pilih Assignee...'
                     />
                   ) : (
                     // SALES: requestor tampil auto (boleh edit manual kalau mau)
                     <input
                       value={requestor}
                       onChange={(e) => setRequestor(e.target.value)}
-                      className="h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200"
-                      placeholder="Nama requestor"
+                      className='h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                      placeholder='Nama requestor'
                     />
                   )}
                 </div>
 
                 {canPickAssignee ? (
-                  <div className="mt-2 text-xs text-gray-600">
+                  <div className='mt-2 text-xs text-gray-600'>
                     Leader: bisa assign ke sales team atau diri sendiri.
                     Superadmin/Admin: semua sales/leader.
                   </div>
                 ) : null}
               </div>
 
-              <div>
+              <div className='relative'>
                 <label className='text-sm font-semibold text-blue-600'>
-                  PEMOHON (ENTITY)
+                  KLPD
                 </label>
-                <SearchableSelect
-                  value={entity[0] || ""}
-                  onChange={(val: string) => setEntity([val])}
-                  options={[
-                    { value: "", label: "-- Pilih Entity --" },
-                    ...paramEntity.map((l) => ({ value: l, label: l })),
-                  ]}
-                  className="mt-1 border-0 bg-white"
-                  placeholder="Pilih Entity..."
+                <input
+                  required
+                  autoComplete='off'
+                  value={klpd}
+                  onChange={(e) => {
+                    setKlpd(e.target.value)
+                    setKlpdSelected(false)
+                    setStatusRing('')
+                    institusiRequestSequence.current++
+                    satuanKerjaRequestSequence.current++
+                    entityRequestSequence.current++
+                    setPemohon('')
+                    setEntitySuggestions([])
+                    setShowEntitySuggestions(false)
+                    setLoadingEntitySuggestions(false)
+                    setEntitySuggestionsError('')
+                    setInstitusiKerja('')
+                    setInstitusiSelected(false)
+                    setInstitusiSuggestions([])
+                    setShowInstitusiSuggestions(false)
+                    setLoadingInstitusiSuggestions(false)
+                    setInstitusiSuggestionsError('')
+                    setSatuanKerja('')
+                    setSatuanKerjaSelected(false)
+                    setSatuanKerjaSuggestions([])
+                    setShowSatuanKerjaSuggestions(false)
+                    setLoadingSatuanKerjaSuggestions(false)
+                    setSatuanKerjaSuggestionsError('')
+                    fetchKlpdSuggestions(e.target.value)
+                  }}
+                  onFocus={() => fetchKlpdSuggestions(klpd)}
+                  placeholder='Ketik untuk mencari KLPD...'
+                  aria-autocomplete='list'
+                  className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                 />
+                {isKlpdSuggestionsOpen && (
+                  <div className='absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg'>
+                    {loadingKlpdSuggestions ? (
+                      <p className='p-3 text-sm text-gray-500'>Memuat...</p>
+                    ) : klpdSuggestions.length ? (
+                      klpdSuggestions.map((suggestion) => (
+                        <button
+                          key={suggestion}
+                          type='button'
+                          onClick={() => selectKlpd(suggestion)}
+                          className='block w-full border-b border-gray-100 px-4 py-3 text-left text-sm hover:bg-blue-50 last:border-0'
+                        >
+                          {suggestion}
+                        </button>
+                      ))
+                    ) : (
+                      <p className='p-3 text-sm text-gray-500'>
+                        Tidak ada KLPD ditemukan.
+                      </p>
+                    )}
+                    <button
+                      type='button'
+                      onClick={() => setIsKlpdSuggestionsOpen(false)}
+                      className='w-full bg-gray-50 px-4 py-2 text-right text-xs font-semibold text-gray-600'
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              {isSwastaSelected ? (
                 <div>
-                  <label className="text-sm font-semibold text-blue-600">
-                    PILIH RING
+                  <label className='text-sm font-semibold text-blue-600'>
+                    PEMOHON (ENTITY)
                   </label>
-                  <div className="relative mt-2">
-                    <SearchableSelect
-                      value={selectedRing}
-                      onChange={(val: string) => {
-                        setSelectedRing(val);
-                        setSegmen("");
+                  <div className='relative mt-2'>
+                    <input
+                      value={pemohon}
+                      onChange={(e) => {
+                        const value = e.target.value
+                        setPemohon(value)
+                        void fetchSwastaEntitySuggestions(value)
                       }}
-                      options={[
-                        { value: "", label: "-- Pilih --" },
-                        ...paramRing.map((r) => ({ value: r, label: r })),
-                      ]}
-                      className="border-0 bg-white"
-                      placeholder="Pilih Ring..."
+                      onFocus={() => fetchSwastaEntitySuggestions(pemohon)}
+                      autoComplete='off'
+                      placeholder='Ketik untuk mencari nama entitas Swasta...'
+                      className='h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                     />
+                    {showEntitySuggestions && (
+                      <div className='absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg'>
+                        {loadingEntitySuggestions ? (
+                          <p className='p-3 text-sm text-gray-500'>
+                            Memuat...
+                          </p>
+                        ) : entitySuggestionsError ? (
+                          <p className='p-3 text-sm text-red-600'>
+                            {entitySuggestionsError}
+                          </p>
+                        ) : entitySuggestions.length ? (
+                          entitySuggestions.map((entity) => (
+                            <button
+                              key={entity}
+                              type='button'
+                              onClick={() => {
+                                setPemohon(entity)
+                                setShowEntitySuggestions(false)
+                              }}
+                              className='block w-full border-b border-gray-100 px-4 py-3 text-left text-sm hover:bg-blue-50 last:border-0'
+                            >
+                              {entity}
+                            </button>
+                          ))
+                        ) : (
+                          <p className='p-3 text-sm text-gray-500'>
+                            Tidak ada nama entitas ditemukan.
+                          </p>
+                        )}
+                        <button
+                          type='button'
+                          onClick={() => setShowEntitySuggestions(false)}
+                          className='w-full bg-gray-50 px-4 py-2 text-right text-xs font-semibold text-gray-600'
+                        >
+                          Tutup
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
+              ) : (
+                <>
+                  <div className='relative'>
+                    <label className='text-sm font-semibold text-blue-600'>
+                      INSTITUSI KERJA
+                    </label>
+                    <input
+                      value={institusiKerja}
+                      onChange={(e) => {
+                        const value = e.target.value
+                        setInstitusiKerja(value)
+                        setInstitusiSelected(false)
+                        setSatuanKerja('')
+                        setSatuanKerjaSelected(false)
+                        setSatuanKerjaSuggestions([])
+                        setShowSatuanKerjaSuggestions(false)
+                        setSatuanKerjaSuggestionsError('')
+                        satuanKerjaRequestSequence.current++
+                        fetchInstitusiSuggestions(klpd, value)
+                      }}
+                      onFocus={() =>
+                        fetchInstitusiSuggestions(klpd, institusiKerja)
+                      }
+                      disabled={!klpdSelected}
+                      placeholder={
+                        klpdSelected
+                          ? 'Pilih / cari institusi kerja...'
+                          : 'Pilih KLPD dahulu'
+                      }
+                      autoComplete='off'
+                      className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-gray-100'
+                    />
+                    {showInstitusiSuggestions && klpdSelected && (
+                      <div className='absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg'>
+                        {loadingInstitusiSuggestions ? (
+                          <p className='p-3 text-sm text-gray-500'>Memuat...</p>
+                        ) : institusiSuggestions.length ? (
+                          institusiSuggestions.map((institution) => (
+                            <button
+                              key={institution}
+                              type='button'
+                              onClick={() => selectInstitusi(institution)}
+                              className='block w-full border-b border-gray-100 px-4 py-3 text-left text-sm hover:bg-blue-50 last:border-0'
+                            >
+                              {institution}
+                            </button>
+                          ))
+                        ) : (
+                          <p className='p-3 text-sm text-gray-500'>
+                            Tidak ada institusi ditemukan.
+                          </p>
+                        )}
+                        <button
+                          type='button'
+                          onClick={() => setShowInstitusiSuggestions(false)}
+                          className='w-full bg-gray-50 px-4 py-2 text-right text-xs font-semibold text-gray-600'
+                        >
+                          Tutup
+                        </button>
+                      </div>
+                    )}
+                    {institusiSuggestionsError && (
+                      <p className='mt-1 text-xs text-red-600'>
+                        {institusiSuggestionsError}
+                      </p>
+                    )}
+                  </div>
 
-                <div>
-                  <label className="text-sm font-semibold text-blue-600">
-                    SEGMEN
-                  </label>
-                  <div className="relative mt-2">
-                    <SearchableSelect
-                      value={segmen}
-                      onChange={(val: string) => setSegmen(val)}
-                      isDisabled={!selectedRing}
-                      options={[
-                        { value: "", label: "-- Pilih --" },
-                        ...availableSegmen.map((s) => ({
-                          value: `${selectedRing}::${s}`,
-                          label: s,
-                        })),
-                      ]}
-                      className="border-0 bg-white disabled:bg-gray-100 disabled:text-gray-400"
-                      placeholder="Pilih Segmen..."
+                  <div className='relative'>
+                    <label className='text-sm font-semibold text-blue-600'>
+                      SATUAN KERJA
+                    </label>
+                    <input
+                      value={satuanKerja}
+                      onChange={(e) => {
+                        const value = e.target.value
+                        setSatuanKerja(value)
+                        setSatuanKerjaSelected(false)
+                        fetchSatuanKerjaSuggestions(klpd, institusiKerja, value)
+                      }}
+                      onFocus={() =>
+                        fetchSatuanKerjaSuggestions(
+                          klpd,
+                          institusiKerja,
+                          satuanKerjaSelected ? '' : satuanKerja,
+                        )
+                      }
+                      disabled={!institusiSelected}
+                      placeholder={
+                        institusiSelected
+                          ? 'Pilih dari daftar / ketik untuk mencari...'
+                          : 'Pilih institusi kerja dahulu'
+                      }
+                      autoComplete='off'
+                      className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-gray-100'
                     />
+                    {showSatuanKerjaSuggestions && institusiSelected && (
+                      <div className='absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg'>
+                        {loadingSatuanKerjaSuggestions ? (
+                          <p className='p-3 text-sm text-gray-500'>Memuat...</p>
+                        ) : satuanKerjaSuggestions.length ? (
+                          satuanKerjaSuggestions.map((option) => (
+                            <button
+                              key={option._id}
+                              type='button'
+                              onClick={() => selectSatuanKerja(option)}
+                              className='block w-full border-b border-gray-100 px-4 py-3 text-left text-sm hover:bg-blue-50 last:border-0'
+                            >
+                              <span className='block font-semibold'>
+                                {option.satuanKerja}
+                              </span>
+                              <span className='mt-0.5 block text-xs text-gray-500'>
+                                {[option.institusiKerja, option.ring]
+                                  .filter(Boolean)
+                                  .join(' • ')}
+                              </span>
+                            </button>
+                          ))
+                        ) : (
+                          <p className='p-3 text-sm text-gray-500'>
+                            Tidak ada satuan kerja ditemukan.
+                          </p>
+                        )}
+                        <button
+                          type='button'
+                          onClick={() => setShowSatuanKerjaSuggestions(false)}
+                          className='w-full bg-gray-50 px-4 py-2 text-right text-xs font-semibold text-gray-600'
+                        >
+                          Tutup
+                        </button>
+                      </div>
+                    )}
+                    {satuanKerjaSuggestionsError && (
+                      <p className='mt-1 text-xs text-red-600'>
+                        {satuanKerjaSuggestionsError}
+                      </p>
+                    )}
                   </div>
-                </div>
+                </>
+              )}
+
+              <div>
+                <label className='text-sm font-semibold text-blue-600'>
+                  STATUS RING
+                  {isSwastaSelected ? ' (OTOMATIS)' : ''}
+                </label>
+                <SearchableSelect
+                  value={statusRing}
+                  onChange={(value: string) => setStatusRing(value)}
+                  options={
+                    isSwastaSelected
+                      ? [{ value: 'RING 4', label: 'RING 4' }]
+                      : ['RING 1', 'RING 2', 'RING 3'].map((ring) => ({
+                          value: ring,
+                          label: ring,
+                        }))
+                  }
+                  isDisabled={!klpdSelected || isSwastaSelected}
+                  className='mt-2 border-0 bg-white'
+                  placeholder={
+                    isSwastaSelected
+                      ? 'RING 4'
+                      : klpdSelected
+                        ? 'Pilih status ring...'
+                        : 'Pilih KLPD dahulu'
+                  }
+                />
               </div>
 
               <div>
@@ -605,19 +1333,19 @@ export default function EProcurementRequestPage() {
                     onChange={(e) => setDeadline(e.target.value)}
                     onClick={(e) => {
                       if ('showPicker' in HTMLInputElement.prototype) {
-                        e.currentTarget.showPicker();
+                        e.currentTarget.showPicker()
                       }
                     }}
                     className={cn(
                       'h-12 w-full rounded-xl border px-4 pr-12 text-sm outline-none focus:ring-2 cursor-pointer',
                       deadlineWarning
                         ? 'border-red-500 focus:ring-red-200 focus:border-red-500'
-                        : 'border-gray-200 focus:ring-blue-200'
+                        : 'border-gray-200 focus:ring-blue-200',
                     )}
                   />
                 </div>
                 {deadlineWarning && (
-                  <p className="mt-1 text-xs text-red-500 font-semibold">
+                  <p className='mt-1 text-xs text-red-500 font-semibold'>
                     ⚠️ {deadlineWarning}
                   </p>
                 )}
@@ -628,18 +1356,18 @@ export default function EProcurementRequestPage() {
                   LOKASI
                 </label>
                 <SearchableSelect
-                  value={lokasi[0] || ""}
+                  value={lokasi[0] || ''}
                   onChange={(val: string) => setLokasi([val])}
                   options={[
-                    { value: "", label: "-- Pilih Lokasi --" },
+                    { value: '', label: '-- Pilih Lokasi --' },
                     ...paramLokasi.map((l) => ({ value: l, label: l })),
                   ]}
-                  className="mt-1 border-0 bg-white"
-                  placeholder="Pilih Lokasi..."
+                  className='mt-1 border-0 bg-white'
+                  placeholder='Pilih Lokasi...'
                 />
               </div>
 
-              <div>
+              <div className='md:col-span-2'>
                 <label className='text-sm font-semibold text-blue-600'>
                   CATATAN HEADER
                 </label>
@@ -652,9 +1380,9 @@ export default function EProcurementRequestPage() {
             </div>
           </section>
 
-          <section className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-3xl my-6 font-semibold text-black">
+          <section className='flex flex-col gap-6 md:flex-row md:items-center md:justify-between'>
+            <div className='flex items-center gap-1.5'>
+              <h2 className='text-3xl my-6 font-semibold text-black'>
                 Daftar Produk
               </h2>
               <span className='grid h-10 min-w-10 place-items-center rounded-xl bg-gray-600 px-3 text-white'>
@@ -680,18 +1408,18 @@ export default function EProcurementRequestPage() {
           </section>
 
           {/* PRODUCT CARDS */}
-          <section className="space-y-6">
+          <section className='space-y-6'>
             {items.map((it, idx) => (
               <div
                 key={it.id}
-                className="relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5"
+                className='relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5'
               >
                 <div
-                  className={`absolute inset-y-0 left-0 w-2 ${it.qty === 0 ? "bg-red-500" : "bg-blue-600"}`}
+                  className={`absolute inset-y-0 left-0 w-2 ${it.qty === 0 ? 'bg-red-500' : 'bg-blue-600'}`}
                 />
 
                 <div
-                  className={`absolute left-5 top-5 grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white ${it.qty === 0 ? "bg-red-500" : "bg-blue-600"}`}
+                  className={`absolute left-5 top-5 grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white ${it.qty === 0 ? 'bg-red-500' : 'bg-blue-600'}`}
                 >
                   {idx + 1}
                 </div>
@@ -699,24 +1427,24 @@ export default function EProcurementRequestPage() {
                 {it.qty > 0 && (
                   <button
                     onClick={() => removeItem(it.id)}
-                    className="absolute right-6 top-4 rounded-full px-3 py-2 ring-1 ring-gray-300 bg-white text-black font-extrabold hover:bg-gray-100"
-                    aria-label="Remove item"
-                    title="Remove item"
+                    className='absolute right-6 top-4 rounded-full px-3 py-2 ring-1 ring-gray-300 bg-white text-black font-extrabold hover:bg-gray-100'
+                    aria-label='Remove item'
+                    title='Remove item'
                   >
                     X
                   </button>
                 )}
 
                 {it.qty === 0 && (
-                  <div className="absolute right-6 top-4 rounded-md px-3 py-1 bg-red-100 text-red-700 text-xs font-bold ring-1 ring-red-200">
+                  <div className='absolute right-6 top-4 rounded-md px-3 py-1 bg-red-100 text-red-700 text-xs font-bold ring-1 ring-red-200'>
                     DIHAPUS
                   </div>
                 )}
 
-                <div className="mb-6 p-8 pl-20">
-                  <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
-                    <div className="md:col-span-6">
-                      <label className="text-sm font-semibold text-blue-600">
+                <div className='mb-6 p-8 pl-20'>
+                  <div className='grid grid-cols-1 gap-5 md:grid-cols-12'>
+                    <div className='md:col-span-4'>
+                      <label className='text-sm font-semibold text-blue-600'>
                         MEREK PRODUK
                       </label>
                       <input
@@ -730,7 +1458,56 @@ export default function EProcurementRequestPage() {
                       />
                     </div>
 
-                    <div className='md:col-span-4 '>
+                    <div className='md:col-span-4'>
+                      <label className='text-sm font-semibold text-blue-600'>
+                        KATEGORI
+                      </label>
+                      <select
+                        disabled={it.qty === 0}
+                        required
+                        value={it.kategori}
+                        onChange={(e) => {
+                          const kategori = e.target.value as
+                            | SpecialistCategory
+                            | ''
+                          setItems((prev) =>
+                            prev.map((item) =>
+                              item.id === it.id
+                                ? { ...item, kategori, subKategori: '' }
+                                : item,
+                            ),
+                          )
+                        }}
+                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                      >
+                        <option value=''>-- Pilih Kategori --</option>
+                        {categoryOptions.map((category) => (
+                          <option key={category} value={category}>
+                            {categoryLabel(category)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className='md:col-span-4'>
+                      <label className='text-sm font-semibold text-blue-600'>
+                        QTY
+                      </label>
+                      <input
+                        type='number'
+                        min={0}
+                        required
+                        disabled={it.qty === 0}
+                        value={it.qty}
+                        onChange={(e) => {
+                          const val = Number(e.target.value)
+                          updateItem(it.id, 'qty', val < 0 ? 0 : val)
+                        }}
+                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                      />
+                    </div>
+
+                    <div className='md:col-span-8'>
                       <label className='text-sm font-semibold text-blue-600'>
                         SUB-KATEGORI
                       </label>
@@ -738,32 +1515,69 @@ export default function EProcurementRequestPage() {
                         isDisabled={it.qty === 0}
                         required
                         value={it.subKategori}
-                        onChange={(val: string) => updateItem(it.id, 'subKategori', val)}
+                        onChange={(val: string) =>
+                          updateItem(it.id, 'subKategori', val)
+                        }
                         options={[
-                          { value: "", label: "-- Pilih Produk --" },
-                          ...paramSubKategori.map((l) => ({ value: l, label: l })),
+                          { value: '', label: '-- Pilih Produk --' },
+                          ...subcategoriesForGroup(
+                            categoryMappings,
+                            it.kategori,
+                          ).map((subKategori) => ({
+                            value: subKategori,
+                            label: subKategori,
+                          })),
                         ]}
-                        className="mt-2 border-0 bg-white"
-                        placeholder="Pilih Produk..."
+                        className='mt-2 border-0 bg-white'
+                        placeholder='Pilih Produk...'
                       />
+                      {categoryMappingsError && (
+                        <p className='mt-1 text-xs text-red-600'>
+                          {categoryMappingsError}
+                        </p>
+                      )}
                     </div>
 
-                    <div className='md:col-span-2'>
+                    <div className='md:col-span-4'>
                       <label className='text-sm font-semibold text-blue-600'>
-                        QTY
+                        FOTO
                       </label>
                       <input
-                        type="number"
-                        min={0}
-                        required
+                        type='file'
+                        accept='image/jpeg,image/png,image/webp'
                         disabled={it.qty === 0}
-                        value={it.qty}
-                        onChange={(e) => {
-                          const val = Number(e.target.value);
-                          updateItem(it.id, "qty", val < 0 ? 0 : val);
-                        }}
-                        className="mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200"
+                        onChange={(e) => handleBrandPhoto(e, it.merek)}
+                        className='mt-2 block h-12 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1 file:font-semibold file:text-blue-700'
                       />
+                      {(() => {
+                        const brand = normalizeBrandKey(it.merek)
+                        const pending = pendingPhotos[brand]
+                        const full = pending?.fotoUrl ?? brandPhotos[brand]
+                        const thumb =
+                          pending?.thumbUrl ?? brandThumbs[brand] ?? full
+                        return (
+                          <>
+                            <p className='mt-1 text-xs text-gray-500'>
+                              {pending
+                                ? `Foto merek "${it.merek}" akan diunggah saat request dikirim.`
+                                : full
+                                  ? `Foto merek "${it.merek}" tersimpan dan dipakai bersama produk bermerek sama.`
+                                  : 'Isi merek terlebih dahulu; satu foto akan dipakai bersama untuk merek yang sama. Foto diperkecil otomatis.'}
+                            </p>
+                            {full && (
+                              <div className='mt-2'>
+                                <ProductPhotoThumb
+                                  full={full}
+                                  thumb={thumb}
+                                  alt={`foto merek ${it.merek}`}
+                                  className='h-14 w-14 rounded-lg border border-gray-200'
+                                  caption='Preview / buka foto'
+                                />
+                              </div>
+                            )}
+                          </>
+                        )
+                      })()}
                     </div>
                   </div>
 
@@ -791,12 +1605,12 @@ export default function EProcurementRequestPage() {
                       <input
                         required
                         disabled={it.qty === 0}
-                        type="number"
+                        type='number'
                         value={it.paguPerItem}
                         onChange={(e) =>
                           updateItem(
                             it.id,
-                            "paguPerItem",
+                            'paguPerItem',
                             Number(e.target.value),
                           )
                         }
@@ -811,13 +1625,13 @@ export default function EProcurementRequestPage() {
                       <input
                         required
                         disabled={it.qty === 0}
-                        type="number"
+                        type='number'
                         min={0}
                         value={it.hargaTayang}
                         onChange={(e) =>
                           updateItem(
                             it.id,
-                            "hargaTayang",
+                            'hargaTayang',
                             Number(e.target.value),
                           )
                         }
@@ -860,54 +1674,54 @@ export default function EProcurementRequestPage() {
             ))}
           </section>
 
-          <section className="rounded-2xl bg-white p-7 shadow-sm ring-1 ring-black/5">
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-12 md:items-center">
-              <div className="md:col-span-4">
-                <div className="flex h-14 w-full items-center rounded-xl border border-gray-200 bg-white px-5 text-sm font-semibold text-gray-700">
-                  <span className="text-gray-500">ID :</span>
-                  <span className="ml-2">{infoId || "-"}</span>
+          <section className='rounded-2xl bg-white p-7 shadow-sm ring-1 ring-black/5'>
+            <div className='grid grid-cols-1 gap-6 md:grid-cols-12 md:items-center'>
+              <div className='md:col-span-4'>
+                <div className='flex h-14 w-full items-center rounded-xl border border-gray-200 bg-white px-5 text-sm font-semibold text-gray-700'>
+                  <span className='text-gray-500'>ID :</span>
+                  <span className='ml-2'>{infoId || '-'}</span>
                 </div>
               </div>
 
-              <div className="md:col-span-8 flex w-full justify-end gap-4">
+              <div className='md:col-span-8 flex w-full justify-end gap-4'>
                 <button
                   onClick={addItem}
-                  className="inline-flex h-14 items-center gap-2 rounded-full bg-blue-600 px-5 text-md font-extrabold text-gray-50 shadow-sm hover:bg-blue-700"
+                  className='inline-flex h-14 items-center gap-2 rounded-full bg-blue-600 px-5 text-md font-extrabold text-gray-50 shadow-sm hover:bg-blue-700'
                 >
-                  <span className="text-lg leading-none"></span> TAMBAH PRODUK
+                  <span className='text-lg leading-none'></span> TAMBAH PRODUK
                 </button>
 
                 <button
                   onClick={handleKirim}
                   disabled={isSubmitting}
-                  className="inline-flex h-14 items-center justify-center rounded-full bg-green-600 px-20 text-md font-extrabold tracking-wide text-gray-50 shadow-sm hover:bg-green-700 disabled:opacity-70 disabled:cursor-not-allowed"
+                  className='inline-flex h-14 items-center justify-center rounded-full bg-green-600 px-20 text-md font-extrabold tracking-wide text-gray-50 shadow-sm hover:bg-green-700 disabled:opacity-70 disabled:cursor-not-allowed'
                 >
                   {isSubmitting ? (
                     <>
                       <svg
-                        className="mr-3 h-5 w-5 animate-spin text-white"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
+                        className='mr-3 h-5 w-5 animate-spin text-white'
+                        xmlns='http://www.w3.org/2000/svg'
+                        fill='none'
+                        viewBox='0 0 24 24'
                       >
                         <circle
-                          className="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          strokeWidth="4"
+                          className='opacity-25'
+                          cx='12'
+                          cy='12'
+                          r='10'
+                          stroke='currentColor'
+                          strokeWidth='4'
                         ></circle>
                         <path
-                          className="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          className='opacity-75'
+                          fill='currentColor'
+                          d='M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z'
                         ></path>
                       </svg>
                       MENGIRIM...
                     </>
                   ) : (
-                    "KIRIM REQUEST"
+                    'KIRIM REQUEST'
                   )}
                 </button>
               </div>
@@ -1004,8 +1818,8 @@ export default function EProcurementRequestPage() {
             message={toast}
             duration={2500}
             onDone={() => {
-              setToast(null);
-              window.location.reload(); // reload setelah toast hilang
+              setToast(null)
+              window.location.reload() // reload setelah toast hilang
             }}
           />
         )}

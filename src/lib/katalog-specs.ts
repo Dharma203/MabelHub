@@ -1,3 +1,6 @@
+import { CATEGORY_LABELS, type BuiltinCategory } from "@/lib/roles";
+import seedMappings from "../../scripts/category-mappings.seed.json";
+
 // ─── 25 KBLI Toko MabelHub ───────────────────────────────────────────────────
 export interface KbliItem {
   no: number;
@@ -80,408 +83,279 @@ export interface MainCategoryConfig {
 }
 
 // ─── Categories & Subcategories Specification Registry ─────────────────────────
-export const PRODUCT_SPEC_REGISTRY: MainCategoryConfig[] = [
+const GROUP_ORDER: readonly BuiltinCategory[] = [
+  "ELEKTRONIK_HOME_USE",
+  "ELEKTRONIK_OFFICE",
+  "ELEKTRONIK_INSTALASI",
+  "MEUBELAIR",
+  "MAIN_PRODUCT",
+  "LAINNYA_MAIN_PRODUCT",
+  "OTHER_PRODUCTS",
+];
+
+const GROUP_ID: Record<BuiltinCategory, string> = {
+  ELEKTRONIK_HOME_USE: "elektronik-home-use",
+  ELEKTRONIK_OFFICE: "elektronik-office",
+  ELEKTRONIK_INSTALASI: "elektronik-instalasi",
+  MEUBELAIR: "meubelair",
+  MAIN_PRODUCT: "main-product",
+  LAINNYA_MAIN_PRODUCT: "lainnya-main-product",
+  OTHER_PRODUCTS: "other-products",
+};
+
+const COMMON_INFO_LAINNYA: SpecField[] = [
+  { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
+  { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
   {
-    id: "elektronik",
-    name: "Elektronik",
-    subcategories: [
-      {
-        id: "monitor-pc",
-        name: "Monitor PC",
-        kbkiDefault: "4528100001",
-        informasiUtama: [
-          { key: "merek", label: "Merek", placeholder: "Masukkan Merek", required: true },
-          { key: "tipe", label: "Tipe", placeholder: "Masukkan Tipe", required: true },
-          { key: "ukuranLayar", label: "Ukuran Layar", placeholder: "Masukkan Ukuran Layar", required: true },
-          { key: "resolusiLayar", label: "Resolusi Layar", placeholder: "Masukkan Resolusi Layar", required: true },
-          { key: "konektivitas", label: "Konektivitas", placeholder: "Masukkan Konektivitas", required: true },
-          { key: "kompatibilitasOs", label: "Kompatibilitas Sistem Operasi", placeholder: "Masukkan Kompatibilitas Sistem Operasi", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          {
-            key: "sertifikatTelekomunikasi",
-            label: "Sertifikat Alat Telekomunikasi",
-            type: "select",
-            options: OPTI_SERTIFIKAT_TELEKOMUNIKASI,
-            required: true,
-          },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-      {
-        id: "laptop",
-        name: "Laptop",
-        kbkiDefault: "4522000001",
-        informasiUtama: [
-          { key: "tipe", label: "Tipe", placeholder: "Masukkan Tipe", required: true },
-          { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
-          { key: "processor", label: "Processor", placeholder: "Masukkan Processor", required: true },
-          { key: "ram", label: "RAM", placeholder: "Masukkan RAM", required: true },
-          { key: "storage", label: "Storage", placeholder: "Masukkan Storage", required: true },
-          { key: "sistemOperasi", label: "Sistem Operasi", placeholder: "Masukkan Sistem Operasi", required: true },
-          { key: "vga", label: "VGA", placeholder: "Masukkan VGA", required: true },
-          { key: "ukuranLayar", label: "Ukuran Layar", placeholder: "Masukkan Ukuran Layar", required: true },
-          { key: "resolusiLayar", label: "Resolusi Layar", placeholder: "Masukkan Resolusi Layar", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          {
-            key: "sertifikatTelekomunikasi",
-            label: "Sertifikat Alat Telekomunikasi",
-            type: "select",
-            options: OPTI_SERTIFIKAT_TELEKOMUNIKASI,
-            required: true,
-          },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-      {
-        id: "mouse-keyboard",
-        name: "Mouse & Keyboard",
-        kbkiDefault: "4526100001",
-        informasiUtama: [
-          { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
-          { key: "konektivitas", label: "Konektivitas", placeholder: "Contoh: Wireless 2.4GHz / Bluetooth / USB", required: true },
-          { key: "kompatibilitasOs", label: "Kompatibilitas Sistem Operasi", placeholder: "Contoh: Windows, macOS, Linux", required: true },
-          { key: "resolusiSensor", label: "Resolusi Sensor (DPI)", placeholder: "Contoh: 1000 - 4000 DPI", required: true },
-          { key: "dayaBaterai", label: "Tipe Daya / Baterai", placeholder: "Contoh: Rechargeable Type-C / 1x AA", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          {
-            key: "sertifikatTelekomunikasi",
-            label: "Sertifikat Alat Telekomunikasi",
-            type: "select",
-            options: OPTI_SERTIFIKAT_TELEKOMUNIKASI,
-            required: true,
-          },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-      {
-        id: "printer-scanner",
-        name: "Printer & Scanner",
-        kbkiDefault: "4526300001",
-        informasiUtama: [
-          { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
-          { key: "fungsi", label: "Fungsi Utama", placeholder: "Contoh: Print, Scan, Copy (All-in-One)", required: true },
-          { key: "kecepatanCetak", label: "Kecepatan Cetak", placeholder: "Contoh: 33 ppm hitam, 15 ppm warna", required: true },
-          { key: "resolusiCetak", label: "Resolusi Cetak", placeholder: "Contoh: 5760 x 1440 dpi", required: true },
-          { key: "konektivitas", label: "Konektivitas", placeholder: "Contoh: USB 2.0, Wi-Fi Direct, LAN", required: true },
-          { key: "tipeTinta", label: "Tipe Tinta / Cartridge", placeholder: "Contoh: Botol Ink Tank 003 Series", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "perabot-furnitur",
-    name: "Perabot & Furnitur",
-    subcategories: [
-      {
-        id: "kursi",
-        name: "Kursi (Kantor / Siswa / Ergonomis)",
-        kbkiDefault: "3812101002",
-        informasiUtama: [
-          { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe Kursi", required: true },
-          { key: "materialRangka", label: "Material Rangka", placeholder: "Contoh: Pipa Besi Hollow, Baja, Kayu Solid", required: true },
-          { key: "materialDudukan", label: "Material Dudukan & Sandaran", placeholder: "Contoh: Busa Fabric / Mesh / Kulit Sintetis", required: true },
-          { key: "fiturErgonomis", label: "Fitur Ergonomis", placeholder: "Contoh: Hidrolik Naik-Turun, Tilting, Roda 360", required: true },
-          { key: "dimensiProduk", label: "Dimensi Produk (P x L x T)", placeholder: "Contoh: 50 x 50 x 85-95 cm", required: true },
-          { key: "bebanMaksimal", label: "Beban Maksimal", placeholder: "Contoh: 120 kg", required: true },
-          { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-      {
-        id: "sofa",
-        name: "Sofa & Kursi Tamu",
-        kbkiDefault: "3812102001",
-        informasiUtama: [
-          { key: "tipe", label: "Tipe / Konfigurasi", placeholder: "Contoh: 1 Seater, 2 Seater, 3-2-1 Seater, L-Shape", required: true },
-          { key: "materialRangka", label: "Material Rangka", placeholder: "Contoh: Kayu Mahoni / Jati / Logam Baja", required: true },
-          { key: "materialCover", label: "Material Pelapis (Cover)", placeholder: "Contoh: Kulit Sintetis Oscar / Fabric Halus", required: true },
-          { key: "materialBusa", label: "Material Busa", placeholder: "Contoh: High Density Foam Rebonded", required: true },
-          { key: "dimensiProduk", label: "Dimensi Produk (P x L x T)", placeholder: "Contoh: 210 x 90 x 85 cm", required: true },
-          { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-      {
-        id: "meja",
-        name: "Meja (Kantor / Siswa / Rapat)",
-        kbkiDefault: "3812101001",
-        informasiUtama: [
-          { key: "tipe", label: "Tipe / Model Meja", placeholder: "Masukkan Tipe Meja", required: true },
-          { key: "materialDaunMeja", label: "Material Daun Meja (Top Table)", placeholder: "Contoh: Plywood Lapis HPL / MDF Melamin", required: true },
-          { key: "materialKaki", label: "Material Kaki / Rangka", placeholder: "Contoh: Pipa Besi Hollow Powder Coating", required: true },
-          { key: "dimensiProduk", label: "Dimensi Produk (P x L x T)", placeholder: "Contoh: 120 x 60 x 75 cm", required: true },
-          { key: "fiturTambahan", label: "Fitur Tambahan", placeholder: "Contoh: Laci Kunci, Lubang Kabel / Cable Tray", required: true },
-          { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "alat-kantor-atk",
-    name: "Alat Kantor & ATK",
-    subcategories: [
-      {
-        id: "mesin-kantor",
-        name: "Mesin Kantor (Penghancur Kertas, Laminating, dll)",
-        kbkiDefault: "4515001001",
-        informasiUtama: [
-          { key: "tipe", label: "Tipe / Model Mesin", placeholder: "Masukkan Tipe", required: true },
-          { key: "kapasitas", label: "Kapasitas Operasional", placeholder: "Contoh: 10 Lembar Cross Cut / Wadah 20 Liter", required: true },
-          { key: "dayaListrik", label: "Daya Listrik", placeholder: "Contoh: 180 Watt 220V", required: true },
-          { key: "dimensiProduk", label: "Dimensi & Berat", placeholder: "Contoh: 35 x 26 x 50 cm, 8 kg", required: true },
-          { key: "fiturKeamanan", label: "Fitur Pengaman", placeholder: "Contoh: Overheat Protection, Reverse Jam", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-      {
-        id: "alat-tulis",
-        name: "Alat Tulis & Gambar",
-        kbkiDefault: "3891101001",
-        informasiUtama: [
-          { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
-          { key: "material", label: "Bahan / Material", placeholder: "Masukkan Bahan", required: true },
-          { key: "kemasan", label: "Satuan Kemasan", placeholder: "Contoh: Pack isi 12 pcs / Dus isi 50", required: true },
-          { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "alat-lab-medis",
-    name: "Alat Laboratorium & Medis",
-    subcategories: [
-      {
-        id: "alat-laboratorium",
-        name: "Alat Laboratorium & Medis",
-        kbkiDefault: "4419201004",
-        informasiUtama: [
-          { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe Alat", required: true },
-          { key: "izinEdar", label: "Nomor Izin Edar AKL/AKD", placeholder: "Contoh: Kemenkes RI AKL 20501...", required: true },
-          { key: "fungsiAplikasi", label: "Fungsi & Aplikasi", placeholder: "Contoh: Diagnostik Medis / Penyimpanan Cold Chain", required: true },
-          { key: "kapasitasDaya", label: "Kapasitas & Daya Listrik", placeholder: "Contoh: 100 Liter, AC 220V 50Hz", required: true },
-          { key: "sertifikasiMutu", label: "Sertifikasi Mutu / Standar", placeholder: "Contoh: WHO PQS, ISO 13485, CE Mark", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "umum-lainnya",
-    name: "Lainnya / Umum",
-    subcategories: [
-      {
-        id: "barang-umum",
-        name: "Barang & Perlengkapan Umum",
-        kbkiDefault: "3691001001",
-        informasiUtama: [
-          { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
-          { key: "material", label: "Bahan / Material", placeholder: "Masukkan Material", required: true },
-          { key: "dimensiProduk", label: "Dimensi Produk", placeholder: "Masukkan Dimensi", required: true },
-          { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
-          { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-          { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-          {
-            key: "strukturHarga",
-            label: "Struktur Harga",
-            type: "select",
-            options: OPTI_STRUKTUR_HARGA,
-          },
-        ],
-        informasiLainnya: [
-          { key: "kelengkapanProduk", label: "Kelengkapan Produk", placeholder: "Masukkan Kelengkapan Produk" },
-          { key: "informasiLainnya", label: "Informasi Lainnya", placeholder: "Masukkan Informasi Lainnya" },
-          {
-            key: "ramahLingkungan",
-            label: "Label Produk Ramah Lingkungan Hidup",
-            type: "select",
-            options: OPTI_RAMAH_LINGKUNGAN,
-            required: true,
-          },
-        ],
-      },
-    ],
+    key: "ramahLingkungan",
+    label: "Label Produk Ramah Lingkungan Hidup",
+    type: "select",
+    options: OPTI_RAMAH_LINGKUNGAN,
+    required: true,
   },
 ];
+
+type SpecPreset = { kbkiDefault?: string; informasiUtama: SpecField[] };
+
+const SPEC_MONITOR: SpecPreset = {
+  kbkiDefault: "4528100001",
+  informasiUtama: [
+    { key: "merek", label: "Merek", placeholder: "Masukkan Merek", required: true },
+    { key: "tipe", label: "Tipe", placeholder: "Masukkan Tipe", required: true },
+    { key: "ukuranLayar", label: "Ukuran Layar", placeholder: "Masukkan Ukuran Layar", required: true },
+    { key: "resolusiLayar", label: "Resolusi Layar", placeholder: "Masukkan Resolusi Layar", required: true },
+    { key: "konektivitas", label: "Konektivitas", placeholder: "Masukkan Konektivitas", required: true },
+    { key: "kompatibilitasOs", label: "Kompatibilitas Sistem Operasi", placeholder: "Masukkan Kompatibilitas Sistem Operasi", required: true },
+    { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+    {
+      key: "sertifikatTelekomunikasi",
+      label: "Sertifikat Alat Telekomunikasi",
+      type: "select",
+      options: OPTI_SERTIFIKAT_TELEKOMUNIKASI,
+      required: true,
+    },
+    { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+    { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+  ],
+};
+
+const SPEC_LAPTOP: SpecPreset = {
+  kbkiDefault: "4522000001",
+  informasiUtama: [
+    { key: "tipe", label: "Tipe", placeholder: "Masukkan Tipe", required: true },
+    { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
+    { key: "processor", label: "Processor", placeholder: "Masukkan Processor", required: true },
+    { key: "ram", label: "RAM", placeholder: "Masukkan RAM", required: true },
+    { key: "storage", label: "Storage", placeholder: "Masukkan Storage", required: true },
+    { key: "sistemOperasi", label: "Sistem Operasi", placeholder: "Masukkan Sistem Operasi", required: true },
+    { key: "vga", label: "VGA", placeholder: "Masukkan VGA", required: true },
+    { key: "ukuranLayar", label: "Ukuran Layar", placeholder: "Masukkan Ukuran Layar", required: true },
+    { key: "resolusiLayar", label: "Resolusi Layar", placeholder: "Masukkan Resolusi Layar", required: true },
+    { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+    {
+      key: "sertifikatTelekomunikasi",
+      label: "Sertifikat Alat Telekomunikasi",
+      type: "select",
+      options: OPTI_SERTIFIKAT_TELEKOMUNIKASI,
+      required: true,
+    },
+    { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+    { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+  ],
+};
+
+const SPEC_INPUT: SpecPreset = {
+  kbkiDefault: "4526100001",
+  informasiUtama: [
+    { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
+    { key: "konektivitas", label: "Konektivitas", placeholder: "Contoh: Wireless 2.4GHz / Bluetooth / USB", required: true },
+    { key: "kompatibilitasOs", label: "Kompatibilitas Sistem Operasi", placeholder: "Contoh: Windows, macOS, Linux", required: true },
+    { key: "resolusiSensor", label: "Resolusi Sensor (DPI)", placeholder: "Contoh: 1000 - 4000 DPI", required: true },
+    { key: "dayaBaterai", label: "Tipe Daya / Baterai", placeholder: "Contoh: Rechargeable Type-C / 1x AA", required: true },
+    { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+    {
+      key: "sertifikatTelekomunikasi",
+      label: "Sertifikat Alat Telekomunikasi",
+      type: "select",
+      options: OPTI_SERTIFIKAT_TELEKOMUNIKASI,
+      required: true,
+    },
+    { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+    { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+  ],
+};
+
+const SPEC_PRINTER: SpecPreset = {
+  kbkiDefault: "4526300001",
+  informasiUtama: [
+    { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
+    { key: "fungsi", label: "Fungsi Utama", placeholder: "Contoh: Print, Scan, Copy (All-in-One)", required: true },
+    { key: "kecepatanCetak", label: "Kecepatan Cetak", placeholder: "Contoh: 33 ppm hitam, 15 ppm warna", required: true },
+    { key: "resolusiCetak", label: "Resolusi Cetak", placeholder: "Contoh: 5760 x 1440 dpi", required: true },
+    { key: "konektivitas", label: "Konektivitas", placeholder: "Contoh: USB 2.0, Wi-Fi Direct, LAN", required: true },
+    { key: "tipeTinta", label: "Tipe Tinta / Cartridge", placeholder: "Contoh: Botol Ink Tank 003 Series", required: true },
+    { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+    { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+    { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+  ],
+};
+
+const SPEC_KURSI: SpecPreset = {
+  kbkiDefault: "3812101002",
+  informasiUtama: [
+    { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe Kursi", required: true },
+    { key: "materialRangka", label: "Material Rangka", placeholder: "Contoh: Pipa Besi Hollow, Baja, Kayu Solid", required: true },
+    { key: "materialDudukan", label: "Material Dudukan & Sandaran", placeholder: "Contoh: Busa Fabric / Mesh / Kulit Sintetis", required: true },
+    { key: "fiturErgonomis", label: "Fitur Ergonomis", placeholder: "Contoh: Hidrolik Naik-Turun, Tilting, Roda 360", required: true },
+    { key: "dimensiProduk", label: "Dimensi Produk (P x L x T)", placeholder: "Contoh: 50 x 50 x 85-95 cm", required: true },
+    { key: "bebanMaksimal", label: "Beban Maksimal", placeholder: "Contoh: 120 kg", required: true },
+    { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
+    { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+    { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+    { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+  ],
+};
+
+const SPEC_SOFA: SpecPreset = {
+  kbkiDefault: "3812102001",
+  informasiUtama: [
+    { key: "tipe", label: "Tipe / Konfigurasi", placeholder: "Contoh: 1 Seater, 2 Seater, 3-2-1 Seater, L-Shape", required: true },
+    { key: "materialRangka", label: "Material Rangka", placeholder: "Contoh: Kayu Mahoni / Jati / Logam Baja", required: true },
+    { key: "materialCover", label: "Material Pelapis (Cover)", placeholder: "Contoh: Kulit Sintetis Oscar / Fabric Halus", required: true },
+    { key: "materialBusa", label: "Material Busa", placeholder: "Contoh: High Density Foam Rebonded", required: true },
+    { key: "dimensiProduk", label: "Dimensi Produk (P x L x T)", placeholder: "Contoh: 210 x 90 x 85 cm", required: true },
+    { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
+    { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+    { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+    { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+  ],
+};
+
+const SPEC_MEJA: SpecPreset = {
+  kbkiDefault: "3812101001",
+  informasiUtama: [
+    { key: "tipe", label: "Tipe / Model Meja", placeholder: "Masukkan Tipe Meja", required: true },
+    { key: "materialDaunMeja", label: "Material Daun Meja (Top Table)", placeholder: "Contoh: Plywood Lapis HPL / MDF Melamin", required: true },
+    { key: "materialKaki", label: "Material Kaki / Rangka", placeholder: "Contoh: Pipa Besi Hollow Powder Coating", required: true },
+    { key: "dimensiProduk", label: "Dimensi Produk (P x L x T)", placeholder: "Contoh: 120 x 60 x 75 cm", required: true },
+    { key: "fiturTambahan", label: "Fitur Tambahan", placeholder: "Contoh: Laci Kunci, Lubang Kabel / Cable Tray", required: true },
+    { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
+    { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+    { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+    { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+  ],
+};
+
+// ponytail: sub-kategori di luar preset memakai field spesifikasi generik per grup;
+// jalur upgrade: tambah entri di resolveSpecPreset saat LKPP mewajibkan field khusus untuk sub-kategori tertentu.
+const DEFAULT_GENERAL_SPEC: SpecPreset = {
+    informasiUtama: [
+      { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
+      { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+      { key: "dayaListrik", label: "Daya Listrik", placeholder: "Contoh: 220V / 100W" },
+      {
+        key: "sertifikatTelekomunikasi",
+        label: "Sertifikat Alat Telekomunikasi",
+        type: "select",
+        options: OPTI_SERTIFIKAT_TELEKOMUNIKASI,
+        required: true,
+      },
+      { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+      { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+    ],
+};
+
+const DEFAULT_SPEC_BY_GROUP: Record<BuiltinCategory, SpecPreset> = {
+  ELEKTRONIK_HOME_USE: DEFAULT_GENERAL_SPEC,
+  ELEKTRONIK_OFFICE: DEFAULT_GENERAL_SPEC,
+  ELEKTRONIK_INSTALASI: DEFAULT_GENERAL_SPEC,
+  MAIN_PRODUCT: DEFAULT_GENERAL_SPEC,
+  LAINNYA_MAIN_PRODUCT: DEFAULT_GENERAL_SPEC,
+  MEUBELAIR: {
+    informasiUtama: [
+      { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
+      { key: "material", label: "Bahan / Material", placeholder: "Masukkan Material", required: true },
+      { key: "dimensiProduk", label: "Dimensi Produk (P x L x T)", placeholder: "Masukkan Dimensi Produk", required: true },
+      { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
+      { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+      { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+      { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+    ],
+  },
+  OTHER_PRODUCTS: {
+    informasiUtama: [
+      { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
+      { key: "material", label: "Bahan / Material", placeholder: "Masukkan Material", required: true },
+      { key: "dimensiProduk", label: "Dimensi Produk", placeholder: "Masukkan Dimensi Produk", required: true },
+      { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
+      { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
+      { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
+    ],
+  },
+};
+
+function resolveSpecPreset(subKategori: string, group: BuiltinCategory): SpecPreset {
+  const key = subKategori.trim().toLowerCase();
+  if (key === "monitor pc" || key === "monitor") return SPEC_MONITOR;
+  if (key === "laptop/notebook") return SPEC_LAPTOP;
+  if (key === "keyboard" || key === "mouse") return SPEC_INPUT;
+  if (key === "printer" || key === "scanner" || key === "printer scanner") return SPEC_PRINTER;
+  if (group === "MEUBELAIR" && key.startsWith("kursi")) return SPEC_KURSI;
+  if (key === "sofa") return SPEC_SOFA;
+  if (group === "MEUBELAIR" && key.startsWith("meja")) return SPEC_MEJA;
+  return DEFAULT_SPEC_BY_GROUP[group];
+}
+
+function slugifySubKategori(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export function buildRegistryFromMappings(
+  rows: ReadonlyArray<{ subKategori: string; group: BuiltinCategory }>,
+): MainCategoryConfig[] {
+  const seen = new Set<string>();
+  const buckets: Record<BuiltinCategory, SubCategoryConfig[]> = {
+    ELEKTRONIK_HOME_USE: [],
+    ELEKTRONIK_OFFICE: [],
+    ELEKTRONIK_INSTALASI: [],
+    MEUBELAIR: [],
+    MAIN_PRODUCT: [],
+    LAINNYA_MAIN_PRODUCT: [],
+    OTHER_PRODUCTS: [],
+  };
+
+  for (const row of rows) {
+    const name = String(row.subKategori ?? "").trim();
+    const key = name.toLowerCase();
+    if (!name || seen.has(key) || !(row.group in buckets)) continue;
+    seen.add(key);
+
+    const preset = resolveSpecPreset(name, row.group);
+    buckets[row.group].push({
+      id: slugifySubKategori(name),
+      name,
+      ...(preset.kbkiDefault ? { kbkiDefault: preset.kbkiDefault } : {}),
+      informasiUtama: preset.informasiUtama,
+      informasiLainnya: COMMON_INFO_LAINNYA,
+    });
+  }
+
+  return GROUP_ORDER.filter((group) => buckets[group].length > 0).map((group) => ({
+    id: GROUP_ID[group],
+    name: CATEGORY_LABELS[group],
+    subcategories: buckets[group].sort((a, b) =>
+      a.name.localeCompare(b.name, "id", { sensitivity: "base" }),
+    ),
+  }));
+}
+
+export const PRODUCT_SPEC_REGISTRY: MainCategoryConfig[] = buildRegistryFromMappings(
+  seedMappings as Array<{ subKategori: string; group: BuiltinCategory }>,
+);
 
 // Helper to find subcategory by IDs
 export function findSubCategoryConfig(mainCatId: string, subCatId: string): SubCategoryConfig {

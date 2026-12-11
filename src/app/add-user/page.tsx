@@ -10,7 +10,7 @@ import {
   ROLES,
   ROLE_LABELS,
   SPECIALIST_CATEGORIES,
-  CATEGORY_LABELS,
+  categoryLabel,
   type Role,
   type SpecialistCategory,
 } from '@/lib/roles'
@@ -465,7 +465,7 @@ export default function AddUserPage() {
                             {ROLE_LABELS[u.role] ?? 'Unknown'}
                             {u.role === 'ADMIN_SPECIALIST' &&
                             u.specialistCategories?.length
-                              ? ` (${u.specialistCategories.map((c) => CATEGORY_LABELS[c]).join(', ')})`
+                              ? ` (${u.specialistCategories.map(categoryLabel).join(', ')})`
                               : ''}
                           </td>
                           <td className='px-4 py-3'>
@@ -619,9 +619,30 @@ function CategoryPicker({
   value: SpecialistCategory[]
   onChange: (v: SpecialistCategory[]) => void
 }) {
+  const [categories, setCategories] = useState<string[]>([
+    ...SPECIALIST_CATEGORIES,
+  ])
+
+  // Sertakan kategori tambahan; bila gagal, kategori bawaan tetap bisa dipilih.
+  useEffect(() => {
+    let mounted = true
+    ;(async () => {
+      try {
+        const res = await fetch('/api/categories', { cache: 'no-store' })
+        const json = await res.json()
+        if (mounted && res.ok && json.data?.length) {
+          setCategories(json.data.map((c: { key: string }) => c.key))
+        }
+      } catch {}
+    })()
+    return () => {
+      mounted = false
+    }
+  }, [])
+
   return (
     <div className='flex flex-wrap gap-3'>
-      {SPECIALIST_CATEGORIES.map((c) => {
+      {categories.map((c) => {
         const checked = value.includes(c)
         return (
           <label key={c} className='flex items-center gap-2 text-sm'>
@@ -632,7 +653,7 @@ function CategoryPicker({
                 onChange(checked ? value.filter((x) => x !== c) : [...value, c])
               }
             />
-            {CATEGORY_LABELS[c]}
+            {categoryLabel(c)}
           </label>
         )
       })}

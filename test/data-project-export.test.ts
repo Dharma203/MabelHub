@@ -45,8 +45,8 @@ describe("buildDataProjectWorkbook", () => {
     const ws = wb.Sheets["Data Project"];
     expect(ws).toBeDefined();
 
-    // Pastikan range !ref mencakup 1 baris header + 2 baris data (A1:T3)
-    expect(ws["!ref"]).toBe("A1:T3");
+    // Dua termin menambah empat kolom pada sheet data.
+    expect(ws["!ref"]).toBe("A1:AA3");
   });
 });
 

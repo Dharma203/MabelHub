@@ -30,27 +30,43 @@ describe('formValidationB2B (test folder)', () => {
     expect(res?.field).toBe('Penginput')
   })
 
-  it('requires salesInternal when requestor === "Sales Internal"', () => {
-    const res = validateFormFieldsB2B({
-      requestor: 'Sales Internal',
-      jenisEntitas: 'PT',
-      namaEntitas: 'N',
-      bidangUsaha: 'B',
-      provinsi: 'P',
-      kota: 'K',
-      alamat: 'A',
-      ring: 'R',
-      produkRelevan: 'PR',
-      merekTayang: 'M',
-      brandOwner: 'B',
-      sumberData: 'S',
-      linkProduk: '',
-      linkToko: '',
-      salesInternal: '',
-    })
+  const validHeader = {
+    requestor: 'Rama',
+    jenisEntitas: 'PT',
+    namaEntitas: 'N',
+    bidangUsaha: 'B',
+    provinsi: 'P',
+    kota: 'K',
+    alamat: 'A',
+    ring: 'R',
+    produkRelevan: 'PR',
+    merekTayang: 'M',
+    brandOwner: 'B',
+    sumberData: 'S',
+    linkProduk: '',
+    linkToko: '',
+    salesInternal: '',
+  }
+
+  it('requires salesInternal when sumberData === "Sales Internal"', () => {
+    const res = validateFormFieldsB2B({ ...validHeader, sumberData: 'Sales Internal' })
 
     expect(res).not.toBeNull()
     expect(res?.field).toBe('Sales Internal')
+  })
+
+  it('accepts sumberData "Sales Internal" when salesInternal is filled', () => {
+    const res = validateFormFieldsB2B({
+      ...validHeader,
+      sumberData: 'Sales Internal',
+      salesInternal: 'Hery Nugraha',
+    })
+
+    expect(res).toBeNull()
+  })
+
+  it('does not require salesInternal for other sumberData', () => {
+    expect(validateFormFieldsB2B(validHeader)).toBeNull()
   })
 
   it('validates contact items and returns null for valid items', () => {

@@ -6,6 +6,8 @@ import { useSession } from "@/components/session/SessionProvider";
 import { useRouter } from "next/navigation";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { loadXLSX } from "@/lib/xlsx-loader";
+import { normalizeBrandKey } from "@/lib/eproc-product-fields";
+import { PhotoThumb } from "@/components/ui/photo-thumb";
 import ExportExcelModal, {
   ExportColumn,
   ExportScope,
@@ -552,6 +554,9 @@ function FragmentRow({
 
   const [companies, setCompanies] = useState<string[]>([]);
   const [statusAkhirOptions, setStatusAkhirOptions] = useState<string[]>([]);
+  const [brandPhotos, setBrandPhotos] = useState<Record<string, string>>({});
+  const [brandThumbs, setBrandThumbs] = useState<Record<string, string>>({});
+  const [brandPhotosError, setBrandPhotosError] = useState("");
 
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(
     new Set(),
@@ -582,6 +587,39 @@ function FragmentRow({
         .catch(() => {});
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/e-procurement/requests/${encodeURIComponent(r.requestId)}/brand-photos`,
+          { cache: "no-store", credentials: "include" },
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error ?? "Gagal memuat foto merek.");
+        }
+        if (active) {
+          setBrandPhotos(data?.brandPhotos ?? {});
+          setBrandThumbs(data?.brandThumbs ?? {});
+          setBrandPhotosError("");
+        }
+      } catch (error) {
+        if (active) {
+          setBrandPhotosError(
+            error instanceof Error ? error.message : "Gagal memuat foto merek.",
+          );
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, r.requestId]);
 
   const handleToggle = () => {
     if (!isOpen) {
@@ -939,6 +977,7 @@ function FragmentRow({
                             />
                           </th>
                           <th className="px-3 py-3">Merek</th>
+                          <th className="px-3 py-3">Foto Merek</th>
                           <th className="px-3 py-3">Sub Kategori</th>
                           <th className="px-3 py-3">Spesifikasi</th>
                           <th className="px-3 py-3">Qty</th>
@@ -969,6 +1008,29 @@ function FragmentRow({
                               </td>
                               <td className="px-3 py-3 font-medium text-slate-800">
                                 {it.merek || "-"}
+                              </td>
+                              <td className="px-3 py-3">
+                                {brandPhotos[normalizeBrandKey(it.merek)] ? (
+                                  <a
+                                    href={brandPhotos[normalizeBrandKey(it.merek)]}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`Buka foto merek ${it.merek}`}
+                                  >
+                                    <PhotoThumb
+                                      src={
+                                        brandThumbs[normalizeBrandKey(it.merek)] ??
+                                        brandPhotos[normalizeBrandKey(it.merek)]
+                                      }
+                                      alt={`Foto merek ${it.merek}`}
+                                      className="h-12 w-12 rounded-lg border border-slate-200"
+                                    />
+                                  </a>
+                                ) : (
+                                  <span className="text-slate-400">
+                                    {brandPhotosError || "-"}
+                                  </span>
+                                )}
                               </td>
                               <td className="px-3 py-3 text-slate-600">
                                 {it.subKategori || "-"}
@@ -1046,7 +1108,7 @@ function FragmentRow({
                             {/* Baris khusus untuk input admin per-item */}
                             {/* Baris khusus untuk input admin per-item */}
                             <tr className="bg-indigo-50/40 border-b border-indigo-100/50">
-                              <td colSpan={9} className="px-5 py-6">
+                              <td colSpan={10} className="px-5 py-6">
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-start">
                                   {/* Status Keputusan */}
                                   <div className="space-y-1.5">
