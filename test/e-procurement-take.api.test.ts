@@ -8,6 +8,11 @@ const ADMIN = {
   session: { userId: "u1", role: "ADMIN", username: "admin", fullName: "Admin Uji" },
 };
 let mockGate: typeof ADMIN | { ok: false; status: number; error: string } = ADMIN;
+/** null = ADMIN/SUPERADMIN; berisi kategori = Admin Specialist. */
+let mockGroups: string[] | null = null;
+jest.mock("@/lib/specialist-scope", () => ({
+  specialistScope: async () => ({ groups: mockGroups, subKategori: null }),
+}));
 jest.mock("@/lib/auth-server", () => ({
   assertAdminOrSuperadmin: () => mockGate,
   assertEProcAdmin: () => mockGate,
@@ -32,24 +37,28 @@ const take = (requestId: string) =>
   });
 
 let fake: FakeDb;
-const doc = (requestId: string, takenByAdminId: string | null) => ({
+const doc = (requestId: string, claimedBy?: string) => ({
   requestId,
-  takenByAdminId,
+  takenByAdminId: claimedBy ?? null,
   takenByAdminName: null,
   takenAt: null,
   requestor: "Rina",
+  items: [{ subKategori: "Kursi" }],
+  ...(claimedBy ? { claims: { MEUBELAIR: { userId: claimedBy, fullName: "Admin Lain" } } } : {}),
 });
 
 beforeEach(() => {
   fake = createFakeDb({
-    eproc_requests: [doc("R-1", null), doc("R-2", "u9")],
+    eproc_requests: [doc("R-1"), doc("R-2", "u9")],
+    category_mappings: [{ subKategori: "Kursi", subKategoriKey: "kursi", group: "MEUBELAIR", aktif: true }],
   });
   mockHolder.client = { db: fake.db };
   mockGate = ADMIN;
+  mockGroups = ["MEUBELAIR"];
 });
 
 describe("POST take request", () => {
-  it("mengembalikan dokumen hasil update, bukan 409 palsu", async () => {
+  it("Admin Specialist mengklaim kategori yang masih bebas", async () => {
     const res = await take("R-1");
     expect(res.status).toBe(200);
 
@@ -61,21 +70,26 @@ describe("POST take request", () => {
     expect(fake.data.eproc_requests[0].takenByAdminId).toBe("u1");
   });
 
-  it("request milik admin lain ditolak 409 tanpa mengubah data", async () => {
+  it("kategori milik admin lain ditolak 409 tanpa mengubah data", async () => {
     const res = await take("R-2");
     expect(res.status).toBe(409);
     expect((await res.json()).error).toMatch(/sudah diambil/);
     expect(fake.data.eproc_requests[1].takenByAdminId).toBe("u9");
   });
 
-  it("request tidak ada tetap 409", async () => {
-    const res = await take("R-TIDAK-ADA");
-    expect(res.status).toBe(409);
+  it("request tanpa kategori admin ini: 403", async () => {
+    mockGroups = ["MAIN_PRODUCT"];
+    expect((await take("R-1")).status).toBe(403);
   });
 
-  it("pengambilan kedua oleh sesi yang sama juga 409 (lock bekerja)", async () => {
+  it("request tidak ada: 404", async () => {
+    expect((await take("R-TIDAK-ADA")).status).toBe(404);
+  });
+
+  it("ADMIN tidak mengklaim: data tidak berubah", async () => {
+    mockGroups = null;
     expect((await take("R-1")).status).toBe(200);
-    expect((await take("R-1")).status).toBe(409);
+    expect(fake.data.eproc_requests[0].takenByAdminId).toBeNull();
   });
 
   it("tanpa sesi admin: 403", async () => {

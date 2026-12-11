@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   ExternalLink,
   Loader2,
   Package,
@@ -28,6 +27,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { PageHeader } from "@/components/metronic/page-header";
+import { ContentCard } from "@/components/metronic/content-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ElapsedHours } from "@/components/ui/elapsed-hours";
@@ -429,17 +430,14 @@ export default function EProcurementDetailPage() {
   return (
     <div className="min-h-screen bg-blue-50">
       <div className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6">
-        <Button
-          asChild
-          variant="outline"
-          size="lg"
-          className="bg-white font-semibold text-slate-700"
-        >
-          <Link href="/e-procurement-response">
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            Kembali
-          </Link>
-        </Button>
+        <PageHeader
+          title="Detail Request"
+          backHref="/e-procurement-response"
+          breadcrumbs={[
+            { label: "Request E-Procurement", href: "/e-procurement-response" },
+            { label: requestId },
+          ]}
+        />
 
         {error ? <ErrorNotice className="mt-4" message={error} onRetry={retry} /> : null}
 
@@ -463,7 +461,7 @@ export default function EProcurementDetailPage() {
           </div>
         ) : (
           <>
-            <section className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <ContentCard className="mt-4">
               <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -547,20 +545,20 @@ export default function EProcurementDetailPage() {
                 <Fact label="Segmen" value={formatSegmen(row.segmen)} />
                 <Fact label="Lokasi" value={row.lokasi || "-"} />
               </dl>
-            </section>
+            </ContentCard>
 
             {row.catatan?.trim() ? (
-              <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <ContentCard className="mt-4 p-5 sm:p-6">
                 <h2 className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
                   Catatan
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-slate-700">
                   {row.catatan.trim()}
                 </p>
-              </section>
+              </ContentCard>
             ) : null}
 
-            <section className="mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <ContentCard className="mt-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-extrabold tracking-tight text-slate-900">
@@ -986,7 +984,7 @@ export default function EProcurementDetailPage() {
                   ))}
                 </ul>
               )}
-            </section>
+            </ContentCard>
 
             {/* Card Approval disembunyikan sementara. */}
             {false && (
@@ -1088,7 +1086,7 @@ export default function EProcurementDetailPage() {
               Batal
             </AlertDialogCancel>
             <AlertDialogAction
-              variant={confirming === "Cancel" ? "destructive" : "default"}
+              variant={confirming === "Cancel" ? "destructive" : "primary"}
               disabled={!!busy}
               onClick={() => {
                 if (confirming) void submit(confirming);

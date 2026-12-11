@@ -11,7 +11,7 @@ export function matches(doc: Record<string, any>, filter: Record<string, any>): 
     if (key === "$or") return (cond as any[]).some((c) => matches(doc, c));
     if (key === "$nor") return !(cond as any[]).some((c) => matches(doc, c));
 
-    const val = doc[key];
+    const val = key.split(".").reduce<any>((obj, part) => obj?.[part], doc);
     if (cond === null || typeof cond !== "object" || cond instanceof Date) return val === cond;
 
     return Object.entries(cond as Record<string, any>).every(([op, arg]) => {
@@ -67,6 +67,9 @@ function applyUpdate(doc: any, update: Record<string, any>) {
         doc[k] = structuredClone(v);
       }
     }
+  }
+  if (update.$inc) {
+    for (const [k, v] of Object.entries<number>(update.$inc)) doc[k] = (doc[k] ?? 0) + v;
   }
   if (update.$unset) for (const k of Object.keys(update.$unset)) delete doc[k];
   if (update.$push) {
@@ -152,7 +155,8 @@ export function createFakeDb(seed: Record<string, any[]> = {}) {
       },
       findOneAndUpdate: async (filter: any, update: any, opts: any = {}) => {
         log("findOneAndUpdate", filter, update, opts);
-        const hit = docs.find((d) => matches(d, filter));
+        let hit = docs.find((d) => matches(d, filter));
+        if (!hit && opts.upsert) docs.push((hit = structuredClone(filter)));
         if (!hit) return null;
         applyUpdate(hit, update);
         return project(hit, opts.projection);

@@ -141,10 +141,8 @@ export function withViewerClaims<T extends object>(
     "items" in doc && Array.isArray(doc.items)
       ? taggedGroups(doc.items as Array<{ kategori?: string | null }>)
       : [];
-  // ADMIN: kategori tanpa klaim mengikuti status request yang diubah langsung.
-  const fallback = viewer.groups === null ? statusUsulan : "Masuk";
   const categoryStatuses = Object.fromEntries(
-    cats.map((g) => [g, categoryStatus(claims, g, fallback)]),
+    cats.map((g) => [g, categoryStatus(claims, g)]),
   );
   const viewerStatus =
     viewer.groups === null

@@ -1,0 +1,11 @@
+# UI
+
+- When asked to remove fields or columns from a page, remove the related dead code too (types, state, imports, unused helpers) rather than leaving it behind. Confidence: 0.4
+- For any UI work, follow the ReUI standard (installed as the `reui` skill in `.claude/skills`) and use the Metronic template components/layout. Confidence: 0.6
+- When a detail page lists grouped sections (e.g., categories with item lists), present each group as a collapsible accordion whose expanded body shows the full record details, rather than a flat table with only summary columns. Confidence: 0.4
+- For "who is working on this" columns, show the assignee's name followed by the start time (e.g., "Name, sejak DD-MM-YYYY HH:mm:ss"), not just the name. Confidence: 0.4
+- When the user asks to match a layout to a reference page (e.g., `/e-procurement-response`), copy the reference page's actual markup patterns, not just the wrapper: the content wrapper (`mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6`, so content doesn't touch the sidebar or top edge) and the info-summary grid (`dl` with `gap-px bg-border` cells, uppercase small labels, bold values). Confidence: 0.7
+- When adding list filters, mirror the reference page's filter pattern (toolbar with search, a Filter toggle button with active-count badge, a draft-vs-applied state with an Terapkan button disabled until changed, and a Hapus filter reset) rather than inventing a simpler filter bar. The user rejected a first attempt that did not match this standard. Confidence: 0.6
+- Filter panel labels should use the same font size and style as the table column headers (e.g., text-[11px] bold uppercase slate), not the smaller label style. Confidence: 0.4
+- Data tables should let users resize columns by dragging a handle on the header edge, and table headers should follow the Metronic header standard (bold, muted, with sort icons). Confidence: 0.3
+- Filter fields in a filter panel must be the same size as the reference page's fields (same height and text size, e.g. h-9 and text-xs), not mixed sizes. When a shared component (like SearchableSelect) is off-standard, override it locally in the page instead of changing the shared component. Confidence: 0.4

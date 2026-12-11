@@ -111,7 +111,7 @@ export function DataPagination({
             key={value}
             type="button"
             size="sm"
-            variant={value === page ? "default" : "outline"}
+            variant={value === page ? "primary" : "outline"}
             onClick={() => onPageChange(value)}
             aria-label={`Halaman ${value}`}
             aria-current={value === page ? "page" : undefined}
@@ -155,7 +155,7 @@ function PageButton({
     <Button
       type="button"
       variant="outline"
-      size="icon-sm"
+      size="icon"
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
