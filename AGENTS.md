@@ -93,7 +93,7 @@ docs/               Dokumen kontrak & roadmap
 - **Lokasi & nama**: unit/domain `src/lib/<modul>.test.ts` di samping modulnya; integrasi route di `test/<area>.api.test.ts`; komponen di `test/<nama>.test.tsx`.
 - **API test**: pakai `createFakeDb` dari `test/helpers/fake-mongo.ts` (mengevaluasi filter/sort/skip/limit/$set sungguhan) dan mock `@/lib/mongodb` + `@/lib/auth-server`. Mock fungsi guard yang dipakai handler (mis. sediakan `assertEProcAdmin` bila route memanggilnya). Uji **hasil**, bukan implementasi.
 - Uji perilaku penting: validasi input, otorisasi per peran, transisi status, pagination/filter, dan kasus tepi (data tak ditemukan, konflik 409).
-- **Diketahui**: named import `ObjectId` dari `mongodb` (`src/lib/api-helpers.ts`) bisa `undefined` di bawah `next/jest` karena interop ESM — ini isu lingkungan test yang sudah ada. Jangan "memperbaikinya" dengan mengubah kode produksi; verifikasi lewat `tsc` + `npm run build` untuk jalur itu.
+- **Jangan buat `__mocks__/mongodb.ts`**: Jest memakainya juga sebagai pengganti paket npm `mongodb` sehingga `ObjectId` jadi `undefined`. Mock klien DB ada di `test/helpers/mongodb-client-mock.ts`. Test yang mengimpor driver asli perlu `/** @jest-environment node */`.
 
 ## Perintah (Verifikasi Sebelum Commit)
 

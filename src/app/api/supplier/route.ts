@@ -49,7 +49,7 @@ export async function GET(req: Request) {
 
     const data = await col
       .find(filter, { projection: LIST_PROJECTION })
-      .sort({ created_at: -1, _id: 1 })
+      .sort({ [query.sort]: query.dir === "asc" ? 1 : -1, _id: 1 })
       .skip((page - 1) * query.pageSize)
       .limit(query.pageSize)
       .toArray();

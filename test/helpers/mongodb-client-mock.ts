@@ -1,4 +1,5 @@
-// Manual mock for src/lib/mongodb
+// Mock untuk src/lib/mongodb. Jangan taruh di folder __mocks__: Jest akan
+// memakainya juga sebagai pengganti paket npm `mongodb` (ObjectId jadi undefined).
 // Export a thenable (Promise-like) default that tests can set via setClient
 // (or mockResolvedValue, for tests written in jest.Mock style).
 const clientPromiseMock: any = {
@@ -18,8 +19,5 @@ const clientPromiseMock: any = {
 export function getDbName(): string {
   return 'test'
 }
-
-// Jest juga memakai file ini untuk paket "mongodb" (nama sama), jadi ObjectId asli diteruskan.
-export const { ObjectId } = jest.requireActual('../../../node_modules/bson/lib/bson.cjs')
 
 export default clientPromiseMock

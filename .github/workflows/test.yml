@@ -27,4 +27,4 @@ jobs:
       - name: Run targeted tests
         env:
           MONGODB_URI: mongodb://127.0.0.1:27017/test
-        run: npm test -- --testPathPattern="test" --runInBand
+        run: npm test -- --testPathPatterns="test" --runInBand

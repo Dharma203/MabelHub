@@ -79,6 +79,9 @@ function applyUpdate(doc: any, update: Record<string, any>) {
       }
     }
   }
+  if (update.$inc) {
+    for (const [k, v] of Object.entries<number>(update.$inc)) doc[k] = (doc[k] ?? 0) + v;
+  }
   if (update.$unset) for (const k of Object.keys(update.$unset)) delete doc[k];
   if (update.$push) {
     for (const [field, spec] of Object.entries<any>(update.$push)) {
@@ -163,7 +166,8 @@ export function createFakeDb(seed: Record<string, any[]> = {}) {
       },
       findOneAndUpdate: async (filter: any, update: any, opts: any = {}) => {
         log("findOneAndUpdate", filter, update, opts);
-        const hit = docs.find((d) => matches(d, filter));
+        let hit = docs.find((d) => matches(d, filter));
+        if (!hit && opts.upsert) docs.push((hit = structuredClone(filter)));
         if (!hit) return null;
         applyUpdate(hit, update);
         return project(hit, opts.projection);

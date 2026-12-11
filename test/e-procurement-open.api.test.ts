@@ -8,6 +8,11 @@ const ADMIN = {
   session: { userId: "u1", role: "ADMIN", username: "admin", fullName: "Admin Uji" },
 };
 let mockGate: typeof ADMIN | { ok: false; status: number; error: string } = ADMIN;
+/** null = ADMIN/SUPERADMIN; berisi kategori = Admin Specialist. */
+let mockGroups: string[] | null = null;
+jest.mock("@/lib/specialist-scope", () => ({
+  specialistScope: async () => ({ groups: mockGroups, viewGroups: mockGroups, subKategori: null }),
+}));
 jest.mock("@/lib/auth-server", () => ({
   assertAdminOrSuperadmin: () => mockGate,
   assertEProcAdmin: () => mockGate,
@@ -74,15 +79,31 @@ beforeEach(() => {
         draftingStartedAt: new Date("2026-12-08T00:00:00.000Z"),
       }),
       baseDoc("R-5", { statusUsulan: "Hold", takenByAdminId: "u1" }),
+      baseDoc("R-6", { items: [{ subKategori: "Kursi" }] }),
+      baseDoc("R-7", {
+        statusUsulan: "Drafting",
+        items: [{ subKategori: "Kursi" }],
+        claims: { MEUBELAIR: { userId: "u9", fullName: "Admin Lain", draftingStartedAt: new Date() } },
+      }),
     ],
+    category_mappings: [{ subKategori: "Kursi", subKategoriKey: "kursi", group: "MEUBELAIR", aktif: true }],
   });
+  mockGroups = null;
   mockHolder.client = { db: fake.db };
   mockGate = ADMIN;
 });
 
 describe("POST open request", () => {
-  it("klaim request dan ubah status ke Drafting, sekali saja jam mulainya", async () => {
-    const first = await open("R-1");
+  it("ADMIN membuka request: status Drafting tanpa mengklaim", async () => {
+    const res = await open("R-1");
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.statusUsulan).toBe("Drafting");
+    expect(fake.data.eproc_requests[0].takenByAdminId).toBeNull();
+  });
+
+  it("Admin Specialist mengklaim kategorinya, sekali saja jam mulainya", async () => {
+    mockGroups = ["MEUBELAIR"];
+    const first = await open("R-6");
     expect(first.status).toBe(200);
 
     const body = await first.json();
@@ -91,24 +112,22 @@ describe("POST open request", () => {
     expect(body.data.takenByAdminName).toBe("Admin Uji");
     expect(body.data._id).toBeUndefined();
 
-    const startedAt = fake.data.eproc_requests[0].draftingStartedAt;
+    const claim = () => fake.data.eproc_requests[5].claims?.MEUBELAIR ?? fake.data.eproc_requests[5]["claims.MEUBELAIR"];
+    const startedAt = claim().draftingStartedAt;
     expect(isDate(startedAt)).toBe(true);
 
     // Open kedua melanjutkan hitungan yang sama, tidak mereset jam mulai.
-    const again = await open("R-1");
+    const again = await open("R-6");
     expect(again.status).toBe(200);
-    expect(isDate(fake.data.eproc_requests[0].draftingStartedAt)).toBe(true);
-    expect(
-      new Date(fake.data.eproc_requests[0].draftingStartedAt).getTime(),
-    ).toBe(new Date(startedAt).getTime());
+    expect(new Date(claim().draftingStartedAt).getTime()).toBe(new Date(startedAt).getTime());
   });
 
-  it("request yang dipegang admin lain ditolak tanpa mengubah data", async () => {
-    const res = await open("R-2");
+  it("kategori yang dipegang specialist lain ditolak tanpa mengubah data", async () => {
+    mockGroups = ["MEUBELAIR"];
+    const res = await open("R-7");
     expect(res.status).toBe(409);
     expect((await res.json()).error).toMatch(/admin lain/);
-    expect(fake.data.eproc_requests[1].statusUsulan).toBe("Drafting");
-    expect(fake.data.eproc_requests[1].takenByAdminId).toBe("u9");
+    expect(fake.data.eproc_requests[6].claims.MEUBELAIR.userId).toBe("u9");
   });
 
   it("request Done tidak bisa dibuka lagi", async () => {
@@ -159,10 +178,11 @@ describe("POST status request", () => {
     expect((await setStatus("R-4", "ngawur")).status).toBe(400);
   });
 
-  it("request yang dipegang admin lain: 409", async () => {
-    const res = await setStatus("R-2", "Cancel");
-    expect(res.status).toBe(409);
-    expect(fake.data.eproc_requests[1].statusUsulan).toBe("Drafting");
+  it("specialist tanpa klaim tidak bisa mengubah status: 403", async () => {
+    mockGroups = ["MEUBELAIR"];
+    const res = await setStatus("R-7", "Cancel");
+    expect(res.status).toBe(403);
+    expect(fake.data.eproc_requests[6].statusUsulan).toBe("Drafting");
   });
 
   it("request tidak ditemukan: 404", async () => {
