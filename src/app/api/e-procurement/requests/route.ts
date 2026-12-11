@@ -13,6 +13,8 @@ import {
 } from "@/lib/e-procurement-query";
 import { specialistScope } from "@/lib/specialist-scope";
 import { ownerFilter } from "@/lib/eproc-access";
+import { validateBrandPhotos } from "@/lib/eproc-product-fields";
+import { photoView, resolvePhotos } from "@/lib/eproc-photos";
 import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 
 const NO_STORE = {
@@ -57,6 +59,8 @@ type EProcDoc = {
   tanggalSubmit: string;
   catatan?: string;
 
+  brandPhotos?: Record<string, string>;
+  brandPhotoKeys?: Record<string, { fotoKey: string; thumbKey: string }>;
   items: ProductItem[];
 
   createdBy: {
@@ -457,6 +461,21 @@ export async function POST(req: Request) {
   const requestId = makeRequestId();
   const now = new Date();
 
+  const photoValidation = validateBrandPhotos(body?.brandPhotos, items);
+  if (!photoValidation.ok) {
+    return NextResponse.json({ error: photoValidation.error }, { status: 400 });
+  }
+  const photos = await resolvePhotos({
+    requestId,
+    userId: session.userId,
+    photos: photoValidation.photos,
+    uploads: body?.brandPhotoUploads,
+    items,
+  });
+  if (!photos.ok) {
+    return NextResponse.json({ error: photos.error }, { status: 400 });
+  }
+
   const doc: EProcDoc = {
     requestId,
     requestor,
@@ -469,6 +488,8 @@ export async function POST(req: Request) {
     catatan: catatan || "",
 
     items,
+    brandPhotos: photos.brandPhotos,
+    brandPhotoKeys: photos.brandPhotoKeys,
 
     createdBy: {
       userId: session.userId,
@@ -488,5 +509,5 @@ export async function POST(req: Request) {
   };
 
   await db.collection<EProcDoc>("eproc_requests").insertOne(doc);
-  return NextResponse.json({ data: doc }, { status: 201 });
+  return NextResponse.json({ data: { ...doc, ...photoView(doc) } }, { status: 201 });
 }

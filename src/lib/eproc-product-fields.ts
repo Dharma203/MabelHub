@@ -95,8 +95,9 @@ export function validateBrandPhotos(
   const photos: Array<[string, string]> = [];
   const seenBrands = new Set<string>();
   let totalBytes = 0;
+  // File lama di server, atau URL foto yang sudah tersimpan di storage.
   const uploadedPhotoPath =
-    /^\/api\/uploads\/e-procurement\/[a-z0-9_-]+\.(?:jpe?g|png|webp)$/i;
+    /^\/api\/(?:uploads\/e-procurement\/[a-z0-9_-]+\.(?:jpe?g|png|webp)|e-procurement\/requests\/[^/?\s]+\/photo\?[^\s]+)$/i;
 
   for (const [rawBrand, value] of Object.entries(input)) {
     const brand = normalizeBrandKey(rawBrand);

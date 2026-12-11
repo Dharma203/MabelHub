@@ -23,6 +23,12 @@ import {
   validateBrandPhotos,
   validateProductFields,
 } from '@/lib/eproc-product-fields'
+import { PhotoThumb } from '@/components/ui/photo-thumb'
+import {
+  preparePhoto,
+  uploadPhoto,
+  type PendingPhoto,
+} from '@/lib/eproc-photo-client'
 
 type TeamMember = {
   userId: string
@@ -115,6 +121,9 @@ async function apiUpdateEProc(requestId: string, payload: any) {
   if (!res.ok) throw new Error(json?.error ?? 'Gagal update request')
   return json?.data
 }
+
+/** Batas file asli dari kamera, sebelum diperkecil di browser. */
+const MAX_SOURCE_PHOTO_BYTES = 15 * 1024 * 1024
 
 export default function EProcurementRequestPage() {
   const router = useRouter()
@@ -233,6 +242,11 @@ export default function EProcurementRequestPage() {
     },
   ])
   const [brandPhotos, setBrandPhotos] = useState<Record<string, string>>({})
+  const [brandThumbs, setBrandThumbs] = useState<Record<string, string>>({})
+  /** Foto yang baru dipilih; diunggah saat request dikirim. */
+  const [pendingPhotos, setPendingPhotos] = useState<
+    Record<string, PendingPhoto>
+  >({})
   const [isKlpdSuggestionsOpen, setIsKlpdSuggestionsOpen] = useState(false)
   const [klpdSuggestions, setKlpdSuggestions] = useState<string[]>([])
   const [loadingKlpdSuggestions, setLoadingKlpdSuggestions] = useState(false)
@@ -674,7 +688,7 @@ export default function EProcurementRequestPage() {
     setSatuanKerjaSuggestionsError('')
   }
 
-  const handleBrandPhoto = (
+  const handleBrandPhoto = async (
     event: React.ChangeEvent<HTMLInputElement>,
     merek: string,
   ) => {
@@ -690,24 +704,21 @@ export default function EProcurementRequestPage() {
       alert('Foto harus berformat JPG, PNG, atau WebP.')
       return
     }
-    if (file.size > MAX_BRAND_PHOTO_BYTES) {
-      alert('Ukuran foto maksimal 2 MB.')
+    if (file.size > MAX_SOURCE_PHOTO_BYTES) {
+      alert('Ukuran foto maksimal 15 MB.')
       return
     }
 
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result !== 'string') {
-        alert('Gagal membaca foto.')
+    try {
+      const photo = await preparePhoto(file)
+      if (photo.foto.size > MAX_BRAND_PHOTO_BYTES) {
+        alert('Foto masih lebih dari 2 MB setelah diperkecil. Pilih foto lain.')
         return
       }
-      setBrandPhotos((previous) => ({
-        ...previous,
-        [brandKey]: reader.result as string,
-      }))
+      setPendingPhotos((previous) => ({ ...previous, [brandKey]: photo }))
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Gagal membaca foto.')
     }
-    reader.onerror = () => alert('Gagal membaca foto.')
-    reader.readAsDataURL(file)
   }
 
   const closeModal = () => {
@@ -757,6 +768,8 @@ export default function EProcurementRequestPage() {
           : items,
       )
       setBrandPhotos(data.brandPhotos ?? {})
+      setBrandThumbs(data.brandThumbs ?? {})
+      setPendingPhotos({})
 
       setInfoId(data.infoId ?? data.requestId ?? 'REQ-')
       setOpenRevisi(false)
@@ -897,7 +910,9 @@ export default function EProcurementRequestPage() {
         .map((item) => normalizeBrandKey(item.merek)),
     )
     const photosForSubmit = Object.fromEntries(
-      Object.entries(brandPhotos).filter(([brand]) => activeBrands.has(brand)),
+      Object.entries(brandPhotos).filter(
+        ([brand]) => activeBrands.has(brand) && !pendingPhotos[brand],
+      ),
     )
     const photoValidation = validateBrandPhotos(photosForSubmit, items)
     if (!photoValidation.ok) {
@@ -907,6 +922,12 @@ export default function EProcurementRequestPage() {
 
     try {
       setIsSubmitting(true)
+      const brandPhotoUploads: Record<string, unknown> = {}
+      for (const [brand, photo] of Object.entries(pendingPhotos)) {
+        if (activeBrands.has(brand)) {
+          brandPhotoUploads[brand] = await uploadPhoto(photo)
+        }
+      }
       const payload = {
         header: {
           requestor,
@@ -925,15 +946,20 @@ export default function EProcurementRequestPage() {
         },
         items,
         brandPhotos: photoValidation.photos,
+        brandPhotoUploads,
       }
 
       if (infoId && infoId !== 'REQ-') {
         const updated = await apiUpdateEProc(infoId, payload)
         setBrandPhotos(updated?.brandPhotos ?? photoValidation.photos)
+        setBrandThumbs(updated?.brandThumbs ?? {})
+        setPendingPhotos({})
         setToast('Request berhasil diperbarui!')
       } else {
         const created = await apiCreateEProc(payload)
         setBrandPhotos(created?.brandPhotos ?? photoValidation.photos)
+        setBrandThumbs(created?.brandThumbs ?? {})
+        setPendingPhotos({})
         setToast(`Request berhasil diajukan! REQ ID: ${created.infoId}`)
       }
     } catch (e: any) {
@@ -1523,26 +1549,39 @@ export default function EProcurementRequestPage() {
                         onChange={(e) => handleBrandPhoto(e, it.merek)}
                         className='mt-2 block h-12 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1 file:font-semibold file:text-blue-700'
                       />
-                      <p className='mt-1 text-xs text-gray-500'>
-                        {brandPhotos[normalizeBrandKey(it.merek)]
-                          ? `Foto merek "${it.merek}" tersimpan dan dipakai bersama produk bermerek sama.`
-                          : 'Isi merek terlebih dahulu; satu foto akan dipakai bersama untuk merek yang sama. Maks. 2 MB.'}
-                      </p>
-                      {brandPhotos[normalizeBrandKey(it.merek)] && (
-                        <a
-                          href={brandPhotos[normalizeBrandKey(it.merek)]}
-                          target='_blank'
-                          rel='noopener noreferrer'
-                          className='mt-2 inline-flex items-center gap-3 text-xs font-medium text-blue-700 hover:underline'
-                        >
-                          <img
-                            src={brandPhotos[normalizeBrandKey(it.merek)]}
-                            alt={`Foto merek ${it.merek}`}
-                            className='h-14 w-14 rounded-lg border border-gray-200 object-cover'
-                          />
-                          Preview / buka foto
-                        </a>
-                      )}
+                      {(() => {
+                        const brand = normalizeBrandKey(it.merek)
+                        const pending = pendingPhotos[brand]
+                        const full = pending?.fotoUrl ?? brandPhotos[brand]
+                        const thumb =
+                          pending?.thumbUrl ?? brandThumbs[brand] ?? full
+                        return (
+                          <>
+                            <p className='mt-1 text-xs text-gray-500'>
+                              {pending
+                                ? `Foto merek "${it.merek}" akan diunggah saat request dikirim.`
+                                : full
+                                  ? `Foto merek "${it.merek}" tersimpan dan dipakai bersama produk bermerek sama.`
+                                  : 'Isi merek terlebih dahulu; satu foto akan dipakai bersama untuk merek yang sama. Foto diperkecil otomatis.'}
+                            </p>
+                            {full && (
+                              <a
+                                href={full}
+                                target='_blank'
+                                rel='noopener noreferrer'
+                                className='mt-2 inline-flex items-center gap-3 text-xs font-medium text-blue-700 hover:underline'
+                              >
+                                <PhotoThumb
+                                  src={thumb}
+                                  alt={`Foto merek ${it.merek}`}
+                                  className='h-14 w-14 rounded-lg border border-gray-200'
+                                />
+                                Preview / buka foto
+                              </a>
+                            )}
+                          </>
+                        )
+                      })()}
                     </div>
                   </div>
 
