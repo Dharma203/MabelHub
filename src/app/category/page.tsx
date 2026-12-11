@@ -589,7 +589,7 @@ export default function CategoryPage() {
                   key={f.value}
                   type="button"
                   size="sm"
-                  variant={filter === f.value ? "default" : "outline"}
+                  variant={filter === f.value ? "primary" : "outline"}
                   aria-pressed={filter === f.value}
                   onClick={() => setFilter(f.value)}
                   className="font-semibold"

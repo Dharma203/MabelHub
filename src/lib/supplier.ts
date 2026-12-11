@@ -33,9 +33,14 @@ export type SupplierDoc = SupplierFields & {
   deleted_by: SupplierUserRef | null;
 };
 
+export const SUPPLIER_SORT_KEYS = ["perusahaan", "name", "tahun", "sumber", "pic_name", "created_at"] as const;
+export type SupplierSortKey = (typeof SUPPLIER_SORT_KEYS)[number];
+
 export type SupplierListQuery = {
   q: string;
   perusahaan: string;
+  sort: SupplierSortKey;
+  dir: "asc" | "desc";
   page: number;
   pageSize: number;
 };
@@ -130,6 +135,8 @@ export function parseSupplierListQuery(params: {
   return {
     q: (params.get("q") ?? "").trim().slice(0, 100),
     perusahaan: (params.get("perusahaan") ?? "").trim(),
+    sort: SUPPLIER_SORT_KEYS.find((k) => k === params.get("sort")) ?? "created_at",
+    dir: params.get("dir") === "asc" ? "asc" : "desc",
     page: Math.max(1, toInt(params.get("page"), 1)),
     pageSize: Math.min(
       Math.max(toInt(params.get("pageSize"), SUPPLIER_DEFAULT_PAGE_SIZE), 1),

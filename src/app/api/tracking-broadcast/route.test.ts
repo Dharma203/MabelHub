@@ -5,7 +5,7 @@ import { GET, POST } from './route'
 import { NextRequest } from 'next/server'
 import clientPromise from '@/lib/mongodb'
 
-jest.mock('@/lib/mongodb')
+jest.mock('@/lib/mongodb', () => jest.requireActual('../../../../test/helpers/mongodb-client-mock'))
 
 describe('POST /api/tracking-broadcast', () => {
   let mockDb: any

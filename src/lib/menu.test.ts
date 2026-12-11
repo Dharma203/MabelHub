@@ -1,0 +1,73 @@
+import { getMenuByRole, MENU_SECTIONS } from '@/lib/menu'
+import { ROLES } from '@/lib/roles'
+
+describe('menu master sidebar', () => {
+  it('setiap judul section dan href hanya ada sekali di menu master', () => {
+    const titles = MENU_SECTIONS.map((s) => s.title)
+    const hrefs = MENU_SECTIONS.flatMap((s) => s.items.map((i) => i.href))
+
+    expect(new Set(titles).size).toBe(titles.length)
+    expect(new Set(hrefs).size).toBe(hrefs.length)
+  })
+
+  it('tidak ada role yang melihat section kosong', () => {
+    for (const role of ROLES) {
+      for (const section of getMenuByRole(role)) {
+        expect(section.items.length).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('SUPERADMIN melihat E-PROCUREMENT sebagai satu section yang memuat item admin', () => {
+    const superadmin = getMenuByRole('SUPERADMIN')
+
+    expect(superadmin.filter((s) => s.title === 'E-PROCUREMENT')).toHaveLength(1)
+    expect(superadmin.map((s) => s.title)).not.toContain('ADMIN')
+    expect(
+      superadmin
+        .find((s) => s.title === 'E-PROCUREMENT')
+        ?.items.map((i) => i.href),
+    ).toEqual([
+      '/dashboard-response',
+      '/e-procurement',
+      '/e-procurement-response',
+      '/rekapitulasi-Eproc',
+      '/rekapitulasi-response',
+      '/approval-eprocurement',
+    ])
+  })
+
+  it('ADMIN_SPECIALIST hanya melihat item E-PROCUREMENT yang diizinkan', () => {
+    const specialist = getMenuByRole('ADMIN_SPECIALIST')
+
+    expect(
+      specialist
+        .find((s) => s.title === 'E-PROCUREMENT')
+        ?.items.map((i) => i.href),
+    ).toEqual([
+      '/dashboard-response',
+      '/e-procurement',
+      '/e-procurement-response',
+      '/rekapitulasi-Eproc',
+    ])
+  })
+
+  it('label item yang sama tidak berbeda antar role', () => {
+    const superadminLabel = new Map(
+      getMenuByRole('SUPERADMIN').flatMap((s) =>
+        s.items.map((i) => [i.href, i.label] as const),
+      ),
+    )
+
+    for (const section of getMenuByRole('ADMIN_SPECIALIST')) {
+      for (const item of section.items) {
+        expect(superadminLabel.get(item.href)).toBe(item.label)
+      }
+    }
+  })
+
+  it('role tanpa akses menu tidak melihat section apa pun', () => {
+    expect(getMenuByRole('ADMIN_PROCUREMENT')).toEqual([])
+    expect(getMenuByRole('PURCHASING')).toEqual([])
+  })
+})

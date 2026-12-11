@@ -1,60 +1,34 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  EllipsisVertical,
-  Eye,
-  Loader2,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, Loader2, Pencil, Plus, Upload, X } from "lucide-react";
+import { Switch } from "radix-ui";
 
-import { Toast } from "@/components/Toast";
+import { DataGrid, type DataGridColumn, type DataGridSort } from "@/components/data-grid/data-grid";
+import { DataGridToolbar } from "@/components/data-grid/data-grid-toolbar";
+import { SelectFilterField } from "@/components/data-grid/filter-fields";
+import { RowActions } from "@/components/data-grid/row-actions";
+import { ContentCard } from "@/components/metronic/content-card";
+import { Drawer, DrawerFormRow, DrawerRow, DrawerSection } from "@/components/metronic/drawer";
+import { PageHeader } from "@/components/metronic/page-header";
 import ConfirmModal from "@/components/modals/ConfirmModal";
 import { useSession } from "@/components/session/SessionProvider";
-import { Badge } from "@/components/ui/badge";
+import { Toast } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
 import { DataPagination } from "@/components/ui/data-pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
-import {
-  ADMIN_BUTTON,
-  FIELD_CONTROL,
-  FormField,
-} from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverClose,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import SearchableSelect from "@/components/ui/SearchableSelect";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Textarea } from "@/components/ui/textarea";
+import { useFilterState } from "@/hooks/use-filter-state";
 import { fmtDateTime } from "@/lib/format-date";
 import { isRecord } from "@/lib/json";
+import type { SupplierFields, SupplierSortKey } from "@/lib/supplier";
+import { downloadSupplierTemplate, parseSupplierExcelFile } from "@/lib/supplier-excel";
 import { cn } from "@/lib/utils";
-import {
-  downloadSupplierTemplate,
-  parseSupplierExcelFile,
-} from "@/lib/supplier-excel";
-import type { SupplierFields } from "@/lib/supplier";
 
 type UserRef = { _id?: string; name?: string };
 
@@ -99,6 +73,10 @@ const EMPTY_PAGINATION: Pagination = {
   total: 0,
   totalPages: 1,
 };
+
+const EMPTY_FILTERS = { q: "", perusahaan: "" };
+const DEFAULT_SORT: DataGridSort<SupplierSortKey> = { key: "created_at", dir: "desc" };
+const TOP_TONE = "border-emerald-200 bg-emerald-50 text-emerald-700";
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -256,11 +234,11 @@ export default function SupplierPage() {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [perusahaan, setPerusahaan] = useState("");
+  const [sort, setSort] = useState(DEFAULT_SORT);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const filters = useFilterState(EMPTY_FILTERS, () => setPage(1));
+  const { draft, applied, setFilter } = filters;
 
   const [perusahaanOptions, setPerusahaanOptions] = useState<string[]>([]);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
@@ -297,15 +275,7 @@ export default function SupplierPage() {
     };
   }, []);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(search.trim());
-      setPage(1);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  const requestKey = `${query}|${perusahaan}|${page}|${pageSize}|${reloadKey}`;
+  const requestKey = `${applied.q}|${applied.perusahaan}|${sort.key}|${sort.dir}|${page}|${pageSize}|${reloadKey}`;
   const [loadingKey, setLoadingKey] = useState(requestKey);
   if (loadingKey !== requestKey) {
     setLoadingKey(requestKey);
@@ -320,9 +290,11 @@ export default function SupplierPage() {
     const params = new URLSearchParams({
       page: String(page),
       pageSize: String(pageSize),
+      sort: sort.key,
+      dir: sort.dir,
     });
-    if (query) params.set("q", query);
-    if (perusahaan) params.set("perusahaan", perusahaan);
+    if (applied.q) params.set("q", applied.q);
+    if (applied.perusahaan) params.set("perusahaan", applied.perusahaan);
 
     fetch(`/api/supplier?${params.toString()}`, {
       cache: "no-store",
@@ -349,7 +321,7 @@ export default function SupplierPage() {
       });
 
     return () => controller.abort();
-  }, [authorized, query, perusahaan, page, pageSize, reloadKey]);
+  }, [authorized, applied, sort, page, pageSize, reloadKey]);
 
   const filterOptions = useMemo(
     () => perusahaanOptions.map((item) => ({ value: item, label: item })),
@@ -431,301 +403,190 @@ export default function SupplierPage() {
     }
   }
 
-  const startIndex = (pagination.page - 1) * pagination.pageSize;
+  const filtered = applied.q !== "" || applied.perusahaan !== "";
+
+  const columns: DataGridColumn<SupplierRow, SupplierSortKey>[] = [
+    {
+      id: "vendor",
+      title: "Vendor",
+      width: 220,
+      sortKey: "name",
+      colClassName: "w-auto md:w-(--col-w)",
+      cell: (row) => (
+        <>
+          <button
+            type="button"
+            onClick={() => setDrawer({ mode: "detail", row })}
+            className="block max-w-full cursor-pointer truncate text-left font-semibold hover:underline"
+            title={row.name}
+          >
+            {row.name}
+          </button>
+          <div className="truncate text-muted-foreground md:hidden">
+            {row.perusahaan} · {row.tahun}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "perusahaan",
+      title: "Perusahaan",
+      width: 200,
+      sortKey: "perusahaan",
+      hideOnMobile: true,
+      cellClassName: "truncate",
+      cell: (row) => <span title={row.perusahaan}>{row.perusahaan}</span>,
+    },
+    {
+      id: "tahun",
+      title: "Tahun",
+      width: 90,
+      sortKey: "tahun",
+      hideOnMobile: true,
+      cellClassName: "tabular-nums",
+      cell: (row) => row.tahun || "-",
+    },
+    {
+      id: "sumber",
+      title: "Sumber",
+      width: 120,
+      sortKey: "sumber",
+      hideOnMobile: true,
+      cellClassName: "truncate",
+      cell: (row) => row.sumber || "-",
+    },
+    {
+      id: "pic",
+      title: "PIC",
+      width: 140,
+      sortKey: "pic_name",
+      hideOnMobile: true,
+      cellClassName: "truncate",
+      cell: (row) => row.pic_name || "-",
+    },
+    {
+      id: "telepon",
+      title: "No Telepon",
+      width: 130,
+      hideOnMobile: true,
+      cellClassName: "truncate tabular-nums",
+      cell: (row) => row.no_telepon || "-",
+    },
+    {
+      id: "alamat",
+      title: "Alamat",
+      width: 220,
+      hideOnMobile: true,
+      cellClassName: "truncate",
+      cell: (row) => <span title={row.alamat ?? ""}>{row.alamat || "-"}</span>,
+    },
+    {
+      id: "top",
+      title: "TOP",
+      width: 100,
+      cell: (row) =>
+        row.is_top ? (
+          <StatusBadge tone={TOP_TONE}>TOP {row.tahun_top || ""}</StatusBadge>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
+    },
+  ];
+
+  const addButton = (
+    <Button type="button" onClick={() => setDrawer({ mode: "create", row: null })}>
+      <Plus className="size-4" aria-hidden />
+      Tambah Supplier
+    </Button>
+  );
 
   return (
     <div className="min-h-screen bg-blue-50">
-      <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6">
-        <header className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-              Supplier
-            </h1>
-            <p className="mt-2 max-w-xl text-sm font-medium text-slate-500">
-              Data vendor per perusahaan, termasuk penanda TOP dan sumber data.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => downloadSupplierTemplate()}
-              className={cn(
-                ADMIN_BUTTON,
-                "border-gray-200 bg-white text-slate-700 hover:bg-slate-50",
-              )}
-            >
-              <Download className="h-4 w-4" aria-hidden />
-              Template
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={importing}
-              onClick={() => fileRef.current?.click()}
-              className={cn(
-                ADMIN_BUTTON,
-                "border-gray-200 bg-white text-slate-700 hover:bg-slate-50",
-              )}
-            >
-              {importing ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              ) : (
-                <Upload className="h-4 w-4" aria-hidden />
-              )}
-              {importing ? "Mengimpor..." : "Import"}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => setDrawer({ mode: "create", row: null })}
-              className={ADMIN_BUTTON}
-            >
-              <Plus className="h-4 w-4" aria-hidden />
-              Tambah Supplier
-            </Button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".xlsx,.xls"
-              className="hidden"
-              onChange={handleImportFile}
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-6 sm:px-6">
+        <PageHeader
+          title="Supplier"
+          description="Data vendor per perusahaan, termasuk penanda TOP dan sumber data."
+          actions={
+            <>
+              <Button type="button" variant="outline" onClick={() => downloadSupplierTemplate()}>
+                <Download className="size-4" aria-hidden />
+                Template
+              </Button>
+              <Button type="button" variant="outline" disabled={importing} onClick={() => fileRef.current?.click()}>
+                {importing ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : (
+                  <Upload className="size-4" aria-hidden />
+                )}
+                {importing ? "Mengimpor..." : "Import"}
+              </Button>
+              {addButton}
+              <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleImportFile} />
+            </>
+          }
+        />
+
+        <ContentCard>
+          <DataGridToolbar
+            search={draft.q}
+            onSearchChange={(q) => setFilter("q", q)}
+            searchPlaceholder="Cari vendor, PIC, telepon, alamat..."
+            searchLabel="Cari supplier"
+            onApply={filters.apply}
+            onReset={filters.reset}
+            activeCount={filters.activeCount}
+            dirty={filters.dirty}
+          >
+            <SelectFilterField
+              label="Perusahaan"
+              allLabel="Semua perusahaan"
+              options={filterOptions}
+              value={draft.perusahaan}
+              onChange={(v) => setFilter("perusahaan", v)}
             />
-          </div>
-        </header>
+          </DataGridToolbar>
 
-        {error ? (
-          <ErrorNotice
-            className="mt-5"
-            message={error}
-            onRetry={() => setReloadKey((key) => key + 1)}
+          {error ? (
+            <div className="p-4">
+              <ErrorNotice message={error} onRetry={() => setReloadKey((key) => key + 1)} />
+            </div>
+          ) : null}
+
+          <DataGrid
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => row._id}
+            sort={sort}
+            onSortChange={(next) => {
+              setSort(next);
+              setPage(1);
+            }}
+            loading={loading}
+            empty={
+              error ? null : (
+                <EmptyState
+                  title={filtered ? "Supplier tidak ditemukan" : "Belum ada supplier"}
+                  description={
+                    filtered
+                      ? "Coba ubah kata kunci atau filter."
+                      : "Tambahkan satu per satu, atau impor dari Excel."
+                  }
+                  action={filtered ? null : addButton}
+                />
+              )
+            }
+            rowAction={{
+              width: 52,
+              cell: (row) => (
+                <RowActions
+                  label={row.name}
+                  onView={() => setDrawer({ mode: "detail", row })}
+                  onEdit={() => setDrawer({ mode: "edit", row })}
+                  onDelete={() => setDeleteTarget(row)}
+                />
+              ),
+            }}
           />
-        ) : null}
-
-        <section className="mt-5 rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
-          <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 sm:p-5">
-            <div className="relative min-w-0 flex-1 sm:max-w-sm">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"
-                aria-hidden
-              />
-              <Input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Cari vendor, PIC, telepon, alamat..."
-                aria-label="Cari supplier"
-                className={cn(FIELD_CONTROL, "pl-11")}
-              />
-            </div>
-            <div className="w-full sm:w-64">
-              <SearchableSelect
-                options={filterOptions}
-                value={perusahaan}
-                onChange={(value) => {
-                  setPerusahaan(value);
-                  setPage(1);
-                }}
-                placeholder="Semua perusahaan"
-                isClearable
-              />
-            </div>
-            <Badge
-              variant="outline"
-              className="ml-auto h-7 rounded-full border-gray-200 bg-white px-3 text-xs font-bold text-slate-700 tabular-nums"
-            >
-              {pagination.total} supplier
-            </Badge>
-          </div>
-
-          <Table>
-            <TableHeader>
-              <TableRow className="border-b border-slate-200 bg-slate-50/80 hover:bg-slate-50/80 [&>th]:px-5 [&>th]:py-3.5 [&>th:first-child]:pl-6 [&>th:last-child]:pr-6">
-                <TableHead className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                  No
-                </TableHead>
-                <TableHead className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                  Perusahaan
-                </TableHead>
-                <TableHead className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                  Vendor
-                </TableHead>
-                <TableHead className="hidden text-[11px] font-bold tracking-wider text-slate-500 uppercase sm:table-cell">
-                  Tahun
-                </TableHead>
-                <TableHead className="hidden text-[11px] font-bold tracking-wider text-slate-500 uppercase lg:table-cell">
-                  Sumber
-                </TableHead>
-                <TableHead className="hidden text-[11px] font-bold tracking-wider text-slate-500 uppercase md:table-cell">
-                  PIC
-                </TableHead>
-                <TableHead className="hidden text-[11px] font-bold tracking-wider text-slate-500 uppercase xl:table-cell">
-                  No Telepon
-                </TableHead>
-                <TableHead className="hidden text-[11px] font-bold tracking-wider text-slate-500 uppercase xl:table-cell">
-                  Alamat
-                </TableHead>
-                <TableHead className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                  TOP
-                </TableHead>
-                <TableHead className="text-right text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                  Aksi
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-slate-100">
-              {loading ? (
-                <TableRow className="hover:bg-transparent [&>td]:px-5 [&>td]:py-3.5">
-                  <TableCell colSpan={10} className="py-14 text-center">
-                    <Loader2
-                      className="mx-auto h-5 w-5 animate-spin text-slate-400"
-                      aria-hidden
-                    />
-                    <p className="mt-2 text-sm font-medium text-slate-500">
-                      Memuat data supplier...
-                    </p>
-                  </TableCell>
-                </TableRow>
-              ) : rows.length === 0 ? (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={10} className="p-0 whitespace-normal">
-                    <EmptyState
-                      icon={Plus}
-                      title={query || perusahaan ? "Supplier tidak ditemukan" : "Belum ada supplier"}
-                      description={
-                        query || perusahaan
-                          ? "Longgarkan pencarian atau filter perusahaan."
-                          : "Tambahkan satu per satu lewat tombol Tambah Supplier, atau impor dari Excel."
-                      }
-                      action={
-                        query || perusahaan ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                              setSearch("");
-                              setPerusahaan("");
-                              setPage(1);
-                            }}
-                            className="h-10 rounded-full border-gray-200 px-4 text-sm font-semibold"
-                          >
-                            Hapus filter
-                          </Button>
-                        ) : null
-                      }
-                    />
-                  </TableCell>
-                </TableRow>
-              ) : (
-                rows.map((row, index) => (
-                  <TableRow
-                    key={row._id}
-                    className="hover:bg-slate-50/80 [&>td]:px-5 [&>td]:py-3.5 [&>td:first-child]:pl-6 [&>td:last-child]:pr-6"
-                  >
-                    <TableCell className="text-sm text-slate-500 tabular-nums">
-                      {startIndex + index + 1}
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-sm font-semibold text-slate-800" title={row.perusahaan}>
-                        {row.perusahaan}
-                      </div>
-                      <div className="mt-0.5 text-xs text-slate-500 sm:hidden">
-                        {row.tahun}
-                        {row.pic_name ? ` · ${row.pic_name}` : ""}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <button
-                        type="button"
-                        onClick={() => setDrawer({ mode: "detail", row })}
-                        className="max-w-[280px] truncate text-left text-sm font-semibold text-slate-800 hover:text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-                        title={row.name}
-                      >
-                        {row.name}
-                      </button>
-                    </TableCell>
-                    <TableCell className="hidden text-sm text-slate-600 tabular-nums sm:table-cell">
-                      {row.tahun || "-"}
-                    </TableCell>
-                    <TableCell className="hidden text-sm text-slate-600 lg:table-cell">
-                      {row.sumber || "-"}
-                    </TableCell>
-                    <TableCell className="hidden text-sm text-slate-600 md:table-cell">
-                      {row.pic_name || "-"}
-                    </TableCell>
-                    <TableCell className="hidden text-sm text-slate-600 tabular-nums xl:table-cell">
-                      {row.no_telepon || "-"}
-                    </TableCell>
-                    <TableCell className="hidden max-w-[240px] truncate text-sm text-slate-600 xl:table-cell">
-                      <span title={row.alamat ?? ""}>{row.alamat || "-"}</span>
-                    </TableCell>
-                    <TableCell>
-                      {row.is_top ? (
-                        <Badge
-                          variant="outline"
-                          className="border-emerald-200 bg-emerald-50 text-[11px] font-bold text-emerald-700"
-                        >
-                          TOP {row.tahun_top || ""}
-                        </Badge>
-                      ) : (
-                        <span className="text-sm text-slate-400">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Aksi ${row.name}`}
-                            className="h-9 w-9 rounded-full border border-gray-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-                          >
-                            <EllipsisVertical className="h-4 w-4" aria-hidden />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent
-                          align="end"
-                          sideOffset={6}
-                          className="w-44 rounded-xl border border-slate-200 p-1.5 shadow-lg"
-                        >
-                          <PopoverClose asChild>
-                            <button
-                              type="button"
-                              onClick={() => setDrawer({ mode: "detail", row })}
-                              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none"
-                            >
-                              <Eye className="h-4 w-4 text-slate-500" aria-hidden />
-                              Lihat
-                            </button>
-                          </PopoverClose>
-                          <PopoverClose asChild>
-                            <button
-                              type="button"
-                              onClick={() => setDrawer({ mode: "edit", row })}
-                              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none"
-                            >
-                              <Pencil className="h-4 w-4 text-slate-500" aria-hidden />
-                              Ubah
-                            </button>
-                          </PopoverClose>
-                          <PopoverClose asChild>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(row)}
-                              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none"
-                            >
-                              <Trash2 className="h-4 w-4" aria-hidden />
-                              Hapus
-                            </button>
-                          </PopoverClose>
-                        </PopoverContent>
-                      </Popover>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
 
           <DataPagination
             page={pagination.page}
@@ -739,14 +600,19 @@ export default function SupplierPage() {
               setPage(1);
             }}
           />
-        </section>
+        </ContentCard>
       </div>
 
-      {drawer ? (
-        <SupplierDrawer
-          key={`${drawer.mode}-${drawer.row?._id ?? "new"}`}
-          mode={drawer.mode}
+      {drawer?.mode === "detail" && drawer.row ? (
+        <SupplierDetailDrawer
           row={drawer.row}
+          onClose={() => setDrawer(null)}
+          onEdit={() => setDrawer({ mode: "edit", row: drawer.row })}
+        />
+      ) : drawer ? (
+        <SupplierFormDrawer
+          key={drawer.row?._id ?? "new"}
+          row={drawer.mode === "edit" ? drawer.row : null}
           perusahaanOptions={perusahaanOptions}
           onClose={() => setDrawer(null)}
           onSaved={(message) => {
@@ -875,25 +741,83 @@ function ImportResultCard({
   );
 }
 
-function Info({ label, value }: { label: string; value: string | null | undefined }) {
+function SupplierDetailDrawer({
+  row,
+  onClose,
+  onEdit,
+}: {
+  row: SupplierRow;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
   return (
-    <div>
-      <div className="text-xs font-semibold text-slate-900">{label}</div>
-      <div className="mt-1 text-sm font-medium break-words text-slate-800">
-        {value ? value : "-"}
+    <Drawer
+      title="Detail Supplier"
+      description={row.name}
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Tutup
+          </Button>
+          <Button type="button" onClick={onEdit}>
+            <Pencil className="size-4" aria-hidden />
+            Ubah
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <DrawerSection title="Informasi vendor">
+          <dl>
+            <DrawerRow label="Vendor">{row.name}</DrawerRow>
+            <DrawerRow label="Perusahaan">{row.perusahaan}</DrawerRow>
+            <DrawerRow label="Tahun">{row.tahun}</DrawerRow>
+            <DrawerRow label="Sumber">{row.sumber}</DrawerRow>
+            <DrawerRow label="Status TOP">
+              {row.is_top ? (
+                <StatusBadge tone={TOP_TONE}>TOP {row.tahun_top || ""}</StatusBadge>
+              ) : (
+                "Belum TOP"
+              )}
+            </DrawerRow>
+          </dl>
+        </DrawerSection>
+
+        <DrawerSection title="Kontak">
+          <dl>
+            <DrawerRow label="PIC">{row.pic_name}</DrawerRow>
+            <DrawerRow label="No Telepon">{row.no_telepon}</DrawerRow>
+            <DrawerRow label="Alamat">{row.alamat}</DrawerRow>
+          </dl>
+        </DrawerSection>
+
+        <DrawerSection title="Riwayat">
+          <dl>
+            <DrawerRow label="Dibuat">
+              {row.created_by?.name || "-"}
+              <span className="block text-xs font-normal text-slate-500">{fmtDateTime(row.created_at)}</span>
+            </DrawerRow>
+            <DrawerRow label="Terakhir diubah">
+              {row.updated_by?.name || "-"}
+              <span className="block text-xs font-normal text-slate-500">{fmtDateTime(row.updated_at)}</span>
+            </DrawerRow>
+          </dl>
+        </DrawerSection>
       </div>
-    </div>
+    </Drawer>
   );
 }
 
-function SupplierDrawer({
-  mode,
+type RequiredField = "perusahaan" | "name" | "tahun";
+
+function SupplierFormDrawer({
   row,
   perusahaanOptions,
   onClose,
   onSaved,
 }: {
-  mode: DrawerMode;
+  /** null = tambah baru. */
   row: SupplierRow | null;
   perusahaanOptions: string[];
   onClose: () => void;
@@ -902,45 +826,55 @@ function SupplierDrawer({
   const [form, setForm] = useState<FormState>(() => toFormState(row));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  const isDetail = mode === "detail";
-  const title =
-    mode === "create" ? "Tambah Supplier" : mode === "edit" ? "Edit Supplier" : "Detail Supplier";
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<RequiredField, string>>>({});
 
   const companyOptions = useMemo(() => {
     const values = new Set(perusahaanOptions);
     if (form.perusahaan) values.add(form.perusahaan);
-    return Array.from(values)
-      .sort()
-      .map((value) => ({ value, label: value }));
+    return Array.from(values).sort();
   }, [perusahaanOptions, form.perusahaan]);
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+    setFieldErrors((current) => ({ ...current, [key]: undefined }));
+  }
+
+  /** Atribut input yang sama untuk semua kolom teks. */
+  function bind(key: Exclude<keyof FormState, "is_top">) {
+    const invalid = !!fieldErrors[key as RequiredField];
+    return {
+      id: `supplier-${key}`,
+      value: form[key],
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+        setField(key, event.target.value),
+      "aria-invalid": invalid || undefined,
+      "aria-describedby": invalid ? `supplier-${key}-error` : undefined,
+    };
   }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const payload = toPayload(form);
-    if (!payload.perusahaan) return setError("Perusahaan wajib diisi");
-    if (!payload.name) return setError("Vendor wajib diisi");
-    if (!payload.tahun) return setError("Tahun wajib diisi");
+    const missing: Partial<Record<RequiredField, string>> = {
+      perusahaan: payload.perusahaan ? undefined : "Perusahaan wajib diisi",
+      name: payload.name ? undefined : "Vendor wajib diisi",
+      tahun: payload.tahun ? undefined : "Tahun wajib diisi",
+    };
+    setFieldErrors(missing);
+    if (Object.values(missing).some(Boolean)) return;
 
     setSaving(true);
     setError("");
     try {
-      const res = await fetch(
-        mode === "create" ? "/api/supplier" : `/api/supplier/${row?._id}`,
-        {
-          method: mode === "create" ? "POST" : "PUT",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify(payload),
-        },
-      );
+      const res = await fetch(row ? `/api/supplier/${row._id}` : "/api/supplier", {
+        method: row ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
       const json: unknown = await res.json().catch(() => null);
       if (!res.ok) throw new Error(apiError(json, "Gagal menyimpan supplier"));
-      onSaved(mode === "create" ? "Supplier ditambahkan" : "Supplier diperbarui");
+      onSaved(row ? "Supplier diperbarui" : "Supplier ditambahkan");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan supplier");
     } finally {
@@ -948,224 +882,101 @@ function SupplierDrawer({
     }
   }
 
-  if (isDetail) {
-    return (
-      <Drawer
-        title={title}
-        subtitle={row?.name}
-        onClose={onClose}
-        footer={
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            className={cn(ADMIN_BUTTON, "border-gray-200 text-slate-700")}
-          >
-            Tutup
-          </Button>
-        }
-      >
-        <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-          <Info label="Perusahaan" value={row?.perusahaan} />
-          <Info label="Vendor" value={row?.name} />
-          <Info label="Tahun" value={row?.tahun} />
-          <Info label="Sumber" value={row?.sumber} />
-          <Info label="PIC" value={row?.pic_name} />
-          <Info label="No Telepon" value={row?.no_telepon} />
-          <Info label="Sudah TOP" value={row?.is_top ? "Ya" : "Tidak"} />
-          <Info label="Tahun TOP" value={row?.tahun_top} />
-          <div className="sm:col-span-2">
-            <Info label="Alamat" value={row?.alamat} />
-          </div>
-        </div>
-
-        <div className="mt-6 grid gap-x-6 gap-y-5 border-t border-slate-100 pt-5 sm:grid-cols-2">
-          <Info
-            label="Dibuat"
-            value={`${row?.created_by?.name || "-"} · ${fmtDateTime(row?.created_at)}`}
-          />
-          <Info
-            label="Terakhir diubah"
-            value={`${row?.updated_by?.name || "-"} · ${fmtDateTime(row?.updated_at)}`}
-          />
-        </div>
-      </Drawer>
-    );
-  }
-
   return (
-    <Drawer title={title} subtitle="Isi data supplier" onClose={onClose}>
-      <form onSubmit={submit} className="grid gap-4">
-        <FormField label="Perusahaan" required>
-          <SearchableSelect
-            options={companyOptions}
-            value={form.perusahaan}
-            onChange={(value) => setField("perusahaan", value)}
-            placeholder="Pilih perusahaan"
-          />
-        </FormField>
-
-        <FormField label="Vendor" required>
-          <Input
-            value={form.name}
-            onChange={(event) => setField("name", event.target.value)}
-            placeholder="Nama vendor / supplier"
-            className={FIELD_CONTROL}
-          />
-        </FormField>
-
-        <div className="grid grid-cols-2 gap-4">
-          <FormField label="Tahun" required>
-            <Input
-              value={form.tahun}
-              onChange={(event) => setField("tahun", event.target.value)}
-              placeholder="2025"
-              inputMode="numeric"
-              className={FIELD_CONTROL}
-            />
-          </FormField>
-          <FormField label="Sumber">
-            <Input
-              value={form.sumber}
-              onChange={(event) => setField("sumber", event.target.value)}
-              placeholder="Website, referensi..."
-              className={FIELD_CONTROL}
-            />
-          </FormField>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <FormField label="PIC">
-            <Input
-              value={form.pic_name}
-              onChange={(event) => setField("pic_name", event.target.value)}
-              placeholder="Nama PIC"
-              className={FIELD_CONTROL}
-            />
-          </FormField>
-          <FormField label="No Telepon">
-            <Input
-              value={form.no_telepon}
-              onChange={(event) => setField("no_telepon", event.target.value)}
-              placeholder="08xx"
-              className={FIELD_CONTROL}
-            />
-          </FormField>
-        </div>
-
-        <FormField label="Alamat">
-          <Textarea
-            value={form.alamat}
-            onChange={(event) => setField("alamat", event.target.value)}
-            placeholder="Alamat vendor"
-            rows={2}
-            className={cn(FIELD_CONTROL, "h-auto min-h-24 py-3")}
-          />
-        </FormField>
-
-        <div className="grid grid-cols-2 items-end gap-4">
-          <label className="flex h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-gray-200 bg-white px-4 text-sm font-medium text-slate-700">
-            <input
-              type="checkbox"
-              checked={form.is_top}
-              onChange={(event) => setField("is_top", event.target.checked)}
-              className="h-4 w-4 accent-sky-600"
-            />
-            Sudah TOP
-          </label>
-          <FormField label="Tahun TOP">
-            <Input
-              value={form.tahun_top}
-              onChange={(event) => setField("tahun_top", event.target.value)}
-              placeholder={form.is_top ? "2024" : "Isi jika sudah TOP"}
-              inputMode="numeric"
-              disabled={!form.is_top}
-              className={FIELD_CONTROL}
-            />
-          </FormField>
-        </div>
-
-        {error ? (
-          <p className="text-sm font-semibold text-red-600" role="alert">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="flex justify-end gap-2.5 pt-1">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={saving}
-            className={cn(ADMIN_BUTTON, "border-gray-200 text-slate-700")}
-          >
+    <Drawer
+      title={row ? "Ubah Supplier" : "Tambah Supplier"}
+      description={row ? row.name : "Kolom bertanda * wajib diisi."}
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
             Batal
           </Button>
-          <Button type="submit" disabled={saving} className={ADMIN_BUTTON}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+          <Button type="submit" form="supplier-form" disabled={saving}>
+            {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
             {saving ? "Menyimpan..." : "Simpan"}
           </Button>
-        </div>
-      </form>
-    </Drawer>
-  );
-}
+        </>
+      }
+    >
+      <form id="supplier-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {error ? <ErrorNotice message={error} /> : null}
 
-function Drawer({
-  title,
-  subtitle,
-  onClose,
-  children,
-  footer,
-}: {
-  title: string;
-  subtitle?: string;
-  onClose: () => void;
-  children: ReactNode;
-  footer?: ReactNode;
-}) {
-  useEffect(() => {
-    function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose]);
+        <DrawerSection title="Informasi vendor">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <DrawerFormRow label="Perusahaan" htmlFor="supplier-perusahaan" required error={fieldErrors.perusahaan}>
+                <Select value={form.perusahaan} onValueChange={(v) => setField("perusahaan", v)}>
+                  <SelectTrigger
+                    id="supplier-perusahaan"
+                    aria-invalid={!!fieldErrors.perusahaan || undefined}
+                    className="w-full"
+                  >
+                    <SelectValue placeholder="Pilih perusahaan" />
+                  </SelectTrigger>
+                  <SelectContent className="z-[70]">
+                    {companyOptions.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {value}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </DrawerFormRow>
+            </div>
+            <div className="sm:col-span-2">
+              <DrawerFormRow label="Vendor" htmlFor="supplier-name" required error={fieldErrors.name}>
+                <Input {...bind("name")} placeholder="Nama vendor / supplier" />
+              </DrawerFormRow>
+            </div>
+            <DrawerFormRow label="Tahun" htmlFor="supplier-tahun" required error={fieldErrors.tahun}>
+              <Input {...bind("tahun")} placeholder="2025" inputMode="numeric" />
+            </DrawerFormRow>
+            <DrawerFormRow label="Sumber" htmlFor="supplier-sumber">
+              <Input {...bind("sumber")} placeholder="Website, referensi..." />
+            </DrawerFormRow>
+          </div>
+        </DrawerSection>
 
-  return (
-    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={title}>
-      <button
-        type="button"
-        aria-label="Tutup panel"
-        onClick={onClose}
-        className="absolute inset-0 bg-slate-950/45"
-      />
-      <div className="absolute inset-y-0 right-0 flex w-full max-w-xl animate-in flex-col bg-white shadow-2xl duration-200 slide-in-from-right-4">
-        <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-5">
-          <div>
-            <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
-              {title}
-            </h2>
-            {subtitle ? (
-              <p className="mt-1 text-sm font-medium text-slate-500">{subtitle}</p>
+        <DrawerSection title="Kontak">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <DrawerFormRow label="PIC" htmlFor="supplier-pic_name">
+              <Input {...bind("pic_name")} placeholder="Nama PIC" />
+            </DrawerFormRow>
+            <DrawerFormRow label="No Telepon" htmlFor="supplier-no_telepon">
+              <Input {...bind("no_telepon")} placeholder="08xx" type="tel" />
+            </DrawerFormRow>
+            <div className="sm:col-span-2">
+              <DrawerFormRow label="Alamat" htmlFor="supplier-alamat">
+                <Textarea {...bind("alamat")} placeholder="Alamat vendor" rows={3} />
+              </DrawerFormRow>
+            </div>
+          </div>
+        </DrawerSection>
+
+        <DrawerSection title="Status TOP">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="supplier-is_top" className="text-sm font-medium text-slate-900">
+                Sudah TOP
+              </label>
+              <Switch.Root
+                id="supplier-is_top"
+                checked={form.is_top}
+                onCheckedChange={(checked) => setField("is_top", checked)}
+                className="inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-slate-300 p-0.5 transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none data-[state=checked]:bg-primary"
+              >
+                <Switch.Thumb className="block size-4 rounded-full bg-white shadow-xs transition-transform data-[state=checked]:translate-x-4" />
+              </Switch.Root>
+            </div>
+            {form.is_top ? (
+              <DrawerFormRow label="Tahun TOP" htmlFor="supplier-tahun_top">
+                <Input {...bind("tahun_top")} placeholder="2024" inputMode="numeric" />
+              </DrawerFormRow>
             ) : null}
           </div>
-          <button
-            type="button"
-            aria-label="Tutup"
-            onClick={onClose}
-            className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-          >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
-        </header>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer ? (
-          <footer className="flex justify-end gap-2.5 border-t border-slate-100 px-6 py-4">
-            {footer}
-          </footer>
-        ) : null}
-      </div>
-    </div>
+        </DrawerSection>
+      </form>
+    </Drawer>
   );
 }

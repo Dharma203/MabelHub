@@ -11,8 +11,8 @@ jest.doMock('mongodb', () => {
   return { MongoClient }
 })
 
-// Use the manual jest mock for '@/lib/mongodb' (defined at src/lib/__mocks__/mongodb.ts)
-jest.mock('@/lib/mongodb')
+// Mock '@/lib/mongodb' dari test/helpers/mongodb-client-mock.ts
+jest.mock('@/lib/mongodb', () => jest.requireActual('./helpers/mongodb-client-mock'))
 const mockedLib = require('@/lib/mongodb')
 const clientPromise = mockedLib.default
 
