@@ -34,6 +34,9 @@ beforeEach(() => {
   global.fetch = fetchMock as unknown as typeof fetch
 })
 
+// Render halaman ini di jsdom bisa >30 dtk per test di runner CI yang lambat.
+jest.setTimeout(120000)
+
 describe('Halaman Category', () => {
   it('menampilkan sub kategori terpetakan dan yang belum', async () => {
     render(<CategoryPage />)

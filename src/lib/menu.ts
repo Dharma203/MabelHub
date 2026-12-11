@@ -312,12 +312,6 @@ export const MENU_SECTIONS: MenuSection[] = [
       },
       { label: 'Teams', href: '/teams', icon: 'Users', roles: ['SUPERADMIN'] },
       {
-        label: 'Mapping Admin Spesialisasi',
-        href: '/mapping-admin-spesialisasi',
-        icon: 'UserCog',
-        roles: ['SUPERADMIN'],
-      },
-      {
         label: 'Parameter',
         href: '/parameters',
         icon: 'Settings',
@@ -333,6 +327,12 @@ export const MENU_SECTIONS: MenuSection[] = [
         label: 'Category',
         href: '/category',
         icon: 'Tags',
+        roles: ['SUPERADMIN'],
+      },
+      {
+        label: 'Mapping Admin Spesialisasi',
+        href: '/mapping-admin-spesialisasi',
+        icon: 'UserCog',
         roles: ['SUPERADMIN'],
       },
     ],
