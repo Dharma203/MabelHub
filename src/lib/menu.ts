@@ -329,6 +329,12 @@ export const MENU_SECTIONS: MenuSection[] = [
         icon: 'Truck',
         roles: ['SUPERADMIN'],
       },
+      {
+        label: 'Category',
+        href: '/category',
+        icon: 'Tags',
+        roles: ['SUPERADMIN'],
+      },
     ],
   },
 ]

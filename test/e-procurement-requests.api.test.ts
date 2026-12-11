@@ -6,7 +6,7 @@ import { createFakeDb, type FakeDb } from "./helpers/fake-mongo";
 const mockGate = { ok: true as const, session: { userId: "u1", role: "ADMIN", username: "admin", fullName: "Admin" } };
 // Sesi uji ber-role ADMIN, jadi tanpa batasan cakupan.
 jest.mock("@/lib/specialist-scope", () => ({
-  specialistScope: async () => ({ groups: null, subKategori: null }),
+  specialistScope: async () => ({ groups: null, viewGroups: null, subKategori: null }),
 }));
 jest.mock("@/lib/auth-server", () => ({
   assertLoggedIn: () => mockGate,

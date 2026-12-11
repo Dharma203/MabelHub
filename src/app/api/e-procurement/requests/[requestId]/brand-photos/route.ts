@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
+import { canViewRequest } from "@/lib/eproc-access";
 
 type RequestPhotoAccess = {
   brandPhotos?: Record<string, string>;
   createdBy?: { userId?: string };
   assignedTo?: { userId?: string };
+  items?: Array<{ subKategori?: string }>;
 };
 
 export async function GET(
@@ -28,6 +30,7 @@ export async function GET(
         brandPhotos: 1,
         "createdBy.userId": 1,
         "assignedTo.userId": 1,
+        items: 1,
       },
     },
   );
@@ -38,13 +41,7 @@ export async function GET(
     );
   }
 
-  const { role, userId } = auth.session;
-  if (
-    role !== "SUPERADMIN" &&
-    role !== "ADMIN" &&
-    doc.createdBy?.userId !== userId &&
-    doc.assignedTo?.userId !== userId
-  ) {
+  if (!(await canViewRequest(db, auth.session, doc))) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 

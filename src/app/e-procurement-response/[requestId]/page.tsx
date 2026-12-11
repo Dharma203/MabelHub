@@ -105,6 +105,19 @@ type Detail = {
   nominalKontrak?: number | string;
   tanggalPembayaran?: string;
   nominalPembayaran?: number | string;
+  /** Specialist yang hanya melihat sebagai PIC backup, belum memegang kategori apa pun. */
+  viewOnly?: boolean;
+  /** Kategori yang barangnya boleh diubah; null = semua. */
+  editableGroups?: string[] | null;
+  backupActions?: BackupAction[];
+};
+
+type BackupAction = {
+  group: string;
+  type: "take" | "takeover";
+  allowed: boolean;
+  holder: string | null;
+  availableAt: string | null;
 };
 
 type Action = "Hold" | "Cancel" | "Drafting";
@@ -146,6 +159,7 @@ export default function EProcurementDetailPage() {
   const [busy, setBusy] = useState<Action | null>(null);
   const [confirming, setConfirming] = useState<"Hold" | "Cancel" | null>(null);
   const [toast, setToast] = useState("");
+  const [claiming, setClaiming] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draftItems, setDraftItems] = useState<Item[]>([]);
   const [saving, setSaving] = useState(false);
@@ -257,10 +271,11 @@ export default function EProcurementDetailPage() {
   const startedAt = row?.draftingStartedAt ?? null;
   // "Proses" = status lama admin-response untuk barang yang sedang dikerjakan.
   const isWorking = status === "Drafting" || status === "Proses";
-  const canHold = isWorking;
-  const canResume = status === "Hold";
-  const canCancel = status === "Masuk" || isWorking || status === "Hold";
-  const canEditItems = isWorking;
+  const canAct = !row?.viewOnly;
+  const canHold = canAct && isWorking;
+  const canResume = canAct && status === "Hold";
+  const canCancel = canAct && (status === "Masuk" || isWorking || status === "Hold");
+  const canEditItems = canAct && isWorking;
   const allItemsDone =
     items.length > 0 &&
     items.every((it) => (it.statusBarangAdmin || "").toLowerCase() === "done");
@@ -298,6 +313,39 @@ export default function EProcurementDetailPage() {
     } finally {
       setBusy(null);
       setConfirming(null);
+    }
+  }
+
+  /** Ambil kategori sebagai PIC backup, atau ambil alih dari pemegang saat ini. */
+  async function claimAsBackup(action: BackupAction) {
+    if (claiming) return;
+    const label = action.group.replace(/_/g, " ");
+    if (
+      action.type === "takeover" &&
+      !window.confirm(`Ambil alih ${label} dari ${action.holder}? Tercatat di riwayat.`)
+    ) {
+      return;
+    }
+    try {
+      setError("");
+      setClaiming(action.group);
+      const res = await fetch(
+        `/api/e-procurement/requests/${encodeURIComponent(requestId)}/takeover`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ group: action.group }),
+        },
+      );
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Gagal mengambil kategori");
+      setToast(`${label} sekarang Anda kerjakan.`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal mengambil kategori");
+    } finally {
+      setClaiming(null);
     }
   }
 
@@ -547,6 +595,48 @@ export default function EProcurementDetailPage() {
               </dl>
             </ContentCard>
 
+            {row.backupActions?.length ? (
+              <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <h2 className="text-sm font-extrabold tracking-tight text-slate-900">
+                  PIC backup
+                </h2>
+                <ul className="mt-2 divide-y divide-slate-100">
+                  {row.backupActions.map((action) => (
+                    <li
+                      key={action.group}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                    >
+                      <div className="text-sm">
+                        <p className="font-bold text-slate-800">
+                          {action.group.replace(/_/g, " ")}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {action.holder
+                            ? `Dipegang ${action.holder}`
+                            : action.allowed
+                              ? "Belum diambil, bisa Anda kerjakan"
+                              : `Menunggu PIC utama sampai ${fmtDateTime(action.availableAt ?? undefined)}`}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!action.allowed || claiming !== null}
+                        onClick={() => void claimAsBackup(action)}
+                        className="font-semibold"
+                      >
+                        {claiming === action.group ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                        ) : null}
+                        {action.type === "takeover" ? "Ambil alih" : "Ambil"}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
             {row.catatan?.trim() ? (
               <ContentCard className="mt-4 p-5 sm:p-6">
                 <h2 className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
@@ -625,6 +715,15 @@ export default function EProcurementDetailPage() {
                 <ul className="divide-y divide-slate-100">
                   {(editing ? draftItems : items).map((it, idx) => (
                     <li key={it.id ?? idx} className="px-5 py-4">
+                      {/* Barang kategori yang belum diambil tidak bisa diubah. */}
+                      <fieldset
+                        disabled={
+                          editing &&
+                          !!row.editableGroups &&
+                          !row.editableGroups.includes(it.kategori ?? "")
+                        }
+                        className="min-w-0 disabled:opacity-60"
+                      >
                       <dl>
                         <div>
                           <dt className="text-[11px] text-slate-500">Nama Merek</dt>
@@ -980,6 +1079,7 @@ export default function EProcurementDetailPage() {
                         </div>
                       </dl>
 
+                      </fieldset>
                     </li>
                   ))}
                 </ul>

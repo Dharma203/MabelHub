@@ -23,11 +23,12 @@ export async function POST(
   const client = await clientPromise;
   const db = client.db(getDbName());
 
-  const { groups } = await specialistScope(db, auth.session.userId);
+  const { groups, viewGroups } = await specialistScope(db, auth.session.userId);
   const viewer = {
     userId: auth.session.userId,
     fullName: auth.session.fullName,
     groups,
+    viewGroups,
   };
   const result = await claimRequest(db, viewer, rid, "open");
   if (!result.ok) {
@@ -35,6 +36,6 @@ export async function POST(
   }
 
   return NextResponse.json({
-    data: withViewerClaims(await scopeItems(db, result.doc, groups), viewer),
+    data: withViewerClaims(await scopeItems(db, result.doc, viewGroups), viewer),
   });
 }

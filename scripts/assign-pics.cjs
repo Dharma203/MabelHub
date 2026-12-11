@@ -53,7 +53,7 @@ async function main() {
 
     const res = await db.collection("category_mappings").updateMany(
       { group },
-      { $set: { picUtamaId: utama, picBackupId: backup, updatedAt: new Date() } },
+      { $set: { picUtamaId: utama, picBackupId: backup, picBackupIds: backup ? [backup] : [], updatedAt: new Date() } },
     );
     console.log(`Grup ${group}: ${res.modifiedCount} dari ${res.matchedCount} pemetaan diperbarui`);
   } finally {

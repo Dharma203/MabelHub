@@ -11,7 +11,7 @@ let mockGate: typeof ADMIN | { ok: false; status: number; error: string } = ADMI
 /** null = ADMIN/SUPERADMIN; berisi kategori = Admin Specialist. */
 let mockGroups: string[] | null = null;
 jest.mock("@/lib/specialist-scope", () => ({
-  specialistScope: async () => ({ groups: mockGroups, subKategori: null }),
+  specialistScope: async () => ({ groups: mockGroups, viewGroups: mockGroups, subKategori: null }),
 }));
 jest.mock("@/lib/auth-server", () => ({
   assertAdminOrSuperadmin: () => mockGate,

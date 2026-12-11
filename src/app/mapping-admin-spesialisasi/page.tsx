@@ -23,7 +23,7 @@ import { useFilterState } from "@/hooks/use-filter-state";
 import type { AdminMappingRow, AdminMappingSortKey, AdminOption } from "@/lib/admin-specialist-mapping";
 import { appendFilterParams } from "@/lib/filter-state";
 import { fmtDateTime } from "@/lib/format-date";
-import { CATEGORY_LABELS, SPECIALIST_CATEGORIES, type SpecialistCategory } from "@/lib/roles";
+import { categoryLabel, SPECIALIST_CATEGORIES, type SpecialistCategory } from "@/lib/roles";
 
 type Pagination = { page: number; pageSize: number; total: number; totalPages: number };
 
@@ -41,7 +41,7 @@ const PAGE_SIZE = 25;
 const EMPTY_PAGINATION: Pagination = { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1 };
 const EMPTY_FILTERS = { q: "", spesialisasi: "" };
 const DEFAULT_SORT: DataGridSort<AdminMappingSortKey> = { key: "fullName", dir: "asc" };
-const CATEGORY_OPTIONS = SPECIALIST_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }));
+const CATEGORY_OPTIONS = SPECIALIST_CATEGORIES.map((value) => ({ value, label: categoryLabel(value) }));
 
 const ACTIVE_TONE = "border-emerald-200 bg-emerald-50 text-emerald-700";
 const INACTIVE_TONE = "border-slate-200 bg-slate-100 text-slate-600";
@@ -54,7 +54,7 @@ function CategoryBadges({ categories }: { categories: SpecialistCategory[] }) {
     <div className="flex flex-wrap gap-1">
       {categories.map((c) => (
         <StatusBadge key={c} tone={OTHER_TONE}>
-          {CATEGORY_LABELS[c]}
+          {categoryLabel(c)}
         </StatusBadge>
       ))}
     </div>
@@ -160,7 +160,7 @@ export default function AdminSpecialistMappingPage() {
           </button>
           <div className="truncate text-muted-foreground">{row.username || "-"}</div>
           <div className="mt-1 md:hidden">
-            <StatusBadge tone={PRIMARY_TONE}>{CATEGORY_LABELS[row.spesialisasiUtama]}</StatusBadge>
+            <StatusBadge tone={PRIMARY_TONE}>{categoryLabel(row.spesialisasiUtama)}</StatusBadge>
           </div>
         </>
       ),
@@ -171,7 +171,7 @@ export default function AdminSpecialistMappingPage() {
       width: 200,
       sortKey: "spesialisasiUtama",
       hideOnMobile: true,
-      cell: (row) => <StatusBadge tone={PRIMARY_TONE}>{CATEGORY_LABELS[row.spesialisasiUtama]}</StatusBadge>,
+      cell: (row) => <StatusBadge tone={PRIMARY_TONE}>{categoryLabel(row.spesialisasiUtama)}</StatusBadge>,
     },
     {
       id: "other",
@@ -372,7 +372,7 @@ function DetailDrawer({
         <DrawerField label="Nama admin">{row.fullName}</DrawerField>
         <DrawerField label="Username">{row.username}</DrawerField>
         <DrawerField label="Status user">{row.isActive ? "Aktif" : "Nonaktif"}</DrawerField>
-        <DrawerField label="Spesialisasi utama">{CATEGORY_LABELS[row.spesialisasiUtama]}</DrawerField>
+        <DrawerField label="Spesialisasi utama">{categoryLabel(row.spesialisasiUtama)}</DrawerField>
         <div className="sm:col-span-2">
           <DrawerField label="Other spesialisasi">
             <CategoryBadges categories={row.otherSpesialisasi} />

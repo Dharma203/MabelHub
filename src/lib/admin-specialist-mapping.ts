@@ -3,7 +3,7 @@
  * utama dan boleh punya beberapa spesialisasi lain. Belum dipakai untuk hak akses.
  */
 import {
-  CATEGORY_LABELS,
+  categoryLabel,
   parseSpecialistCategories,
   SPECIALIST_CATEGORIES,
   type SpecialistCategory,
@@ -117,13 +117,13 @@ export function listAdminMappings(rows: AdminMappingRow[], query: AdminMappingLi
     const categories = [row.spesialisasiUtama, ...row.otherSpesialisasi];
     if (query.spesialisasi && !categories.includes(query.spesialisasi)) return false;
     if (!needle) return true;
-    return [row.fullName, row.username, ...categories.map((c) => CATEGORY_LABELS[c])].some((text) =>
+    return [row.fullName, row.username, ...categories.map(categoryLabel)].some((text) =>
       text.toLowerCase().includes(needle),
     );
   });
 
   const value = (row: AdminMappingRow) =>
-    query.sort === "spesialisasiUtama" ? CATEGORY_LABELS[row.spesialisasiUtama] : (row[query.sort] ?? "");
+    query.sort === "spesialisasiUtama" ? categoryLabel(row.spesialisasiUtama) : (row[query.sort] ?? "");
   const direction = query.dir === "asc" ? 1 : -1;
   filtered.sort(
     (a, b) => value(a).localeCompare(value(b), "id") * direction || a.userId.localeCompare(b.userId),
