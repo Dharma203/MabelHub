@@ -44,7 +44,7 @@
     "react-native-contacts": "^8.0.10",
     "react-select": "^5.10.2",
     "recharts": "^3.7.0",
-    "seroval": "^1.8.3",
+    "seroval": "^1.8.6",
     "xlsx-js-style": "^1.2.0",
     "zod": "^4.6.6"
   },
