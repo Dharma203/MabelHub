@@ -9,7 +9,12 @@ import {
   validateProductFields,
 } from "@/lib/eproc-product-fields";
 import { categoryKeys } from "@/lib/categories";
-import { persistBrandPhotos } from "@/lib/eproc-brand-photo-storage";
+import {
+  deletePhotos,
+  photoView,
+  resolvePhotos,
+  type PhotoKeys,
+} from "@/lib/eproc-photos";
 
 export const runtime = "nodejs";
 type ProductItem = {
@@ -45,6 +50,7 @@ type EProcDoc = {
 
   items: ProductItem[];
   brandPhotos?: Record<string, string>;
+  brandPhotoKeys?: Record<string, PhotoKeys>;
 
   createdBy: {
     userId: string;
@@ -165,7 +171,7 @@ export async function GET(
         assignedToUserId: doc.assignedTo?.userId ?? doc.createdBy?.userId ?? "",
       },
       items: doc.items ?? [],
-      brandPhotos: doc.brandPhotos ?? {},
+      ...photoView(doc),
       infoId: doc.requestId,
       tanggalSubmit: doc.tanggalSubmit,
     },
@@ -200,7 +206,7 @@ export async function PUT(
     return NextResponse.json({ error: productFieldsError }, { status: 400 });
   }
   const photoValidation =
-    body?.brandPhotos === undefined
+    body?.brandPhotos === undefined && body?.brandPhotoUploads === undefined
       ? null
       : validateBrandPhotos(body.brandPhotos, items);
   if (photoValidation && !photoValidation.ok) {
@@ -408,9 +414,19 @@ export async function PUT(
     }
   });
 
-  const persistedBrandPhotos = photoValidation?.ok
-    ? await persistBrandPhotos(photoValidation.photos, rid)
+  const photos = photoValidation?.ok
+    ? await resolvePhotos({
+        requestId: rid,
+        userId: auth.session.userId,
+        photos: photoValidation.photos,
+        uploads: body.brandPhotoUploads,
+        items,
+        existing,
+      })
     : null;
+  if (photos && !photos.ok) {
+    return NextResponse.json({ error: photos.error }, { status: 400 });
+  }
   const updateDoc: any = {
     $set: {
       requestor,
@@ -425,8 +441,9 @@ export async function PUT(
       updatedAt: now,
     },
   };
-  if (persistedBrandPhotos) {
-    updateDoc.$set.brandPhotos = persistedBrandPhotos;
+  if (photos) {
+    updateDoc.$set.brandPhotos = photos.brandPhotos;
+    updateDoc.$set.brandPhotoKeys = photos.brandPhotoKeys;
   }
 
   if (historyDetails.length > 0) {
@@ -491,5 +508,8 @@ export async function PUT(
     }
   }
 
-  return NextResponse.json({ data: updated });
+  // Object lama dihapus hanya setelah dokumen tidak merujuknya lagi.
+  if (photos) await deletePhotos(photos.removed);
+
+  return NextResponse.json({ data: { ...updated, ...photoView(updated) } });
 }

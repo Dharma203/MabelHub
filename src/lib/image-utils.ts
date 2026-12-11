@@ -10,6 +10,27 @@ export async function compressImage(
   maxSize = 1600,
   quality = 0.7,
 ): Promise<string> {
+  const canvas = await drawScaled(file, maxSize)
+  return canvas.toDataURL('image/jpeg', quality)
+}
+
+/** Sama seperti compressImage, tetapi hasilnya file WebP (JPEG bila browser tidak bisa). */
+export async function compressToBlob(
+  file: File,
+  maxSize: number,
+  quality: number,
+): Promise<Blob> {
+  const canvas = await drawScaled(file, maxSize)
+  const toBlob = (type: string) =>
+    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
+  const webp = await toBlob('image/webp')
+  // Safari mengembalikan PNG saat diminta WebP.
+  const blob = webp?.type === 'image/webp' ? webp : await toBlob('image/jpeg')
+  if (!blob) throw new Error('Browser tidak mendukung kompres foto.')
+  return blob
+}
+
+async function drawScaled(file: File, maxSize: number): Promise<HTMLCanvasElement> {
   let bitmap: ImageBitmap
   try {
     // 'from-image' memutar foto sesuai EXIF, supaya foto potret HP tidak miring
@@ -35,5 +56,5 @@ export async function compressImage(
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
 
-  return canvas.toDataURL('image/jpeg', quality)
+  return canvas
 }

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { loadXLSX } from "@/lib/xlsx-loader";
 import { normalizeBrandKey } from "@/lib/eproc-product-fields";
+import { PhotoThumb } from "@/components/ui/photo-thumb";
 import ExportExcelModal, {
   ExportColumn,
   ExportScope,
@@ -554,6 +555,7 @@ function FragmentRow({
   const [companies, setCompanies] = useState<string[]>([]);
   const [statusAkhirOptions, setStatusAkhirOptions] = useState<string[]>([]);
   const [brandPhotos, setBrandPhotos] = useState<Record<string, string>>({});
+  const [brandThumbs, setBrandThumbs] = useState<Record<string, string>>({});
   const [brandPhotosError, setBrandPhotosError] = useState("");
 
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(
@@ -602,6 +604,7 @@ function FragmentRow({
         }
         if (active) {
           setBrandPhotos(data?.brandPhotos ?? {});
+          setBrandThumbs(data?.brandThumbs ?? {});
           setBrandPhotosError("");
         }
       } catch (error) {
@@ -1014,10 +1017,13 @@ function FragmentRow({
                                     rel="noopener noreferrer"
                                     aria-label={`Buka foto merek ${it.merek}`}
                                   >
-                                    <img
-                                      src={brandPhotos[normalizeBrandKey(it.merek)]}
+                                    <PhotoThumb
+                                      src={
+                                        brandThumbs[normalizeBrandKey(it.merek)] ??
+                                        brandPhotos[normalizeBrandKey(it.merek)]
+                                      }
                                       alt={`Foto merek ${it.merek}`}
-                                      className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
+                                      className="h-12 w-12 rounded-lg border border-slate-200"
                                     />
                                   </a>
                                 ) : (
