@@ -9,6 +9,7 @@ import {
   type Role,
   type SpecialistCategory,
 } from '@/lib/roles'
+import { categoryKeys } from '@/lib/categories'
 
 type UserRole = Role
 
@@ -107,7 +108,7 @@ export async function POST(req: Request) {
 
     let specialistCategories: SpecialistCategory[] | undefined
     if (role === 'ADMIN_SPECIALIST') {
-      const parsed = parseSpecialistCategories(body?.specialistCategories)
+      const parsed = parseSpecialistCategories(body?.specialistCategories, await categoryKeys(db))
       if (!parsed || parsed.length === 0) {
         return NextResponse.json(
           { error: 'ADMIN_SPECIALIST wajib punya specialistCategories yang valid'},

@@ -84,13 +84,14 @@ export async function PUT(
     const body = await req.json();
     const updateData = { ...body };
     delete updateData._id;
+    delete updateData.feeAdminPersen;
+    delete updateData.feeAdminNominal;
     updateData.updatedAt = new Date().toISOString();
 
-    // Kalkulasi otomatis harga modal, harga tayang, fee admin, dan margin
+    // Kalkulasi otomatis harga modal, harga tayang, dan margin
     if (
       body.hargaProduk !== undefined ||
-      body.hargaModal !== undefined ||
-      body.feeAdminPersen !== undefined
+      body.hargaModal !== undefined
     ) {
       const finalHarga =
         body.hargaProduk !== undefined
@@ -100,20 +101,13 @@ export async function PUT(
         body.hargaModal !== undefined
           ? Number(body.hargaModal) || 0
           : Number(currentProduct.hargaModal) || 0;
-      const finalFeePersen =
-        body.feeAdminPersen !== undefined
-          ? Number(body.feeAdminPersen) || 0
-          : Number(currentProduct.feeAdminPersen) || 0;
-      const feeNominal = Math.round((finalHarga * finalFeePersen) / 100);
       const labaKotor = finalHarga - finalModal;
-      const labaBersih = labaKotor - feeNominal;
+      const labaBersih = labaKotor;
       const persenMargin =
         finalHarga > 0 ? Math.round((labaBersih / finalHarga) * 1000) / 10 : 0;
 
       updateData.hargaProduk = finalHarga;
       updateData.hargaModal = finalModal;
-      updateData.feeAdminPersen = finalFeePersen;
-      updateData.feeAdminNominal = feeNominal;
       updateData.labaKotor = labaKotor;
       updateData.labaBersih = labaBersih;
       updateData.persenMargin = persenMargin;

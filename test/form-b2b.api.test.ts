@@ -11,8 +11,8 @@ jest.doMock('mongodb', () => {
   return { MongoClient }
 })
 
-// Use the manual jest mock for '@/lib/mongodb' (defined at src/lib/__mocks__/mongodb.ts)
-jest.mock('@/lib/mongodb')
+// Mock '@/lib/mongodb' dari test/helpers/mongodb-client-mock.ts
+jest.mock('@/lib/mongodb', () => jest.requireActual('./helpers/mongodb-client-mock'))
 const mockedLib = require('@/lib/mongodb')
 const clientPromise = mockedLib.default
 
@@ -50,10 +50,12 @@ describe('/api/form-b2b (integration style unit tests)', () => {
   })
 
   it('GET counter returns default when prefix/dmy missing', async () => {
-    const req = new Request(new URL('http://localhost/api/form-b2b')) as any
+    // Tanpa prefix & dmy sama sekali, route masuk mode list; counter default
+    // hanya berlaku saat salah satunya kosong.
+    const req = new Request(new URL('http://localhost/api/form-b2b?prefix=B2B')) as any
     const res = await GET_COUNTER(req)
     const json = await res.json()
-    expect(json.counter).toBeDefined()
+    expect(json.counter).toBe('0001')
   })
 
   it('POST rejects invalid payload', async () => {

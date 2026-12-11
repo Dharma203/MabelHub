@@ -3,14 +3,26 @@ import {
   buildRegistryFromMappings,
   findSubCategoryConfig,
 } from '@/lib/katalog-specs'
+import { backupFamily } from '@/lib/roles'
 
 describe('katalog-specs registry dari category-mappings', () => {
-  it('memiliki tepat 4 grup dan total 106 sub-kategori', () => {
+  it('mengizinkan backup lintas sub-grup Elektronik saja', () => {
+    expect(backupFamily('ELEKTRONIK_HOME_USE')).toEqual([
+      'ELEKTRONIK_HOME_USE',
+      'ELEKTRONIK_OFFICE',
+      'ELEKTRONIK_INSTALASI',
+    ])
+    expect(backupFamily('OTHER_PRODUCTS')).toEqual(['OTHER_PRODUCTS'])
+  })
+
+  it('memiliki 6 grup terpakai dan total 106 sub-kategori', () => {
     expect(PRODUCT_SPEC_REGISTRY.map((g) => g.name)).toEqual([
-      'Elektronik',
+      'Elektronik - Home Use',
+      'Elektronik - Office',
+      'Elektronik - Instalasi',
       'Meubelair',
       'Main Product',
-      'Other Product',
+      'Other Products',
     ])
 
     const totalSub = PRODUCT_SPEC_REGISTRY.reduce(
@@ -26,10 +38,10 @@ describe('katalog-specs registry dari category-mappings', () => {
       expect(new Set(ids).size).toBe(ids.length)
     }
 
-    const elektronik = PRODUCT_SPEC_REGISTRY.find((g) => g.id === 'elektronik')
-    expect(elektronik).toBeDefined()
-    expect(elektronik?.subcategories.some((s) => s.id === 'monitor-pc' && s.name === 'Monitor PC')).toBe(true)
-    expect(findSubCategoryConfig('elektronik', 'monitor-pc').name).toBe('Monitor PC')
+    const elektronikOffice = PRODUCT_SPEC_REGISTRY.find((g) => g.id === 'elektronik-office')
+    expect(elektronikOffice).toBeDefined()
+    expect(elektronikOffice?.subcategories.some((s) => s.id === 'monitor-pc' && s.name === 'Monitor PC')).toBe(true)
+    expect(findSubCategoryConfig('elektronik-office', 'monitor-pc').name).toBe('Monitor PC')
   })
 
   it('mengisi informasiUtama dan informasiLainnya non-kosong untuk semua 106 sub-kategori', () => {
@@ -43,16 +55,18 @@ describe('katalog-specs registry dari category-mappings', () => {
 
   it('mengurutkan sub-kategori secara alfabetis dan mendeduplikasi key yang sama', () => {
     const built = buildRegistryFromMappings([
-      { subKategori: 'WEBCAM', group: 'ELEKTRONIK' },
-      { subKategori: 'ACCESS POINT', group: 'ELEKTRONIK' },
-      { subKategori: 'access point', group: 'ELEKTRONIK' },
+      { subKategori: 'WEBCAM', group: 'ELEKTRONIK_HOME_USE' },
+      { subKategori: 'ACCESS POINT', group: 'ELEKTRONIK_INSTALASI' },
+      { subKategori: 'access point', group: 'ELEKTRONIK_INSTALASI' },
       { subKategori: 'SOFA', group: 'MEUBELAIR' },
     ])
 
-    expect(built).toHaveLength(2)
-    expect(built[0].id).toBe('elektronik')
-    expect(built[0].subcategories.map((s) => s.name)).toEqual(['ACCESS POINT', 'WEBCAM'])
-    expect(built[1].id).toBe('meubelair')
-    expect(built[1].subcategories.map((s) => s.name)).toEqual(['SOFA'])
+    expect(built).toHaveLength(3)
+    expect(built[0].id).toBe('elektronik-home-use')
+    expect(built[0].subcategories.map((s) => s.name)).toEqual(['WEBCAM'])
+    expect(built[1].id).toBe('elektronik-instalasi')
+    expect(built[1].subcategories.map((s) => s.name)).toEqual(['ACCESS POINT'])
+    expect(built[2].id).toBe('meubelair')
+    expect(built[2].subcategories.map((s) => s.name)).toEqual(['SOFA'])
   })
 })

@@ -1,15 +1,15 @@
 [
   {
     "subKategori": "Monitor PC",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "LAPTOP/NOTEBOOK",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "DESKTOP PC",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "PC AIO (ALL IN ONE)",
@@ -17,167 +17,167 @@
   },
   {
     "subKategori": "SERVER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "TABLET",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "SMARTPHONE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "SMARTWATCH",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "SMART TV",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "MONITOR",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "PRINTER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "SCANNER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "PROYEKTOR",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "ROUTER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "MODEM",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "ACCESS POINT",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "SWITCH",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "FIREWALL",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "STORAGE DEVICE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "HARD DRIVE EXTERNAL",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "FLASH DRIVE/USB",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "KEYBOARD",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "MOUSE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "HEADSET",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "SPEAKER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "SOUND SYSTEM",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "MICROPHONE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "WEBCAM",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "UPS (UNINTERRUPTIBLE POWER SUPPLY)",
-    "group": "ELEKTRONIK"
+    "group": "OTHER_PRODUCTS"
   },
   {
     "subKategori": "POWER BANK",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "CHARGER ADAPTER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "DOCKING STATION",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "COOLING PAD",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "GRAPHIC TABLET",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "DIGITAL PEN",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "VR HEADSET",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "GAME CONSOLE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "SMART HOME DEVICE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "CCTV CAMERA",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "BARCODE SCANNER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "POS TERMINAL",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "NETWORK CABLE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "HDMI CABLE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "AUDIO CABLE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "POWER CABLE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_INSTALASI"
   },
   {
     "subKategori": "GENSET (GENERATOR SET)",
@@ -221,31 +221,31 @@
   },
   {
     "subKategori": "AIR CONDITIONER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "REFRIGERATOR",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "MICROWAVE OVEN",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "WASHING MACHINE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "VACUUM CLEANER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "ELECTRIC FAN",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "LED LAMP",
-    "group": "ELEKTRONIK"
+    "group": "OTHER_PRODUCTS"
   },
   {
     "subKategori": "VIDEOTRON",
@@ -265,11 +265,11 @@
   },
   {
     "subKategori": "SPEAKER PORTABLE",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "PRINTER SCANNER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_OFFICE"
   },
   {
     "subKategori": "MEJA",
@@ -413,7 +413,7 @@
   },
   {
     "subKategori": "DISPENSER",
-    "group": "ELEKTRONIK"
+    "group": "ELEKTRONIK_HOME_USE"
   },
   {
     "subKategori": "GLASSBOARD",
@@ -421,6 +421,6 @@
   },
   {
     "subKategori": "SMART CLASSROOM",
-    "group" : "MAIN_PRODUCT"
+    "group": "MAIN_PRODUCT"
   }
 ]

@@ -5,7 +5,7 @@ import { GET, POST } from './route'
 import { NextRequest } from 'next/server'
 import clientPromise from '@/lib/mongodb'
 
-jest.mock('@/lib/mongodb')
+jest.mock('@/lib/mongodb', () => jest.requireActual('../../../../test/helpers/mongodb-client-mock'))
 
 describe('POST /api/tracking-broadcast', () => {
   let mockDb: any
@@ -163,13 +163,16 @@ describe('GET /api/tracking-broadcast', () => {
   beforeEach(() => {
     jest.clearAllMocks()
 
+    // Route menjalankan banyak aggregate terpisah; default [] untuk semua,
+    // tes yang butuh data spesifik memakai mockResolvedValueOnce sesuai urutan:
+    // count, pageRows, statusWa, keSalesProvinsi, keSalesPerSales, ...
     mockAggregation = {
-      toArray: jest.fn(),
+      toArray: jest.fn().mockResolvedValue([]),
     }
 
     mockCollection = {
       aggregate: jest.fn().mockReturnValue(mockAggregation),
-      distinct: jest.fn(),
+      distinct: jest.fn().mockResolvedValue([]),
     }
 
     mockDb = {
@@ -211,13 +214,7 @@ describe('GET /api/tracking-broadcast', () => {
   })
 
   it('should filter by single month', async () => {
-    mockAggregation.toArray.mockResolvedValue([
-      { total: 10 },
-      [],
-      [],
-      [],
-      [],
-    ])
+    mockAggregation.toArray.mockResolvedValueOnce([{ total: 10 }])
     mockCollection.distinct.mockResolvedValue([])
 
     const url = new URL('http://localhost/api/tracking-broadcast?bulan=2025-12')
@@ -228,13 +225,7 @@ describe('GET /api/tracking-broadcast', () => {
   })
 
   it('should filter by multiple months', async () => {
-    mockAggregation.toArray.mockResolvedValue([
-      { total: 10 },
-      [],
-      [],
-      [],
-      [],
-    ])
+    mockAggregation.toArray.mockResolvedValueOnce([{ total: 10 }])
     mockCollection.distinct.mockResolvedValue([])
 
     const url = new URL(
@@ -247,13 +238,7 @@ describe('GET /api/tracking-broadcast', () => {
   })
 
   it('should handle date range filtering', async () => {
-    mockAggregation.toArray.mockResolvedValue([
-      { total: 5 },
-      [],
-      [],
-      [],
-      [],
-    ])
+    mockAggregation.toArray.mockResolvedValueOnce([{ total: 5 }])
     mockCollection.distinct.mockResolvedValue([])
 
     const url = new URL(
@@ -266,16 +251,13 @@ describe('GET /api/tracking-broadcast', () => {
   })
 
   it('should return WA status summary', async () => {
-    mockAggregation.toArray.mockResolvedValue([
-      { total: 100 },
-      [],
-      [
-        { _id: 'Terkirim(1C)', count: 30 },
-        { _id: 'Diterima(2C)', count: 20 },
-      ],
-      [],
-      [],
-    ])
+    mockAggregation.toArray
+      .mockResolvedValueOnce([{ total: 100 }]) // count
+      .mockResolvedValueOnce([]) // pageRows
+      .mockResolvedValueOnce([
+        { _id: 'Terkirim (1C)', count: 30 },
+        { _id: 'Diterima (2C)', count: 20 },
+      ]) // statusWa
     mockCollection.distinct.mockResolvedValue([])
 
     const url = new URL('http://localhost/api/tracking-broadcast')
@@ -290,13 +272,7 @@ describe('GET /api/tracking-broadcast', () => {
   })
 
   it('should return summary statistics', async () => {
-    mockAggregation.toArray.mockResolvedValue([
-      { total: 100 },
-      [],
-      [],
-      [],
-      [],
-    ])
+    mockAggregation.toArray.mockResolvedValueOnce([{ total: 100 }])
     mockCollection.distinct.mockResolvedValue([
       'phone1',
       'phone2',

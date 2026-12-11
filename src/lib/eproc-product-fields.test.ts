@@ -1,0 +1,99 @@
+import {
+  normalizeBrandKey,
+  isSwastaKlpd,
+  isValidStatusRing,
+  requestorFieldsForKlpd,
+  subcategoriesForGroup,
+  validateBrandPhotos,
+  validateProductFields,
+} from "@/lib/eproc-product-fields";
+
+describe("e-procurement product fields", () => {
+  it("normalizes brand names for shared photo lookup", () => {
+    expect(normalizeBrandKey("  Acme   Pro ")).toBe("acme pro");
+  });
+
+  it("filters subcategories by selected category", () => {
+    expect(
+      subcategoriesForGroup(
+        [
+          { subKategori: "Laptop", group: "ELEKTRONIK_HOME_USE" },
+          { subKategori: "Printer", group: "ELEKTRONIK_OFFICE" },
+          { subKategori: "PC AIO", group: "MAIN_PRODUCT" },
+        ],
+        "MAIN_PRODUCT",
+      ),
+    ).toEqual(["PC AIO"]);
+  });
+
+  it("detects Swasta KLPD like the plan activity flow", () => {
+    expect(isSwastaKlpd("Swasta")).toBe(true);
+    expect(isSwastaKlpd("Perusahaan Swasta")).toBe(true);
+    expect(isSwastaKlpd("Kementerian X")).toBe(false);
+  });
+
+  it("maps institution and satker to existing request payload fields", () => {
+    expect(
+      requestorFieldsForKlpd("Kementerian X", "Kementerian X", "Satker A"),
+    ).toEqual({ pemohon: "Kementerian X", segmen: "Satker A" });
+    expect(requestorFieldsForKlpd("Swasta", "", "", "PT Contoh")).toEqual({
+      pemohon: "PT Contoh",
+      segmen: "RING 4",
+    });
+  });
+
+  it("allows only RING 4 for Swasta and RING 1-3 otherwise", () => {
+    expect(isValidStatusRing("Swasta", "RING 4")).toBe(true);
+    expect(isValidStatusRing("Swasta", "RING 1")).toBe(false);
+    expect(isValidStatusRing("Kementerian X", "RING 3")).toBe(true);
+    expect(isValidStatusRing("Kementerian X", "RING 4")).toBe(false);
+  });
+
+  it("requires category per active product and one KLPD per request", () => {
+    expect(validateProductFields([{ qty: 1, kategori: "MAIN_PRODUCT" }], "")).toBe(
+      "KLPD wajib diisi.",
+    );
+    expect(validateProductFields([{ qty: 1, kategori: "" }], "Kementerian X")).toContain(
+      "kategori wajib diisi",
+    );
+    expect(
+      validateProductFields([
+        { qty: 0, kategori: "" },
+        { qty: 1, kategori: "MEUBELAIR" },
+      ], "Kementerian X"),
+    ).toBeNull();
+    expect(
+      validateProductFields([
+        { qty: 0, kategori: "" },
+      ]),
+    ).toBeNull();
+  });
+
+  it("accepts one bounded photo per active brand", () => {
+    const result = validateBrandPhotos(
+      { "Acme Pro": "data:image/png;base64,aGVsbG8=" },
+      [{ merek: " acme   pro ", qty: 1 }],
+    );
+    expect(result).toEqual({
+      ok: true,
+      photos: { "acme pro": "data:image/png;base64,aGVsbG8=" },
+    });
+    expect(
+      validateBrandPhotos({ "Other Brand": "data:image/png;base64,aGVsbG8=" }, [
+        { merek: "Acme", qty: 1 },
+      ]),
+    ).toMatchObject({ ok: false });
+  });
+
+  it("accepts stored upload paths when revising a request", () => {
+    expect(
+      validateBrandPhotos(
+        { Acme: "/api/uploads/e-procurement/req-123-acme-456.png" },
+        [{ merek: "Acme", qty: 1 }],
+      ),
+    ).toEqual({
+      ok: true,
+      photos: { acme: "/api/uploads/e-procurement/req-123-acme-456.png" },
+    });
+  });
+});

@@ -787,8 +787,16 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json()
-    const { header, items } = body
+    let body: any
+    try {
+      body = await req.json()
+    } catch {
+      return NextResponse.json(
+        { error: 'Payload tidak valid: body bukan JSON' },
+        { status: 400 },
+      )
+    }
+    const { header, items } = body ?? {}
 
     if (!header || !items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json(

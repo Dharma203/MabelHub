@@ -8,6 +8,7 @@ import {
   toKey,
   type CategoryMappingDoc,
 } from '@/lib/category-mapping'
+import { categoryKeys } from '@/lib/categories'
 
 export async function GET(req: Request) {
   const gate = assertAdminOrSuperadmin(req)
@@ -44,18 +45,20 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => ({}))
     const subKategori = String(body?.subKategori ?? '').trim()
-    const group = parsegroup(body?.group)
+    const group = parsegroup(body?.group, await categoryKeys(db))
     if (!subKategori || !group) {
       return NextResponse.json(
-        {
-          error:
-            'Field wajib: subKategori, group (MEUBELAIR | ELEKTRONIK | MAIN_PRODUCT | OTHER_PRODUCTS)',
-        },
+        { error: 'Field wajib: subKategori, group (kategori yang terdaftar)' },
         { status: 400 },
       )
     }
 
-    const pics = await checkPics(db, group, body?.picUtamaId, body?.picBackupId)
+    const pics = await checkPics(
+      db,
+      group,
+      body?.picUtamaId,
+      body?.picBackupIds ?? body?.picBackupId,
+    )
     if (!pics.ok) {
       return NextResponse.json({ error: pics.error }, { status: 400 })
     }
@@ -67,6 +70,7 @@ export async function POST(req: Request) {
       group,
       picUtamaId: pics.picUtamaId,
       picBackupId: pics.picBackupId,
+      picBackupIds: pics.picBackupIds,
       aktif: true,
       createdAt: now,
       updatedAt: now,
