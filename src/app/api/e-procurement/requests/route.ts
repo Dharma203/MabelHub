@@ -157,6 +157,9 @@ function facetOptions(values: unknown[]): string[] {
   return Array.from(out).sort((a, b) => a.localeCompare(b, "id"));
 }
 
+/** Daftar tidak membawa data foto (Base64 lama bisa ratusan KB per request). */
+const LIST_PROJECTION = { _id: 0, brandPhotos: 0, brandPhotoKeys: 0 } as const;
+
 export async function GET(req: Request) {
   const auth = assertLoggedIn(req);
   if (!auth.ok) {
@@ -228,7 +231,7 @@ export async function GET(req: Request) {
           ])
           .toArray()
       : await col
-          .find(paged, { projection: { _id: 0 } })
+          .find(paged, { projection: LIST_PROJECTION })
           .sort(spec)
           .skip(skip)
           .limit(params.pageSize)
@@ -311,7 +314,7 @@ export async function GET(req: Request) {
       : filter;
 
   const items = await col
-    .find(visible, { projection: { _id: 0 } })
+    .find(visible, { projection: LIST_PROJECTION })
     .sort({ takenAt: -1, createdAt: -1 })
     .limit(500)
     .toArray();

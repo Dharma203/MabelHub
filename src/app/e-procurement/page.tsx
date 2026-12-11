@@ -23,7 +23,7 @@ import {
   validateBrandPhotos,
   validateProductFields,
 } from '@/lib/eproc-product-fields'
-import { PhotoThumb } from '@/components/ui/photo-thumb'
+import { ProductPhotoThumb } from '@/components/ui/product-photo-thumb'
 import {
   preparePhoto,
   uploadPhoto,
@@ -1565,19 +1565,15 @@ export default function EProcurementRequestPage() {
                                   : 'Isi merek terlebih dahulu; satu foto akan dipakai bersama untuk merek yang sama. Foto diperkecil otomatis.'}
                             </p>
                             {full && (
-                              <a
-                                href={full}
-                                target='_blank'
-                                rel='noopener noreferrer'
-                                className='mt-2 inline-flex items-center gap-3 text-xs font-medium text-blue-700 hover:underline'
-                              >
-                                <PhotoThumb
-                                  src={thumb}
-                                  alt={`Foto merek ${it.merek}`}
+                              <div className='mt-2'>
+                                <ProductPhotoThumb
+                                  full={full}
+                                  thumb={thumb}
+                                  alt={`foto merek ${it.merek}`}
                                   className='h-14 w-14 rounded-lg border border-gray-200'
+                                  caption='Preview / buka foto'
                                 />
-                                Preview / buka foto
-                              </a>
+                              </div>
                             )}
                           </>
                         )

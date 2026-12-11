@@ -66,6 +66,19 @@ export function photoView(doc: PhotoDoc) {
   return { brandPhotos, brandThumbs };
 }
 
+/** Seperti photoView, hanya untuk merek barang yang terlihat oleh penampil. */
+export function photoViewForItems(doc: object, items: unknown) {
+  const brands = new Set(
+    (Array.isArray(items) ? (items as Array<{ merek?: string }>) : []).map((it) =>
+      normalizeBrandKey(it.merek ?? ""),
+    ),
+  );
+  const view = photoView(doc as PhotoDoc);
+  const only = (photos: Record<string, string>) =>
+    Object.fromEntries(Object.entries(photos).filter(([brand]) => brands.has(brand)));
+  return { brandPhotos: only(view.brandPhotos), brandThumbs: only(view.brandThumbs) };
+}
+
 type Resolved =
   | {
       ok: true;

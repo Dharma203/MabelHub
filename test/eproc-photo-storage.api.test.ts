@@ -55,7 +55,7 @@ import { POST as upload } from "../src/app/api/uploads/e-procurement/route";
 import { GET as photo } from "../src/app/api/e-procurement/requests/[requestId]/photo/route";
 import { GET as brandPhotos } from "../src/app/api/e-procurement/requests/[requestId]/brand-photos/route";
 import { PUT as revise } from "../src/app/api/e-procurement/requests/[requestId]/route";
-import { POST as create } from "../src/app/api/e-procurement/requests/route";
+import { GET as list, POST as create } from "../src/app/api/e-procurement/requests/route";
 
 const webp = (size = 64) => {
   const bytes = Buffer.alloc(size);
@@ -198,6 +198,13 @@ describe("request dan penyajian foto", () => {
       sharp: "data:image/png;base64,aGVsbG8=",
     });
     expect(json.brandThumbs).toEqual(json.brandPhotos);
+  });
+
+  it("API daftar tidak mengirim data foto apa pun", async () => {
+    await withPhoto();
+    const json = await (await list(get("?mode=all"))).json();
+    expect(json.data).toHaveLength(2);
+    expect(JSON.stringify(json)).not.toMatch(/brandPhoto|base64|e-procurement\/\d{4}/);
   });
 
   it("mengganti foto menghapus object lama; mempertahankan foto tidak menghapus apa pun", async () => {

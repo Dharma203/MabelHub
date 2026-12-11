@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, Fragment, useCallback } from "react";
 
 
 import SearchableSelect from "@/components/ui/SearchableSelect";
+import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
+import { normalizeBrandKey } from "@/lib/eproc-product-fields";
 import HistoryEprocModal from "@/components/modals/HistoryEprocModal";
 import { useSession } from "@/components/session/SessionProvider";
 import { loadXLSX } from "@/lib/xlsx-loader";
@@ -28,6 +30,13 @@ type ProductItem = {
   catatanAdminItem?: string;
   tanggalProses?: string | Date;
   tanggalDone?: string | Date;
+};
+
+type RequestPhotos = {
+  requestId: string;
+  brandPhotos?: Record<string, string>;
+  brandThumbs?: Record<string, string>;
+  failed?: boolean;
 };
 
 type EProcDoc = {
@@ -104,6 +113,8 @@ export default function RekapitulasiEProcurementPage() {
   // details panel
   const [selected, setSelected] = useState<EProcDoc | null>(null);
   const [openItemId, setOpenItemId] = useState<string | null>(null);
+  /** Foto request yang detail barangnya pernah dibuka. */
+  const [photos, setPhotos] = useState<RequestPhotos | null>(null);
 
   // modal tindak lanjut
   const [isLaporModalOpen, setIsLaporModalOpen] = useState(false);
@@ -359,6 +370,47 @@ export default function RekapitulasiEProcurementPage() {
   function onRowClick(r: EProcDoc) {
     setSelected(r);
     setOpenItemId(null);
+  }
+
+  // Foto baru diambil saat detail barang dibuka, sekali per request.
+  const photoRequestId = openItemId ? selected?.requestId : undefined;
+  const loadedPhotoId = photos?.requestId;
+  useEffect(() => {
+    if (!photoRequestId || photoRequestId === loadedPhotoId) return;
+    let active = true;
+    void (async () => {
+      let next: RequestPhotos = { requestId: photoRequestId, failed: true };
+      try {
+        const res = await fetch(
+          `/api/e-procurement/requests/${encodeURIComponent(photoRequestId)}/brand-photos`,
+          { cache: "no-store" },
+        );
+        if (res.ok) next = { ...(await res.json()), requestId: photoRequestId };
+      } catch {
+        // Ditampilkan sebagai "Foto tidak dapat dimuat".
+      }
+      if (active) setPhotos(next);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [photoRequestId, loadedPhotoId]);
+
+  function renderPhoto(merek: string | undefined) {
+    if (!photos || photos.requestId !== selected?.requestId) {
+      return <span className="text-slate-500">Memuat foto...</span>;
+    }
+    if (photos.failed) {
+      return <span className="text-slate-500">Foto tidak dapat dimuat</span>;
+    }
+    const brand = normalizeBrandKey(merek ?? "");
+    return (
+      <ProductPhotoThumb
+        full={photos.brandPhotos?.[brand]}
+        thumb={photos.brandThumbs?.[brand]}
+        alt={`foto produk ${merek ?? ""}`}
+      />
+    );
   }
 
   function toggleItem(id: string) {
@@ -1558,6 +1610,15 @@ export default function RekapitulasiEProcurementPage() {
                                           </div>
                                         </div>
 
+                                        <div className="md:col-span-3">
+                                          <div className="text-md font-bold text-blue-500">
+                                            Foto Produk
+                                          </div>
+                                          <div className="mt-1 pl-2 text-md">
+                                            {renderPhoto(it.merek)}
+                                          </div>
+                                        </div>
+
                                         <div className="md:col-span-3 mt-2 border-t border-black/10 pt-3">
                                           <div className="text-md font-bold text-indigo-600 flex items-center gap-1.5">
                                             <svg
@@ -1691,6 +1752,13 @@ export default function RekapitulasiEProcurementPage() {
                                   <div className="text-black text-sm whitespace-pre-wrap">
                                     {it.spesifikasi || "-"}
                                   </div>
+                                </div>
+
+                                <div className="border-t border-black/10 pt-3">
+                                  <div className="font-bold text-blue-600 mb-1">
+                                    Foto Produk
+                                  </div>
+                                  {renderPhoto(it.merek)}
                                 </div>
 
                                 <div className="grid grid-cols-1 gap-3 border-t border-black/10 pt-3">
