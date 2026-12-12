@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GripVertical, ImagePlus, Trash2, X } from "lucide-react";
+import { GripVertical, ImagePlus, Loader2, Trash2, X } from "lucide-react";
 
 import { ContentCard } from "@/components/metronic/content-card";
 import { DrawerFormRow } from "@/components/metronic/drawer";
@@ -17,8 +17,11 @@ import { MoneyInput } from "@/components/sales-proposal/money-input";
 import { SelectField, toOptions } from "@/components/sales-proposal/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format-rupiah";
+import { catalogThumbUrl } from "@/lib/katalog-photos";
+import { uploadProposalPhoto } from "@/lib/proposal-photo-client";
 import {
   INDENT_DAYS,
   OFFER_OPTIONS,
@@ -27,12 +30,12 @@ import {
   catalogPrice,
   type CatalogInfo,
   type PriceMode,
+  attachmentThumbUrl,
   type ProposalItem,
   type StockStatus,
 } from "@/lib/sales-proposal";
 import { cn } from "@/lib/utils";
 
-const MAX_IMAGE_SIDE = 1200;
 const CUSTOM_INDENT = "custom";
 const INDENT_OPTIONS = [
   ...INDENT_DAYS.map((days) => ({ value: String(days), label: `Indent ±${days} Hari Kerja` })),
@@ -40,22 +43,6 @@ const INDENT_OPTIONS = [
 ];
 // Dua kolom memakai grid 6 yang sama supaya tepi isian sejajar antar baris.
 const COLUMN = "grid min-w-0 grid-cols-6 content-start gap-x-3 gap-y-4 p-4";
-
-/** Diperkecil jadi JPEG maksimal 1200px agar unggahan dan PDF tetap ringan. */
-async function compressImage(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas tidak tersedia");
-  // PNG transparan menjadi hitam di JPEG bila latarnya tidak diisi.
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.8);
-}
 
 function Cell({ className, children }: { className: string; children: React.ReactNode }) {
   return <div className={cn("min-w-0", className)}>{children}</div>;
@@ -78,6 +65,7 @@ export function CartItem({
   onRemove: () => void;
 }) {
   const [imageError, setImageError] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [customIndent, setCustomIndent] = useState(
     () => item.indentHari !== "" && !INDENT_DAYS.includes(item.indentHari),
   );
@@ -94,12 +82,15 @@ export function CartItem({
 
   const addImage = async (file: File | undefined) => {
     if (!file) return;
+    setUploading(true);
     try {
-      const url = await compressImage(file);
+      const attachment = await uploadProposalPhoto(file);
       setImageError("");
-      onChange({ lampiran: [...item.lampiran, { url, caption: "" }] });
-    } catch {
-      setImageError("Gambar tidak bisa dibaca. Pakai file JPG, PNG, atau WebP.");
+      onChange({ lampiran: [...item.lampiran, attachment] });
+    } catch (e) {
+      setImageError(e instanceof Error ? e.message : "Gagal mengunggah gambar.");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -165,10 +156,21 @@ export function CartItem({
           </Cell>
 
           <div className="col-span-6 flex flex-col items-start gap-2">
+            {item.foto ? (
+              <ProductPhotoThumb
+                full={item.foto.url}
+                thumb={catalogThumbUrl(attachmentThumbUrl(item.foto.url))}
+                alt={`foto katalog ${name}`}
+                caption="Foto dari katalog"
+              />
+            ) : null}
             {item.lampiran.map((attachment, i) => (
-              <div key={i} className="flex w-full items-center gap-2">
-                {/* eslint-disable-next-line @next/next/no-img-element -- data URL lokal, tidak perlu optimasi */}
-                <img src={attachment.url} alt="" className="size-9 shrink-0 rounded-md border object-cover" />
+              <div key={i} className="flex w-full items-center gap-3">
+                <ProductPhotoThumb
+                  full={attachment.url}
+                  thumb={attachmentThumbUrl(attachment.url)}
+                  alt={attachment.caption || `gambar ${i + 1} ${name}`}
+                />
                 <Input
                   aria-label={`Caption gambar ${i + 1} ${name}`}
                   placeholder="Caption (Opsional)"
@@ -196,12 +198,17 @@ export function CartItem({
                 {imageError}
               </p>
             ) : null}
-            <Button asChild variant="outline" className="focus-within:ring-2 focus-within:ring-ring">
+            <Button asChild variant="outline" className="focus-within:ring-2 focus-within:ring-ring" aria-disabled={uploading}>
               <label>
-                <ImagePlus className="size-4" aria-hidden />
-                Lampirkan Gambar
+                {uploading ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : (
+                  <ImagePlus className="size-4" aria-hidden />
+                )}
+                {uploading ? "Mengunggah..." : "Lampirkan Gambar"}
                 <input
                   type="file"
+                  disabled={uploading}
                   accept="image/jpeg,image/png,image/webp"
                   className="sr-only"
                   onChange={(e) => {

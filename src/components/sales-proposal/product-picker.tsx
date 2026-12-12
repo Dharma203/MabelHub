@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { ImagePlus, Loader2, Plus, X } from "lucide-react";
 
 import { MoneyInput } from "@/components/sales-proposal/money-input";
 import { DrawerFormRow } from "@/components/metronic/drawer";
@@ -10,10 +10,21 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Input } from "@/components/ui/input";
+import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format-rupiah";
-import { catalogPrice, emptyItem, toCatalogInfo, type PriceMode, type ProposalItem } from "@/lib/sales-proposal";
+import { catalogThumbUrl, isPlaceholderPhoto } from "@/lib/katalog-photos";
+import { uploadProposalPhoto } from "@/lib/proposal-photo-client";
+import {
+  attachmentThumbUrl,
+  catalogPrice,
+  emptyItem,
+  toCatalogInfo,
+  type PriceMode,
+  type ProposalAttachment,
+  type ProposalItem,
+} from "@/lib/sales-proposal";
 
 export type CatalogProduct = {
   _id: string;
@@ -26,6 +37,7 @@ export type CatalogProduct = {
   linkMabel?: string;
   linkArdit?: string;
   satuanProduk?: string;
+  fotoUtama?: string;
 };
 
 export function CatalogPicker({ mode, onAdd }: { mode: PriceMode; onAdd: (product: CatalogProduct) => void }) {
@@ -82,7 +94,14 @@ export function CatalogPicker({ mode, onAdd }: { mode: PriceMode; onAdd: (produc
         <ul className="max-h-96 divide-y divide-border overflow-y-auto">
           {result.items.map((product) => (
             <li key={product._id} className="flex items-center justify-between gap-3 py-2.5 pr-1">
-              <div className="min-w-0">
+              {isPlaceholderPhoto(product.fotoUtama) ? null : (
+                <ProductPhotoThumb
+                  full={product.fotoUtama}
+                  thumb={catalogThumbUrl(product.fotoUtama!)}
+                  alt={`foto ${product.namaProduk}`}
+                />
+              )}
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold">{product.namaProduk}</p>
                   {product.tkdnBmp ? (
@@ -128,7 +147,23 @@ export function ManualProductForm({
   const [fields, setFields] = useState(EMPTY_MANUAL);
   const [harga, setHarga] = useState<number | "">("");
   const [hargaTayang, setHargaTayang] = useState<number | "">("");
+  const [image, setImage] = useState<ProposalAttachment | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState("");
   const [error, setError] = useState("");
+
+  const pickImage = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      setImage(await uploadProposalPhoto(file));
+      setImageError("");
+    } catch (e) {
+      setImageError(e instanceof Error ? e.message : "Gagal mengunggah gambar.");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const setName = (nama: string) => {
     const match = history.find((h) => h.nama.toLowerCase() === nama.toLowerCase());
@@ -144,10 +179,19 @@ export function ManualProductForm({
       return;
     }
     // id kosong diganti oleh halaman saat masuk keranjang.
-    onAdd({ ...emptyItem(""), ...fields, nama: fields.nama.trim(), harga, hargaTayang });
+    onAdd({
+      ...emptyItem(""),
+      ...fields,
+      nama: fields.nama.trim(),
+      harga,
+      hargaTayang,
+      lampiran: image ? [image] : [],
+    });
     setFields(EMPTY_MANUAL);
     setHarga("");
     setHargaTayang("");
+    setImage(null);
+    setImageError("");
     setError("");
   };
 
@@ -208,8 +252,58 @@ export function ManualProductForm({
           placeholder="https://..."
         />
       </DrawerFormRow>
+      <div className="sm:col-span-2">
+        <DrawerFormRow
+          label="Gambar Produk (Opsional)"
+          htmlFor="manual-gambar"
+          error={imageError || undefined}
+        >
+          <div className="flex items-center gap-3">
+            {image ? (
+              <>
+                <ProductPhotoThumb
+                  full={image.url}
+                  thumb={attachmentThumbUrl(image.url)}
+                  alt="Pratinjau gambar produk"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Hapus gambar produk"
+                  title="Hapus gambar"
+                  onClick={() => setImage(null)}
+                >
+                  <X className="size-4" aria-hidden />
+                </Button>
+              </>
+            ) : null}
+            <Button asChild variant="outline" className="focus-within:ring-2 focus-within:ring-ring" aria-disabled={uploading}>
+              <label>
+                {uploading ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : (
+                  <ImagePlus className="size-4" aria-hidden />
+                )}
+                {uploading ? "Mengunggah..." : image ? "Ganti Gambar" : "Pilih Gambar"}
+                <input
+                  id="manual-gambar"
+                  disabled={uploading}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(e) => {
+                    void pickImage(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </Button>
+          </div>
+        </DrawerFormRow>
+      </div>
       {error ? <ErrorNotice message={error} className="sm:col-span-2" /> : null}
-      <Button type="button" variant="outline" onClick={submit} className="sm:col-span-2">
+      <Button type="button" variant="outline" onClick={submit} disabled={uploading} className="sm:col-span-2">
         <Plus className="size-4" aria-hidden />
         Tambah ke Keranjang
       </Button>

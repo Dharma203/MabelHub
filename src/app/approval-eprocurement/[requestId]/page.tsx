@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
 import { Textarea } from "@/components/ui/textarea";
 import { Toast } from "@/components/Toast";
 import { APPROVAL_ROLES } from "@/lib/approval-edit";
@@ -28,6 +29,7 @@ import {
 import { formatRupiah } from "@/lib/format-rupiah";
 import { itemStatusTone, normalizeStatus, statusTone } from "@/lib/e-procurement-status";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
+import { normalizeBrandKey } from "@/lib/eproc-product-fields";
 import { groupQuotationItems } from "@/lib/quotation";
 import { SALES_PROPOSAL_SOURCE, type SalesProposal } from "@/lib/sales-proposal";
 import { formatSegmen } from "@/lib/segmen";
@@ -61,6 +63,7 @@ type Item = {
 type Detail = {
   requestId: string;
   requestor?: string;
+  createdBy?: { role?: string };
   pemohon?: string;
   segmen?: string;
   lokasi?: string;
@@ -76,6 +79,8 @@ type Detail = {
   items?: Item[];
   source?: string;
   usulanSales?: SalesProposal;
+  brandPhotos?: Record<string, string>;
+  brandThumbs?: Record<string, string>;
 };
 
 type DetailResponse = {
@@ -353,6 +358,10 @@ export default function ApprovalEProcurementDetailPage() {
                             key={it.id ?? `${cat.group}-${idx}`}
                             requestId={detail.requestId}
                             item={it}
+                            photo={{
+                              full: detail.brandPhotos?.[normalizeBrandKey(it.merek ?? "")],
+                              thumb: detail.brandThumbs?.[normalizeBrandKey(it.merek ?? "")],
+                            }}
                             onSaved={(saved) =>
                               patchDetail(
                                 (d) => ({ items: d.items?.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)) }),
@@ -403,10 +412,12 @@ const toAmount = (v: number | string | undefined): number | "" => (v === "" || v
 function ItemCard({
   requestId,
   item,
+  photo,
   onSaved,
 }: {
   requestId: string;
   item: Item;
+  photo: { full?: string; thumb?: string };
   onSaved: (saved: Item) => void;
 }) {
   // null = mode baca.
@@ -487,6 +498,16 @@ function ItemCard({
         <ItemField label="Kategori" value={item.kategori?.replace(/_/g, " ")} />
         <ItemField label="Sub kategori" value={item.subKategori} />
         <ItemField label="Spesifikasi" value={item.spesifikasi} />
+        <ItemField
+          label="Foto Produk"
+          value={
+            <ProductPhotoThumb
+              full={photo.full}
+              thumb={photo.thumb}
+              alt={`foto produk ${item.merek ?? ""}`.trim()}
+            />
+          }
+        />
         {draft ? null : (
           <>
             <ItemField label="Pagu Per Item" value={formatRupiah(item.paguPerItem)} />

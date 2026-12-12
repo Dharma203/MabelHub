@@ -3,6 +3,7 @@
  * Murni (tanpa I/O) agar dipakai API, halaman, dan penyusun PDF.
  */
 import { MAX_PAGE_SIZE, MAX_SEARCH_LENGTH, escapeRegex } from "@/lib/contract-query";
+import { catalogPhotoUrl } from "@/lib/katalog-photos";
 import { QUOTATION_COMPANIES, type QuotationCompany, type QuotationLine } from "@/lib/quotation";
 import type { Role } from "@/lib/roles";
 
@@ -170,7 +171,36 @@ export function defaultTerms(): string[] {
 export type PriceMode = "srp" | "partner";
 export type ImagePlacement = "lampiran" | "inline" | "";
 
-export type ProposalAttachment = { url: string; caption: string };
+/**
+ * Gambar produk. Gambar baru ada di storage (S3): `url` penyaji aplikasi, ditambah key objectnya.
+ * `token` hanya ada pada kiriman klien untuk gambar yang baru diunggah.
+ * Usulan lama menyimpan path disk di `url` tanpa key.
+ */
+export type ProposalAttachment = {
+  url: string;
+  caption: string;
+  fotoKey?: string;
+  thumbKey?: string;
+  token?: string;
+};
+
+/** Alamat penyaji gambar usulan; mengecek hak akses lalu mengarahkan ke signed URL. */
+export function proposalPhotoUrl(requestId: string, fotoKey: string, size: "full" | "thumb" = "full"): string {
+  const query = new URLSearchParams({ key: fotoKey, size });
+  return `/api/e-procurement/proposals/${encodeURIComponent(requestId)}/photo?${query}`;
+}
+
+const isProposalPhotoUrl = (url: string) => url.startsWith("/api/e-procurement/proposals/");
+
+/** Thumbnail untuk gambar di storage; gambar lain dipakai apa adanya. */
+export function attachmentThumbUrl(url: string): string {
+  return isProposalPhotoUrl(url) ? url.replace("size=full", "size=thumb") : url;
+}
+
+/** Penyaji yang meneruskan byte gambar, supaya PDF tidak terkena CORS bucket. */
+export function attachmentPdfUrl(url: string): string {
+  return isProposalPhotoUrl(url) ? `${url}&proxy=1` : url;
+}
 
 export type ProposalItem = {
   id: string;
@@ -192,6 +222,8 @@ export type ProposalItem = {
   /** Harga penawaran final per satuan. */
   harga: number;
   lampiran: ProposalAttachment[];
+  /** Foto produk katalog; diisi server dari katalog, bukan dari klien, dan tidak ikut ke PDF. */
+  foto?: ProposalAttachment;
 };
 
 export type ProposalInput = {
@@ -218,7 +250,8 @@ type Actor = { userId: string; fullName: string };
 
 export type SalesProposal = Omit<ProposalInput, "salesUserId" | "noSuratManual"> & {
   noSurat: string;
-  sales: Actor;
+  /** `role` kosong pada usulan lama. */
+  sales: Actor & { role?: string };
   revisi: number;
   createdBy: Actor;
   createdAt: Date;
@@ -226,8 +259,6 @@ export type SalesProposal = Omit<ProposalInput, "salesUserId" | "noSuratManual">
 };
 
 const UPLOADED_IMAGE = /^\/api\/uploads\/e-procurement\/[a-z0-9_-]+\.(?:jpe?g|png|webp)$/i;
-const DATA_IMAGE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
-const MAX_IMAGE_CHARS = Math.ceil((2 * 1024 * 1024 * 4) / 3) + 64;
 const MAX_ITEMS = 100;
 const MAX_ATTACHMENTS = 20;
 
@@ -258,12 +289,18 @@ function parseItem(input: unknown, index: number): Parsed<ProposalItem> {
 
   const lampiran: ProposalAttachment[] = [];
   for (const entry of Array.isArray(raw.lampiran) ? raw.lampiran : []) {
-    const { url, caption } = record(entry);
+    const { url, caption, fotoKey, thumbKey, token } = record(entry);
     const value = text(url);
-    if (!UPLOADED_IMAGE.test(value) && !(value.length <= MAX_IMAGE_CHARS && DATA_IMAGE.test(value))) {
+    const full = text(fotoKey);
+    const thumb = text(thumbKey);
+    if (full || thumb) {
+      if (!full || !thumb) return fail(`${label}: gambar tidak valid, unggah ulang.`);
+      lampiran.push({ url: value, caption: text(caption), fotoKey: full, thumbKey: thumb, ...(text(token) ? { token: text(token) } : {}) });
+    } else if (UPLOADED_IMAGE.test(value)) {
+      lampiran.push({ url: value, caption: text(caption) });
+    } else {
       return fail(`${label}: gambar harus JPG, PNG, atau WebP maksimal 2 MB.`);
     }
-    lampiran.push({ url: value, caption: text(caption) });
   }
 
   const hargaTayang = Number(raw.hargaTayang);
@@ -402,8 +439,10 @@ export function toCatalogProduct(item: ProposalItem, perusahaan: string, created
     lokasiPenyedia: "-",
     dikirimDari: "-",
     sku: `SLS-${now.getTime().toString(36)}-${item.id.slice(-4)}`.toUpperCase(),
-    fotoUtama: item.lampiran[0]?.url ?? "",
-    fotoLainnya: item.lampiran.slice(1).map((l) => l.url),
+    // Gambar di storage didaftarkan lewat key-nya agar disajikan penyaji katalog.
+    fotoUtama: item.lampiran[0]?.fotoKey ? catalogPhotoUrl(item.lampiran[0].fotoKey) : (item.lampiran[0]?.url ?? ""),
+    fotoLainnya: item.lampiran.slice(1).map((l) => (l.fotoKey ? catalogPhotoUrl(l.fotoKey) : l.url)),
+    fotoKeys: item.lampiran.flatMap((l) => (l.fotoKey && l.thumbKey ? [{ fotoKey: l.fotoKey, thumbKey: l.thumbKey }] : [])),
     statusDraf: false,
     sumber: SALES_PROPOSAL_SOURCE,
     createdBy,

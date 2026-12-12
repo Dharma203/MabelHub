@@ -13,6 +13,7 @@ import { loadPdfImage } from "@/lib/load-pdf-image";
 type QuotationRequest = {
   requestId: string;
   requestor?: string;
+  createdBy?: { role?: string };
   pemohon?: string;
   lokasi?: string;
 };
@@ -66,7 +67,7 @@ async function buildLetters(
       requestId: request.requestId,
       pemohon: request.pemohon ?? "",
       lokasi: request.lokasi ?? "",
-      signer: signerFor(company, request.requestor ?? ""),
+      signer: signerFor(company, request.requestor ?? "", request.createdBy?.role),
       lines: group.lines,
       total: group.total,
       kop,

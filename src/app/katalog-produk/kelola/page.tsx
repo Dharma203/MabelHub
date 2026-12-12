@@ -36,6 +36,7 @@ import {
   StockLogItem,
 } from "@/lib/katalog-specs";
 import { exportKatalogToExcel } from "@/lib/katalog-excel-helper";
+import { catalogThumbUrl } from "@/lib/katalog-photos";
 
 interface ProductItem {
   _id: string;
@@ -967,7 +968,7 @@ export default function KelolaKatalogPage() {
                           <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
                             {item.fotoUtama ? (
                               <img
-                                src={item.fotoUtama}
+                                src={catalogThumbUrl(item.fotoUtama)}
                                 alt={item.namaProduk}
                                 className="w-full h-full object-cover"
                               />

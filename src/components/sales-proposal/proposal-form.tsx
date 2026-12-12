@@ -24,6 +24,7 @@ import MultiSelectFilter from "@/components/ui/MultiSelectFilter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format-rupiah";
+import { isPlaceholderPhoto } from "@/lib/katalog-photos";
 import { QUOTATION_COMPANIES } from "@/lib/quotation";
 import { ROLE_LABELS, isRole } from "@/lib/roles";
 import {
@@ -277,6 +278,8 @@ function ProposalForm({ editId = "" }: { editId?: string }) {
           uom: PROPOSAL_UOMS.find((u) => u.toLowerCase() === product.satuanProduk?.toLowerCase()) ?? "",
           harga: price,
           hargaTayang: price || "",
+          // Pratinjau saja; server mengisi foto yang disimpan dari katalog.
+          ...(isPlaceholderPhoto(product.fotoUtama) ? {} : { foto: { url: product.fotoUtama!, caption: "" } }),
         },
       ];
     });
@@ -405,10 +408,10 @@ function ProposalForm({ editId = "" }: { editId?: string }) {
             </p>
           </DrawerFormRow>
           <div className="sm:col-span-2">
-            <DrawerFormRow label="Catatan (View Only)" htmlFor="proposal-catatan">
+            <DrawerFormRow label="Catatan" htmlFor="proposal-catatan">
               <Textarea
                 id="proposal-catatan"
-                readOnly
+                disabled
                 rows={2}
                 value={note}
                 placeholder="Catatan otomatis dari No Request..."

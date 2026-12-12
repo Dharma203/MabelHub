@@ -10,7 +10,13 @@ import { loadPdfFonts } from "@/lib/load-pdf-fonts";
 import { loadPdfImage } from "@/lib/load-pdf-image";
 import { QUOTATION_COMPANIES, quotationFileName, signerFor } from "@/lib/quotation";
 import type { LetterLine } from "@/lib/quotation-pdf";
-import { proposalTotal, toQuotationLine, type ProposalItem, type SalesProposal } from "@/lib/sales-proposal";
+import {
+  attachmentPdfUrl,
+  proposalTotal,
+  toQuotationLine,
+  type ProposalItem,
+  type SalesProposal,
+} from "@/lib/sales-proposal";
 
 type State =
   | { status: "loading" }
@@ -36,7 +42,7 @@ async function buildPdf(requestId: string, proposal: SalesProposal) {
   const toLine = async (item: ProposalItem): Promise<LetterLine> => {
     const images = await Promise.all(
       item.lampiran.map(async ({ url, caption }) => {
-        const image = await loadPdfImage(url);
+        const image = await loadPdfImage(attachmentPdfUrl(url));
         return image ? { ...image, caption } : null;
       }),
     );
@@ -54,7 +60,7 @@ async function buildPdf(requestId: string, proposal: SalesProposal) {
     requestId,
     pemohon: proposal.pemohon,
     lokasi: proposal.lokasi,
-    signer: signerFor(company, proposal.sales.fullName),
+    signer: signerFor(company, proposal.sales.fullName, proposal.sales.role),
     lines: await linesFor("utama"),
     alternativeLines: await linesFor("alternatif"),
     total: proposalTotal(proposal.items),

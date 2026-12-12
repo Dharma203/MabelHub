@@ -2,9 +2,10 @@ import { ObjectId, type Db } from "mongodb";
 
 import { clampPage, totalPagesOf } from "@/lib/contract-query";
 import { canViewRequest, ownerFilter } from "@/lib/eproc-access";
-import { persistBrandPhotos } from "@/lib/eproc-brand-photo-storage";
 import { QUOTATION_COMPANIES, formatLetterNumber } from "@/lib/quotation";
 import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
+import type { PhotoKeys } from "@/lib/eproc-photos";
+import { findProposalPhotoKey, resolveProposalPhotos, withCatalogPhotos } from "@/lib/sales-proposal-photos";
 import {
   PROPOSAL_SEGMENTS,
   SALES_PROPOSAL_SOURCE,
@@ -198,6 +199,22 @@ async function findCatalogPrices(db: Db, items: readonly ProposalItem[]) {
   return prices;
 }
 
+/** Foto utama produk katalog (yang di storage) per produkId. */
+async function findCatalogPhotos(db: Db, items: readonly ProposalItem[]) {
+  const ids = items.flatMap((it) => (it.produkId && ObjectId.isValid(it.produkId) ? [new ObjectId(it.produkId)] : []));
+  const photos = new Map<string, PhotoKeys>();
+  if (ids.length === 0) return photos;
+  const products = await db
+    .collection("katalog_produk")
+    .find({ _id: { $in: ids } }, { projection: { _id: 1, fotoKeys: 1 } })
+    .toArray();
+  for (const p of products) {
+    const first = (p.fotoKeys as PhotoKeys[] | undefined)?.[0];
+    if (first) photos.set(String(p._id), { fotoKey: first.fotoKey, thumbKey: first.thumbKey });
+  }
+  return photos;
+}
+
 export async function getProposalDetail(db: Db, session: Session, requestId: string) {
   const doc = await db.collection<RequestDoc>(REQUESTS).findOne({ requestId });
   if (!doc) return fail(404, "Request tidak ditemukan");
@@ -222,20 +239,20 @@ export async function getProposalDetail(db: Db, session: Session, requestId: str
   };
 }
 
-/** Gambar baru (data URL) ditulis ke disk; yang sudah terunggah dibiarkan. */
-async function persistAttachments(items: ProposalItem[], requestId: string): Promise<ProposalItem[]> {
-  const result: ProposalItem[] = [];
-  for (const item of items) {
-    const saved = await persistBrandPhotos(
-      Object.fromEntries(item.lampiran.map((l, i) => [`${item.id}-${i}`, l.url])),
-      requestId,
-    );
-    result.push({
-      ...item,
-      lampiran: item.lampiran.map((l, i) => ({ ...l, url: saved[`${item.id}-${i}`] })),
-    });
-  }
-  return result;
+/**
+ * Key object gambar untuk disajikan. Gambar produk tidak sensitif dan juga dipakai di katalog,
+ * jadi cukup login; key harus milik usulan tersebut.
+ */
+export async function getProposalPhotoObjectKey(
+  db: Db,
+  requestId: string,
+  fotoKey: string,
+  size: "full" | "thumb",
+): Promise<string | null> {
+  const doc = await db
+    .collection<RequestDoc>(REQUESTS)
+    .findOne({ requestId }, { projection: { _id: 0, "usulanSales.items.lampiran": 1, "usulanSales.items.foto": 1 } });
+  return findProposalPhotoKey(doc?.usulanSales?.items ?? [], fotoKey, size);
 }
 
 async function nextSalesRequestId(db: Db, sales: UserLite, input: ProposalInput) {
@@ -316,7 +333,10 @@ export async function saveProposal(
   if (priceError) return fail(400, priceError);
 
   const rid = requestId ?? (await nextSalesRequestId(db, sales, input));
-  const items = await persistAttachments(input.items, rid);
+  const withFoto = withCatalogPhotos(input.items, await findCatalogPhotos(db, input.items));
+  const photos = resolveProposalPhotos(withFoto, rid, session.userId, previous?.items ?? []);
+  if (!photos.ok) return fail(400, photos.error);
+  const items = photos.items;
 
   const company = QUOTATION_COMPANIES.find((c) => c.key === input.perusahaan)!;
   const { salesUserId: _picked, noSuratManual, ...fields } = input;
@@ -336,7 +356,7 @@ export async function saveProposal(
     ...fields,
     items,
     noSurat,
-    sales: { userId: sales.userId, fullName: sales.fullName },
+    sales: { userId: sales.userId, fullName: sales.fullName, role: sales.role },
     revisi: previous ? previous.revisi + 1 : 0,
     createdBy: previous?.createdBy ?? actor,
     createdAt: previous?.createdAt ?? now,

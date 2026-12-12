@@ -9,11 +9,12 @@ import { ProposalPreview } from "@/components/sales-proposal/proposal-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice } from "@/components/ui/error-notice";
+import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtDate } from "@/lib/format-date";
 import { formatRupiah } from "@/lib/format-rupiah";
 import { QUOTATION_COMPANIES } from "@/lib/quotation";
-import { proposalTotal, toQuotationLine, type SalesProposal } from "@/lib/sales-proposal";
+import { attachmentThumbUrl, proposalTotal, toQuotationLine, type SalesProposal } from "@/lib/sales-proposal";
 
 /**
  * Ringkasan usulan sales. Hanya baca, kecuali `onSaved` diberikan (halaman
@@ -147,6 +148,18 @@ export function ProposalSummary({
                       <Badge variant="secondary" size="sm">
                         Alternatif
                       </Badge>
+                    ) : null}
+                    {item.lampiran.length > 0 || item.foto ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {[...(item.foto ? [item.foto] : []), ...item.lampiran].map((image, i) => (
+                          <ProductPhotoThumb
+                            key={i}
+                            full={image.url}
+                            thumb={attachmentThumbUrl(image.url)}
+                            alt={image.caption || `gambar ${item.nama} ${i + 1}`}
+                          />
+                        ))}
+                      </div>
                     ) : null}
                   </TableCell>
                   <TableCell className="tabular-nums">

@@ -23,7 +23,7 @@ export function PageHeader({
   description?: ReactNode;
   breadcrumbs?: Crumb[];
   actions?: ReactNode;
-  /** Bila diisi, tombol "Kembali" tampil di atas judul. */
+  /** Bila diisi, tombol "Kembali" tampil di antara breadcrumb dan judul. */
   backHref?: string;
   className?: string;
 }) {
@@ -31,7 +31,7 @@ export function PageHeader({
     <header className={cn("flex flex-wrap items-end justify-between gap-4", className)}>
       <div className="min-w-0">
         {breadcrumbs && breadcrumbs.length > 0 ? (
-          <nav aria-label="Breadcrumb" className="mb-1.5">
+          <nav aria-label="Breadcrumb" className={backHref ? "mb-3" : "mb-1.5"}>
             <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
               {breadcrumbs.map((crumb, index) => (
                 <li key={`${crumb.label}-${index}`} className="flex items-center gap-1.5">
