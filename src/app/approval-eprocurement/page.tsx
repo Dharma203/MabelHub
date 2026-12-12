@@ -10,16 +10,18 @@ import { DateRangeFilterField, MultiFilterField } from "@/components/data-grid/f
 import { ContentCard } from "@/components/metronic/content-card";
 import { PageHeader } from "@/components/metronic/page-header";
 import { useSession } from "@/components/session/SessionProvider";
+import { Badge } from "@/components/ui/badge";
 import { DataPagination } from "@/components/ui/data-pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useFilterState } from "@/hooks/use-filter-state";
 import { categoryProgress } from "@/lib/e-procurement-approval";
-import { DEFAULT_SORT, type SortKey } from "@/lib/e-procurement-query";
+import { DEFAULT_SORT, TIPE_OPTIONS, type SortKey } from "@/lib/e-procurement-query";
 import { LIST_STATUSES, normalizeStatus, statusTone } from "@/lib/e-procurement-status";
 import { appendFilterParams } from "@/lib/filter-state";
 import { fmtDate } from "@/lib/format-date";
+import { SALES_PROPOSAL_SOURCE, type SalesProposal } from "@/lib/sales-proposal";
 
 type ApprovalRow = {
   requestId: string;
@@ -30,7 +32,9 @@ type ApprovalRow = {
   tanggalSubmit: string;
   statusUsulan?: string | null;
   categoryStatuses?: Record<string, string>;
-  items?: { merek?: string; qty?: number | string }[];
+  items?: { qty?: number | string }[];
+  source?: string;
+  usulanSales?: SalesProposal;
 };
 
 type Pagination = { page: number; pageSize: number; total: number; totalPages: number };
@@ -46,6 +50,7 @@ type ListResponse = {
 type FilterState = {
   q: string;
   status: string[];
+  tipe: string[];
   pemohon: string[];
   requestor: string[];
   lokasi: string[];
@@ -60,6 +65,7 @@ const EMPTY_OPTIONS: FacetOptions = { pemohon: [], requestor: [], lokasi: [] };
 const EMPTY_FILTERS: FilterState = {
   q: "",
   status: [],
+  tipe: [],
   pemohon: [],
   requestor: [],
   lokasi: [],
@@ -69,16 +75,20 @@ const EMPTY_FILTERS: FilterState = {
 
 const detailHref = (requestId: string) => `/approval-eprocurement/${encodeURIComponent(requestId)}`;
 
+/** Usulan tanpa request tidak punya `items`; barangnya ada di usulan sales. */
+const rowItems = (row: ApprovalRow): NonNullable<ApprovalRow["items"]> =>
+  row.items?.length ? row.items : (row.usulanSales?.items ?? []);
+
 /** Kolom tanpa `sortKey` tidak bisa diurutkan (nilainya tidak didukung API). */
 const COLUMNS: DataGridColumn<ApprovalRow, SortKey>[] = [
   {
     id: "request",
     title: "Request",
-    width: 190,
+    width: 170,
     sortKey: "requestId",
     cellClassName: "truncate font-semibold",
     cell: (row) => (
-      <Link href={detailHref(row.requestId)} className="hover:underline">
+      <Link href={detailHref(row.requestId)} className="hover:underline" title={row.requestId}>
         {row.requestId}
       </Link>
     ),
@@ -86,7 +96,7 @@ const COLUMNS: DataGridColumn<ApprovalRow, SortKey>[] = [
   {
     id: "requestor",
     title: "Requestor",
-    width: 150,
+    width: 110,
     sortKey: "requestor",
     cell: (row) => (
       <>
@@ -96,37 +106,43 @@ const COLUMNS: DataGridColumn<ApprovalRow, SortKey>[] = [
     ),
   },
   {
+    id: "tipe",
+    title: "Tipe",
+    width: 90,
+    cell: (row) => (
+      <Badge variant={row.usulanSales ? "info" : "secondary"} appearance="light" size="sm">
+        {row.usulanSales ? "Usulan Sales" : "Request"}
+      </Badge>
+    ),
+  },
+  {
     id: "lokasi",
     title: "Lokasi",
-    width: 130,
+    width: 140,
     sortKey: "lokasi",
     cellClassName: "truncate",
-    cell: (row) => row.lokasi || "-",
+    cell: (row) => <span title={row.lokasi}>{row.lokasi || "-"}</span>,
   },
   {
     id: "barang",
     title: "Barang",
-    width: 220,
-    cellClassName: "truncate",
-    cell: (row) => {
-      const first = row.items?.[0]?.merek;
-      if (!first) return "-";
-      const extra = (row.items?.length ?? 0) - 1;
-      return extra > 0 ? `${first} +${extra} lainnya` : first;
-    },
+    width: 65,
+    align: "right",
+    cellClassName: "tabular-nums",
+    cell: (row) => rowItems(row).length,
   },
   {
     id: "qty",
     title: "QTY",
-    width: 90,
+    width: 60,
     align: "right",
     cellClassName: "tabular-nums",
-    cell: (row) => (row.items ?? []).reduce((sum, it) => sum + (Number(it.qty) || 0), 0),
+    cell: (row) => rowItems(row).reduce((sum, it) => sum + (Number(it.qty) || 0), 0),
   },
   {
     id: "progres",
     title: "Progres kategori",
-    width: 150,
+    width: 115,
     cell: (row) => {
       const progress = categoryProgress(row.categoryStatuses ?? {});
       if (progress.total === 0) return <span className="text-muted-foreground">-</span>;
@@ -145,16 +161,20 @@ const COLUMNS: DataGridColumn<ApprovalRow, SortKey>[] = [
   {
     id: "status",
     title: "Status",
-    width: 95,
+    width: 75,
     sortKey: "statusUsulan",
-    cell: (row) => (
-      <StatusBadge tone={statusTone(row.statusUsulan)}>{normalizeStatus(row.statusUsulan)}</StatusBadge>
-    ),
+    // Usulan tanpa request tidak masuk antrean Admin, jadi tidak punya status.
+    cell: (row) =>
+      row.source === SALES_PROPOSAL_SOURCE ? (
+        <span className="text-muted-foreground">-</span>
+      ) : (
+        <StatusBadge tone={statusTone(row.statusUsulan)}>{normalizeStatus(row.statusUsulan)}</StatusBadge>
+      ),
   },
   {
     id: "tanggal",
     title: "Tanggal masuk",
-    width: 145,
+    width: 110,
     sortKey: "tanggalSubmit",
     cellClassName: "tabular-nums",
     cell: (row) => fmtDate(row.tanggalSubmit),
@@ -192,6 +212,7 @@ export default function ApprovalEProcurementPage() {
     const controller = new AbortController();
     const params = new URLSearchParams({
       paginated: "1",
+      includeProposals: "1",
       page: String(page),
       pageSize: String(pageSize),
       sort: sort.key,
@@ -256,7 +277,7 @@ export default function ApprovalEProcurementPage() {
       <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-6 sm:px-6">
         <PageHeader
           title="Approval E-Procurement"
-          description="Daftar request beserta progres setiap kategori barang."
+          description="Daftar request beserta progres setiap kategori barang, termasuk usulan sales."
         />
 
         <ContentCard>
@@ -275,6 +296,12 @@ export default function ApprovalEProcurementPage() {
               options={LIST_STATUSES}
               value={draft.status}
               onChange={(v) => setFilter("status", v)}
+            />
+            <MultiFilterField
+              label="Tipe"
+              options={TIPE_OPTIONS}
+              value={draft.tipe}
+              onChange={(v) => setFilter("tipe", v)}
             />
             <MultiFilterField
               label="Pemohon"
@@ -321,7 +348,7 @@ export default function ApprovalEProcurementPage() {
             loading={loading}
             empty={error ? null : <EmptyState title="Tidak ada request" description="Coba ubah kata kunci atau filter." />}
             rowAction={{
-              width: 52,
+              width: 44,
               cell: (row) => (
                 <Link
                   href={detailHref(row.requestId)}

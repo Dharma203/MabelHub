@@ -179,6 +179,12 @@ export const MENU_SECTIONS: MenuSection[] = [
         roles: ['SUPERADMIN', 'ADMIN', 'ADMIN_SPECIALIST', 'LEADER', 'SALES'],
       },
       {
+        label: 'Usulan Sales',
+        href: '/usulan-sales',
+        icon: 'FileText',
+        roles: ['SUPERADMIN', 'ADMIN', 'ADMIN_SALES', 'LEADER', 'SALES'],
+      },
+      {
         label: 'Request E-Procurement',
         href: '/e-procurement-response',
         icon: 'ClipboardList',
@@ -333,6 +339,12 @@ export const MENU_SECTIONS: MenuSection[] = [
         label: 'Mapping Admin Spesialisasi',
         href: '/mapping-admin-spesialisasi',
         icon: 'UserCog',
+        roles: ['SUPERADMIN'],
+      },
+      {
+        label: 'Settings',
+        href: '/settings',
+        icon: 'SlidersHorizontal',
         roles: ['SUPERADMIN'],
       },
     ],

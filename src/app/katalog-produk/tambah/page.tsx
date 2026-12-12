@@ -377,6 +377,9 @@ function TambahProdukContent() {
   const [hargaProduk, setHargaProduk] = useState<string>("");
 
   const [hargaModal, setHargaModal] = useState<string>("");
+  const [hargaPartner, setHargaPartner] = useState<string>("");
+  const [linkMabel, setLinkMabel] = useState("");
+  const [linkArdit, setLinkArdit] = useState("");
 
   const [grosirList, setGrosirList] = useState<GrosirItem[]>([]);
 
@@ -665,6 +668,9 @@ function TambahProdukContent() {
           setHargaProduk(p.hargaProduk ? String(p.hargaProduk) : "");
 
           setHargaModal(p.hargaModal !== undefined ? String(p.hargaModal) : "");
+          setHargaPartner(p.hargaPartner ? String(p.hargaPartner) : "");
+          setLinkMabel(p.linkMabel || "");
+          setLinkArdit(p.linkArdit || "");
 
           setJumlahStok(p.jumlahStok !== undefined ? String(p.jumlahStok) : "");
 
@@ -1667,6 +1673,9 @@ function TambahProdukContent() {
         hargaProduk: hargaNumber,
 
         hargaModal: modalNumber,
+        hargaPartner: parseFloat(hargaPartner) || 0,
+        linkMabel: linkMabel.trim(),
+        linkArdit: linkArdit.trim(),
 
         labaKotor,
 
@@ -4127,6 +4136,40 @@ function TambahProdukContent() {
                       />
                     </div>
                   </div>
+                </div>
+
+                {/* Dipakai halaman Usulan Sales */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <label className="space-y-1.5">
+                    <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Harga Partner</span>
+                    <input
+                      type="number"
+                      placeholder="Batas bawah harga usulan sales"
+                      value={hargaPartner}
+                      onChange={(e) => setHargaPartner(e.target.value)}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#1D80D9] focus:ring-2 focus:ring-[#1D80D9]/20"
+                    />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Link Produk Mabel</span>
+                    <input
+                      type="url"
+                      placeholder="https://..."
+                      value={linkMabel}
+                      onChange={(e) => setLinkMabel(e.target.value)}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#1D80D9] focus:ring-2 focus:ring-[#1D80D9]/20"
+                    />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Link Produk Ardit</span>
+                    <input
+                      type="url"
+                      placeholder="https://..."
+                      value={linkArdit}
+                      onChange={(e) => setLinkArdit(e.target.value)}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#1D80D9] focus:ring-2 focus:ring-[#1D80D9]/20"
+                    />
+                  </label>
                 </div>
 
                 {/* ── LIVE KALKULATOR PROFIT & MARGIN OTOMATIS (TERLIHAT DI CRM) ── */}

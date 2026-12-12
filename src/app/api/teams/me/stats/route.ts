@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
+import { EXCLUDE_SALES_PROPOSAL } from "@/lib/sales-proposal";
 
 export async function GET(req: Request) {
   const auth = assertLoggedIn(req);
@@ -32,9 +33,11 @@ export async function GET(req: Request) {
       "assignedTo.userId": { $in: memberIds },
     }),
     db.collection("eproc_requests").countDocuments({
+      ...EXCLUDE_SALES_PROPOSAL,
       "assignedTo.userId": { $in: memberIds },
     }),
     db.collection("eproc_requests").countDocuments({
+      ...EXCLUDE_SALES_PROPOSAL,
       "assignedTo.userId": { $in: memberIds },
       takenByAdminId: { $ne: null },
     }),

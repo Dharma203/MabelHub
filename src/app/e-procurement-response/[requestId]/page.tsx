@@ -214,8 +214,28 @@ export default function EProcurementDetailPage() {
 
   useEffect(() => {
     if (sessionLoading || !user) return;
-    void load();
-  }, [sessionLoading, user, load]);
+    const url = new URL(window.location.href);
+    if (user.role !== "ADMIN_SPECIALIST" || url.searchParams.get("open") !== "1") {
+      void load();
+      return;
+    }
+    // Datang dari tombol di email. Parameter dibuang agar muat ulang tidak membuka lagi.
+    url.searchParams.delete("open");
+    window.history.replaceState(window.history.state, "", url);
+    void (async () => {
+      try {
+        const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(requestId)}/open`, {
+          method: "POST",
+          credentials: "include",
+        });
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) setError(json.error ?? "Gagal membuka request");
+      } catch {
+        setError("Gagal membuka request");
+      }
+      await load();
+    })();
+  }, [sessionLoading, user, load, requestId]);
 
   useEffect(() => {
     if (sessionLoading || !user) return;

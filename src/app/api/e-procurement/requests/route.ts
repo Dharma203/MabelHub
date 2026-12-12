@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { ObjectId, type Filter } from "mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
@@ -14,6 +14,8 @@ import {
 import { specialistScope } from "@/lib/specialist-scope";
 import { ownerFilter } from "@/lib/eproc-access";
 import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
+import { EXCLUDE_SALES_PROPOSAL } from "@/lib/sales-proposal";
+import { notifyNewRequest } from "@/lib/eproc-email";
 
 const NO_STORE = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -51,6 +53,8 @@ type EProcDoc = {
   requestId: string;
   requestor: string;
   pemohon: string;
+  klpd?: string;
+  statusRing?: string;
   lokasi: string;
   segmen: Segment;
   deadlineUsulan: string;
@@ -175,7 +179,13 @@ export async function GET(req: Request) {
   const col = db.collection<EProcDoc>("eproc_requests");
   // Sales hanya melihat miliknya, Leader hanya timnya; null = role tidak dibatasi per pemilik.
   const owned = await ownerFilter(db, auth.session);
-  const filter: any = {};
+  // Dokumen usulan sales hanya ikut bila diminta halaman approval; antrean Admin tidak memuatnya.
+  const proposalScope =
+    searchParams.get("includeProposals") === "1" &&
+    ["SUPERADMIN", "ADMIN"].includes(auth.session.role)
+      ? {}
+      : EXCLUDE_SALES_PROPOSAL;
+  const filter: any = { ...proposalScope };
   if (validStatusUsulan.includes(statusUsulan)) {
     filter.statusUsulan = { $regex: `^${statusUsulan}$`, $options: "i" }; // case-insensitive
   }
@@ -232,9 +242,9 @@ export async function GET(req: Request) {
 
     // Opsi filter diambil dari seluruh antrean (bukan hasil filter aktif) supaya
     // pengguna bisa menambah nilai lain tanpa menghapus pilihannya sendiri.
-    const facetBase = owned
-      ? { $and: [buildEProcScope(scope.subKategori), owned] }
-      : buildEProcScope(scope.subKategori);
+    const facetBase = {
+      $and: [proposalScope, buildEProcScope(scope.subKategori), owned ?? {}],
+    };
     const facets = await Promise.all(
       FACET_FIELDS.map((field) => col.distinct(field, facetBase)),
     );
@@ -354,6 +364,8 @@ export async function POST(req: Request) {
   const deadlineUsulan = String(header.deadline ?? "").trim();
   const lokasi = String(header.lokasi ?? "").trim();
   const catatan = String(header.catatanHeader ?? "").trim();
+  const klpd = String(header.klpd ?? "").trim();
+  const statusRing = String(header.statusRing ?? "").trim();
 
   // ✅ assignee input (opsional)
   const assignedToUserIdRaw =
@@ -461,6 +473,8 @@ export async function POST(req: Request) {
     requestId,
     requestor,
     pemohon,
+    klpd,
+    statusRing,
     lokasi,
     statusUsulan: "masuk",
     segmen,
@@ -488,5 +502,9 @@ export async function POST(req: Request) {
   };
 
   await db.collection<EProcDoc>("eproc_requests").insertOne(doc);
+  // Email dikirim setelah respons; kegagalannya tidak membatalkan request.
+  after(() =>
+    notifyNewRequest(db, doc).catch((e) => console.error("Gagal memproses email request baru", e)),
+  );
   return NextResponse.json({ data: doc }, { status: 201 });
 }

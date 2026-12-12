@@ -101,6 +101,28 @@ export const EXCEL_KATALOG_COLUMNS: ExcelKatalogColumn[] = [
     sample2: 950000,
   },
   {
+    key: "hargaPartner",
+    header: "Harga Partner (Rp)",
+    width: 20,
+    type: "number",
+    sample1: 1700000,
+    sample2: 850000,
+  },
+  {
+    key: "linkMabel",
+    header: "Link Produk Mabel",
+    width: 30,
+    sample1: "",
+    sample2: "",
+  },
+  {
+    key: "linkArdit",
+    header: "Link Produk Ardit",
+    width: 30,
+    sample1: "",
+    sample2: "",
+  },
+  {
     key: "persenPajak",
     header: "PPN (%)",
     width: 12,
@@ -394,6 +416,9 @@ export interface ParsedProductItem {
   merek: string;
   sku: string;
   hargaProduk: number;
+  hargaPartner: number;
+  linkMabel: string;
+  linkArdit: string;
   persenPajak: number;
   hargaSetelahPajak: number;
   jumlahStok: number;
@@ -496,6 +521,9 @@ export async function parseKatalogExcelFile(file: File): Promise<ParseExcelResul
     const sku = cleanString(getVal("sku", "kodeproduk", "kodesku"));
     const hargaProduk = parseNumber(getVal("hargaprodukrp", "hargaproduk", "harga", "price"));
     const persenPajak = parseNumber(getVal("ppn", "persenpajak", "pajak"), 0);
+    const hargaPartner = parseNumber(getVal("hargapartnerrp", "hargapartner", "partner"));
+    const linkMabel = cleanString(getVal("linkprodukmabel", "linkmabel"));
+    const linkArdit = cleanString(getVal("linkprodukardit", "linkardit"));
     const jumlahStok = parseNumber(getVal("jumlahstok", "stok", "stock", "qty"), 0);
     const satuanProduk = cleanString(getVal("satuanproduk", "satuan", "unit")) || "Unit";
     const nilaiTkdn = parseNumber(getVal("nilaitkdn", "tkdn"));
@@ -546,6 +574,9 @@ export async function parseKatalogExcelFile(file: File): Promise<ParseExcelResul
       merek,
       sku: sku || `MBL-${Date.now().toString().slice(-6)}-${index + 1}`,
       hargaProduk,
+      hargaPartner,
+      linkMabel,
+      linkArdit,
       persenPajak,
       hargaSetelahPajak,
       jumlahStok,
@@ -618,6 +649,9 @@ export function exportKatalogToExcel(
     { header: "Merek", width: 18, key: "merek", align: "left", isMoney: false },
     { header: "Jenis Produk", width: 14, key: "jenisProduk", align: "center", isMoney: false },
     { header: "Harga Dasar (Rp)", width: 18, key: "hargaProduk", align: "right", isMoney: true },
+    { header: "Harga Partner (Rp)", width: 18, key: "hargaPartner", align: "right", isMoney: true },
+    { header: "Link Produk Mabel", width: 30, key: "linkMabel", align: "left", isMoney: false },
+    { header: "Link Produk Ardit", width: 30, key: "linkArdit", align: "left", isMoney: false },
     { header: "PPN (%)", width: 10, key: "persenPajak", align: "right", isMoney: false },
     { header: "Harga Tayang (Rp)", width: 20, key: "hargaSetelahPajak", align: "right", isMoney: true },
     { header: "Stok", width: 10, key: "jumlahStok", align: "right", isMoney: false },
@@ -667,6 +701,8 @@ export function exportKatalogToExcel(
         val = item.noHpPic || item.noHpPicPenyedia || "-";
       } else if (col.key === "hargaProduk") {
         val = Number(item.hargaProduk) || 0;
+      } else if (col.key === "hargaPartner") {
+        val = Number(item.hargaPartner) || 0;
       } else if (col.key === "persenPajak") {
         val = Number(item.persenPajak) || 0;
       } else if (col.key === "jumlahStok") {

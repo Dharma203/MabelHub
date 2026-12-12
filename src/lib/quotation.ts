@@ -13,6 +13,12 @@ export type QuotationCompany = {
   kopPath: string;
   /** null: nama diambil dari requestor. */
   signer: Signer | null;
+  /** Gambar di folder public; surat tanpa footer/watermark bila tidak diisi. */
+  footerPath?: string;
+  watermarkPath?: string;
+  /** Kalimat penutup khusus; default dipakai bila tidak diisi. */
+  closing?: string;
+  tableColor?: [number, number, number];
 };
 
 export const QUOTATION_COMPANIES: readonly QuotationCompany[] = [
@@ -78,6 +84,13 @@ export type QuotationLine = {
   qty: number;
   price: number;
   subtotal: number;
+  /** Default "unit". */
+  unit?: string;
+  /** Default "Ready". */
+  status?: string;
+  tkdn?: string;
+  link?: string;
+  listPrice?: number;
 };
 
 export type QuotationGroup = {

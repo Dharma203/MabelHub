@@ -87,6 +87,9 @@ export async function PUT(
     delete updateData.feeAdminPersen;
     delete updateData.feeAdminNominal;
     updateData.updatedAt = new Date().toISOString();
+    if (body.hargaPartner !== undefined) {
+      updateData.hargaPartner = Number(body.hargaPartner) || 0;
+    }
 
     // Kalkulasi otomatis harga modal, harga tayang, dan margin
     if (

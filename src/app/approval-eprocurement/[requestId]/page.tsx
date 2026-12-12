@@ -9,6 +9,7 @@ import { useSession } from "@/components/session/SessionProvider";
 import { ContentCard } from "@/components/metronic/content-card";
 import { PageHeader } from "@/components/metronic/page-header";
 import { QuotationDialog } from "@/components/quotation/quotation-dialog";
+import { ProposalSummary } from "@/components/sales-proposal/proposal-summary";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
@@ -22,6 +23,7 @@ import { formatRupiah } from "@/lib/format-rupiah";
 import { normalizeStatus, statusTone } from "@/lib/e-procurement-status";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
 import { groupQuotationItems } from "@/lib/quotation";
+import { SALES_PROPOSAL_SOURCE, type SalesProposal } from "@/lib/sales-proposal";
 import { formatSegmen } from "@/lib/segmen";
 
 type Claim = {
@@ -65,6 +67,8 @@ type Detail = {
   categoryStatuses?: Record<string, string>;
   claims?: Claim[];
   items?: Item[];
+  source?: string;
+  usulanSales?: SalesProposal;
 };
 
 type DetailResponse = {
@@ -192,16 +196,21 @@ export default function ApprovalEProcurementDetailPage() {
   }
 
   const progress = categoryProgress(detail.categoryStatuses ?? {});
+  // Usulan tanpa request: tidak ada barang yang dikerjakan Admin.
+  const proposalOnly = detail.source === SALES_PROPOSAL_SOURCE;
 
   return (
     <div className="min-h-screen bg-blue-50">
       <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-6 sm:px-6">
         <PageHeader
           title="Detail Request"
-          description="Progres setiap kategori barang pada request ini."
+          description={
+            proposalOnly ? "Usulan yang disusun Sales." : "Progres setiap kategori barang pada request ini."
+          }
           breadcrumbs={crumbs}
           backHref="/approval-eprocurement"
           actions={
+            proposalOnly ? null : (
             <div className="flex flex-col items-end gap-1">
               <Button type="button" onClick={() => setShowQuotation(true)} disabled={quotationGroups.length === 0}>
                 <FileText className="size-4" aria-hidden />
@@ -211,6 +220,7 @@ export default function ApprovalEProcurementDetailPage() {
                 <span className="text-xs text-slate-500">Belum ada barang Done yang punya penyedia</span>
               ) : null}
             </div>
+            )
           }
         />
 
@@ -224,9 +234,11 @@ export default function ApprovalEProcurementDetailPage() {
               <h2 className="text-xl font-extrabold tracking-tight text-slate-900 tabular-nums sm:text-2xl">
                 {detail.requestId}
               </h2>
-              <StatusBadge tone={statusTone(detail.statusUsulan)}>
-                {normalizeStatus(detail.statusUsulan)}
-              </StatusBadge>
+              {proposalOnly ? null : (
+                <StatusBadge tone={statusTone(detail.statusUsulan)}>
+                  {normalizeStatus(detail.statusUsulan)}
+                </StatusBadge>
+              )}
             </div>
           </div>
 
@@ -240,6 +252,11 @@ export default function ApprovalEProcurementDetailPage() {
           </dl>
         </ContentCard>
 
+        {detail.usulanSales ? (
+          <ProposalSummary requestId={detail.requestId} proposal={detail.usulanSales} />
+        ) : null}
+
+        {proposalOnly ? null : (
         <ContentCard>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
             <div>
@@ -368,6 +385,7 @@ export default function ApprovalEProcurementDetailPage() {
             </div>
           )}
         </ContentCard>
+        )}
 
         <p className="text-xs text-slate-500">
           Halaman ini tidak mengubah status request.
