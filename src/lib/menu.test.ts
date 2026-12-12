@@ -30,6 +30,7 @@ describe('menu master sidebar', () => {
     ).toEqual([
       '/dashboard-response',
       '/e-procurement',
+      '/usulan-sales',
       '/e-procurement-response',
       '/rekapitulasi-Eproc',
       '/rekapitulasi-response',

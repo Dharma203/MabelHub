@@ -130,7 +130,8 @@ export default function RekapitulasiResponsePage() {
       router.replace("/");
       return;
     }
-    if (!isSuperAdmin && !isAdmin) {
+    // Leader hanya melihat: canEdit tetap khusus Superadmin dan Admin pengambil.
+    if (!isSuperAdmin && !isAdmin && user.role !== "LEADER") {
       router.replace("/dashboard-request");
       return;
     }

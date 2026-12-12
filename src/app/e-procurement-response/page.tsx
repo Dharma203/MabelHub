@@ -145,7 +145,8 @@ export default function EProcurementResponsePage() {
   const isAdmin =
     user?.role === "SUPERADMIN" ||
     user?.role === "ADMIN" ||
-    user?.role === "ADMIN_SPECIALIST";
+    user?.role === "ADMIN_SPECIALIST" ||
+    user?.role === "LEADER";
 
   useEffect(() => {
     if (!sessionLoading && user && !isAdmin) router.replace("/dashboard-request");
@@ -336,7 +337,12 @@ export default function EProcurementResponsePage() {
               title: "Aksi",
               width: 104,
               cell: (r) => (
-                <RowAction row={r} isOpening={openingId === r.requestId} onOpen={() => handleOpen(r.requestId)} />
+                <RowAction
+                  // Leader hanya memantau, jadi selalu "Lihat".
+                  row={user?.role === "LEADER" ? { ...r, openable: false } : r}
+                  isOpening={openingId === r.requestId}
+                  onOpen={() => handleOpen(r.requestId)}
+                />
               ),
             }}
           />
@@ -359,29 +365,9 @@ export default function EProcurementResponsePage() {
   );
 }
 
-function CategoryBadges({
-  categories,
-  status,
-}: {
-  categories: Array<[string, string]>;
-  status: string;
-}) {
-  if (categories.length === 0) {
-    return <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>;
-  }
-  return (
-    <div className="flex max-w-40 flex-wrap gap-1">
-      {categories.map(([g, s]) => (
-        <StatusBadge key={g} tone={statusTone(s)}>
-          {normalizeStatus(s)}
-        </StatusBadge>
-      ))}
-    </div>
-  );
-}
-
 const rowStatus = (row: EProcRow) => normalizeStatus(row.viewerStatus ?? row.statusUsulan);
-const categoriesOf = (row: EProcRow) => Object.entries(row.categoryStatuses ?? {});
+/** Satu status per request; Admin Specialist melihat status bagiannya (viewerStatus). */
+const statusBadge = (row: EProcRow) => <StatusBadge tone={statusTone(rowStatus(row))}>{rowStatus(row)}</StatusBadge>;
 const truncated = (text: string, className = "text-slate-600") => (
   <div className={`truncate ${className}`} title={text}>
     {text || "-"}
@@ -404,9 +390,7 @@ function buildColumns(nowMs: number): DataGridColumn<EProcRow, SortKey>[] {
             <div className="truncate font-semibold text-slate-800 tabular-nums" title={row.requestId}>
               {row.requestId}
             </div>
-            <div className="mt-1 md:hidden">
-              <CategoryBadges categories={categoriesOf(row)} status={rowStatus(row)} />
-            </div>
+            <div className="mt-1 md:hidden">{statusBadge(row)}</div>
             {/* Di layar sempit kolom lain disembunyikan, jadi ringkasannya ikut di sini. */}
             <div className="mt-1 space-y-0.5 leading-snug text-slate-600 md:hidden">
               <div className="truncate font-medium text-slate-800">
@@ -432,7 +416,7 @@ function buildColumns(nowMs: number): DataGridColumn<EProcRow, SortKey>[] {
       width: 95,
       sortKey: "statusUsulan",
       hideOnMobile: true,
-      cell: (row) => <CategoryBadges categories={categoriesOf(row)} status={rowStatus(row)} />,
+      cell: statusBadge,
     },
     {
       id: "requestor",

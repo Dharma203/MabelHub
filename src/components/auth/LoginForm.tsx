@@ -4,6 +4,7 @@ import Image from "next/image"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useSession } from "@/components/session/SessionProvider"
+import { safeNextPath } from "@/lib/safe-next"
 
 export default function LoginForm() {
   const router = useRouter()
@@ -37,7 +38,9 @@ export default function LoginForm() {
       const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(json?.error ?? "Login gagal")
       await refresh()
-      redirectByRole(json?.user?.role)
+      const next = safeNextPath(new URLSearchParams(window.location.search).get("next"))
+      if (next) router.replace(next)
+      else redirectByRole(json?.user?.role)
       router.refresh()
     } catch (e: any) {
       setErr(e?.message ?? "Login gagal")

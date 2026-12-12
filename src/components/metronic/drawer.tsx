@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Dialog } from "radix-ui";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /**
  * Panel samping kanan untuk lihat, tambah, dan ubah data. Selebar layar di
@@ -17,6 +18,7 @@ export function Drawer({
   onClose,
   footer,
   children,
+  className,
 }: {
   title: string;
   description?: string;
@@ -24,6 +26,8 @@ export function Drawer({
   /** Tombol aksi yang menempel di bawah panel. */
   footer?: ReactNode;
   children: ReactNode;
+  /** Mis. `sm:max-w-5xl` untuk isi dua kolom. */
+  className?: string;
 }) {
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
@@ -31,7 +35,10 @@ export function Drawer({
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-slate-950/45 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <Dialog.Content
           {...(description ? {} : { "aria-describedby": undefined })}
-          className="fixed inset-y-0 right-0 z-[60] flex w-full flex-col bg-white shadow-2xl duration-200 outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right sm:max-w-lg motion-reduce:animate-none"
+          className={cn(
+            "fixed inset-y-0 right-0 z-[60] flex w-full flex-col bg-white shadow-2xl duration-200 outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right sm:max-w-lg motion-reduce:animate-none",
+            className,
+          )}
         >
           <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div className="min-w-0">

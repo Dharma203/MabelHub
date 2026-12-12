@@ -2,26 +2,36 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { ExternalLink, FileText, Loader2, ShieldAlert } from "lucide-react";
+import { ExternalLink, FileText, Loader2, Pencil, Save, ShieldAlert } from "lucide-react";
 import { Accordion as AccordionPrimitive } from "radix-ui";
 
+import { FinalStatusCard } from "@/components/approval/final-status-card";
 import { useSession } from "@/components/session/SessionProvider";
 import { ContentCard } from "@/components/metronic/content-card";
+import { DrawerFormRow } from "@/components/metronic/drawer";
 import { PageHeader } from "@/components/metronic/page-header";
 import { QuotationDialog } from "@/components/quotation/quotation-dialog";
+import { MoneyInput } from "@/components/sales-proposal/money-input";
+import { ProposalSummary } from "@/components/sales-proposal/proposal-summary";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
+import { Textarea } from "@/components/ui/textarea";
+import { Toast } from "@/components/Toast";
+import { APPROVAL_ROLES } from "@/lib/approval-edit";
 import {
   categoryLabel,
   categoryProgress,
   orderedCategories,
 } from "@/lib/e-procurement-approval";
 import { formatRupiah } from "@/lib/format-rupiah";
-import { normalizeStatus, statusTone } from "@/lib/e-procurement-status";
+import { itemStatusTone, normalizeStatus, statusTone } from "@/lib/e-procurement-status";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
+import { normalizeBrandKey } from "@/lib/eproc-product-fields";
 import { groupQuotationItems } from "@/lib/quotation";
+import { SALES_PROPOSAL_SOURCE, type SalesProposal } from "@/lib/sales-proposal";
 import { formatSegmen } from "@/lib/segmen";
 
 type Claim = {
@@ -53,25 +63,29 @@ type Item = {
 type Detail = {
   requestId: string;
   requestor?: string;
+  createdBy?: { role?: string };
   pemohon?: string;
   segmen?: string;
   lokasi?: string;
   tanggalSubmit?: string;
   deadlineUsulan?: string;
   statusUsulan?: string | null;
+  statusAkhir?: string | null;
   takenByAdminName?: string | null;
   takenAt?: string | null;
   draftingStartedAt?: string | null;
   categoryStatuses?: Record<string, string>;
   claims?: Claim[];
   items?: Item[];
+  source?: string;
+  usulanSales?: SalesProposal;
+  brandPhotos?: Record<string, string>;
+  brandThumbs?: Record<string, string>;
 };
 
 type DetailResponse = {
   data: Detail;
 };
-
-const APPROVAL_ROLES = ["SUPERADMIN", "ADMIN"];
 
 const CATEGORY_GRID = "grid-cols-2 sm:grid-cols-[minmax(0,2fr)_0.7fr_0.7fr_minmax(0,2fr)_auto]";
 
@@ -89,6 +103,7 @@ export default function ApprovalEProcurementDetailPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [result, setResult] = useState<DetailResult | null>(null);
   const [showQuotation, setShowQuotation] = useState(false);
+  const [toast, setToast] = useState("");
 
   const requestKey = `${requestId}|${reloadKey}`;
   const loading = result?.key !== requestKey;
@@ -146,6 +161,12 @@ export default function ApprovalEProcurementDetailPage() {
 
   const quotationGroups = useMemo(() => groupQuotationItems(detail?.items ?? []), [detail]);
 
+  /** Terapkan hasil simpan tanpa memuat ulang, supaya kategori yang terbuka tidak tertutup. */
+  function patchDetail(patch: (detail: Detail) => Partial<Detail>, message: string) {
+    setResult((r) => (r?.detail ? { ...r, detail: { ...r.detail, ...patch(r.detail) } } : r));
+    setToast(message);
+  }
+
   if (sessionLoading) {
     return (
       <div className="flex justify-center py-16">
@@ -159,7 +180,7 @@ export default function ApprovalEProcurementDetailPage() {
       <EmptyState
         icon={ShieldAlert}
         title="Tidak punya akses"
-        description="Halaman approval hanya untuk Superadmin dan Admin."
+        description="Halaman approval hanya untuk Superadmin, Admin, dan Leader."
       />
     );
   }
@@ -192,16 +213,22 @@ export default function ApprovalEProcurementDetailPage() {
   }
 
   const progress = categoryProgress(detail.categoryStatuses ?? {});
+  // Usulan tanpa request: tidak ada barang yang dikerjakan Admin.
+  const proposalOnly = detail.source === SALES_PROPOSAL_SOURCE;
 
   return (
     <div className="min-h-screen bg-blue-50">
       <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-6 sm:px-6">
         <PageHeader
           title="Detail Request"
-          description="Progres setiap kategori barang pada request ini."
+          description={
+            proposalOnly ? "Usulan yang disusun Sales." : "Progres setiap kategori barang pada request ini."
+          }
           breadcrumbs={crumbs}
           backHref="/approval-eprocurement"
           actions={
+            // Surat penawaran Admin tidak dibuat Leader (API-nya khusus Admin).
+            proposalOnly || user.role === "LEADER" ? null : (
             <div className="flex flex-col items-end gap-1">
               <Button type="button" onClick={() => setShowQuotation(true)} disabled={quotationGroups.length === 0}>
                 <FileText className="size-4" aria-hidden />
@@ -211,6 +238,7 @@ export default function ApprovalEProcurementDetailPage() {
                 <span className="text-xs text-slate-500">Belum ada barang Done yang punya penyedia</span>
               ) : null}
             </div>
+            )
           }
         />
 
@@ -224,9 +252,11 @@ export default function ApprovalEProcurementDetailPage() {
               <h2 className="text-xl font-extrabold tracking-tight text-slate-900 tabular-nums sm:text-2xl">
                 {detail.requestId}
               </h2>
-              <StatusBadge tone={statusTone(detail.statusUsulan)}>
-                {normalizeStatus(detail.statusUsulan)}
-              </StatusBadge>
+              {proposalOnly ? null : (
+                <StatusBadge tone={statusTone(detail.statusUsulan)}>
+                  {normalizeStatus(detail.statusUsulan)}
+                </StatusBadge>
+              )}
             </div>
           </div>
 
@@ -240,6 +270,15 @@ export default function ApprovalEProcurementDetailPage() {
           </dl>
         </ContentCard>
 
+        {detail.usulanSales ? (
+          <ProposalSummary
+            requestId={detail.requestId}
+            proposal={detail.usulanSales}
+            onSaved={(usulanSales) => patchDetail(() => ({ usulanSales }), "Penawaran disimpan")}
+          />
+        ) : null}
+
+        {proposalOnly ? null : (
         <ContentCard>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
             <div>
@@ -315,49 +354,21 @@ export default function ApprovalEProcurementDetailPage() {
                     ) : (
                       <ul className="grid gap-3">
                         {cat.items.map((it, idx) => (
-                          <li
+                          <ItemCard
                             key={it.id ?? `${cat.group}-${idx}`}
-                            className="rounded-xl border border-slate-200 bg-white px-5 py-4"
-                          >
-                            <p className="text-[11px] text-slate-500">Nama Merek</p>
-                            <p
-                              className="mt-0.5 truncate text-sm font-bold text-slate-800"
-                              title={it.merek || undefined}
-                            >
-                              {it.merek || "-"}
-                            </p>
-
-                            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-[11px] sm:grid-cols-4 lg:grid-cols-5">
-                              <ItemField label="Kategori" value={it.kategori?.replace(/_/g, " ")} />
-                              <ItemField label="Sub kategori" value={it.subKategori} />
-                              <ItemField label="Spesifikasi" value={it.spesifikasi} />
-                              <ItemField label="Pagu Per Item" value={formatRupiah(it.paguPerItem)} />
-                              <ItemField label="Harga tayang" value={formatRupiah(it.hargaTayang)} />
-                              <ItemField label="Status barang" value={it.statusBarangAdmin || "Masuk"} />
-                              <ItemField label="Penyedia" value={it.perusahaanAdminItem} />
-                              <ItemField label="Vendor" value={it.vendorAdminItem} />
-                              <ItemField label="Link Inaproc" value={<ItemLink href={it.linkInaproc} />} />
-                              <ItemField label="Link E-Commerce" value={<ItemLink href={it.linkEcom} />} />
-                              <ItemField label="Tayang Inaproc" value={it.tayangInaprocAdmin} />
-                              <ItemField label="Kuantitas Pengajuan" value={it.qty} />
-                              <ItemField
-                                label="Realisasi Pengajuan"
-                                value={
-                                  it.realisasiPengajuan === "" || it.realisasiPengajuan == null
-                                    ? "-"
-                                    : Number(it.realisasiPengajuan).toLocaleString("id-ID")
-                                }
-                              />
-                              <ItemField label="Total Harga Request" value={totalHarga(it.paguPerItem, it.qty)} />
-                              <ItemField label="Total Harga Aktual" value={totalHarga(it.realisasiPengajuan, it.hargaTayang)} />
-                              <div className="col-span-2 sm:col-span-4 lg:col-span-5">
-                                <dt className="text-slate-500">Catatan barang</dt>
-                                <dd className="mt-0.5 min-h-10 rounded-md border border-slate-200 bg-slate-50/60 px-2.5 py-2 leading-relaxed whitespace-pre-wrap text-slate-700">
-                                  {it.catatanAdminItem || "-"}
-                                </dd>
-                              </div>
-                            </dl>
-                          </li>
+                            requestId={detail.requestId}
+                            item={it}
+                            photo={{
+                              full: detail.brandPhotos?.[normalizeBrandKey(it.merek ?? "")],
+                              thumb: detail.brandThumbs?.[normalizeBrandKey(it.merek ?? "")],
+                            }}
+                            onSaved={(saved) =>
+                              patchDetail(
+                                (d) => ({ items: d.items?.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)) }),
+                                "Perubahan barang disimpan",
+                              )
+                            }
+                          />
                         ))}
                       </ul>
                     )}
@@ -368,12 +379,201 @@ export default function ApprovalEProcurementDetailPage() {
             </div>
           )}
         </ContentCard>
+        )}
 
-        <p className="text-xs text-slate-500">
-          Halaman ini tidak mengubah status request.
-        </p>
+        {proposalOnly ? null : (
+          <FinalStatusCard
+            requestId={detail.requestId}
+            statusUsulan={detail.statusUsulan}
+            statusAkhir={detail.statusAkhir ?? ""}
+            allItemsDone={
+              !!detail.items?.length &&
+              detail.items.every((it) => it.statusBarangAdmin?.toLowerCase() === "done")
+            }
+            onSaved={(statusAkhir) => patchDetail(() => ({ statusAkhir }), "Status akhir disimpan")}
+          />
+        )}
       </div>
+      {toast ? <Toast key={toast} message={toast} onDone={() => setToast("")} /> : null}
     </div>
+  );
+}
+
+type ItemDraft = {
+  paguPerItem: number | "";
+  hargaTayang: number | "";
+  realisasiPengajuan: number | "";
+  catatanAdminItem: string;
+};
+
+const toAmount = (v: number | string | undefined): number | "" => (v === "" || v == null ? "" : Number(v));
+
+/** Satu barang request. Pagu, harga tayang, realisasi, dan catatan bisa dikoreksi lewat tombol Ubah. */
+function ItemCard({
+  requestId,
+  item,
+  photo,
+  onSaved,
+}: {
+  requestId: string;
+  item: Item;
+  photo: { full?: string; thumb?: string };
+  onSaved: (saved: Item) => void;
+}) {
+  // null = mode baca.
+  const [draft, setDraft] = useState<ItemDraft | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const current: ItemDraft = draft ?? {
+    paguPerItem: toAmount(item.paguPerItem),
+    hargaTayang: toAmount(item.hargaTayang),
+    realisasiPengajuan: toAmount(item.realisasiPengajuan),
+    catatanAdminItem: item.catatanAdminItem ?? "",
+  };
+  const set = (patch: Partial<ItemDraft>) => setDraft({ ...current, ...patch });
+  const fieldId = (key: keyof ItemDraft) => `item-${item.id}-${key}`;
+
+  function cancel() {
+    setDraft(null);
+    setError("");
+  }
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(requestId)}/approval`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item: { id: item.id, ...current } }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { data?: { item: Item }; error?: string };
+      if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan perubahan");
+      setDraft(null);
+      onSaved(json.data.item);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan perubahan");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const amountField = (key: Exclude<keyof ItemDraft, "catatanAdminItem">, label: string) => (
+    <DrawerFormRow label={label} htmlFor={fieldId(key)}>
+      <MoneyInput
+        id={fieldId(key)}
+        showZero
+        placeholder="0"
+        value={current[key]}
+        disabled={saving}
+        onChange={(v) => set({ [key]: v })}
+      />
+    </DrawerFormRow>
+  );
+
+  return (
+    <li className="rounded-xl border border-slate-200 bg-white px-5 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] text-slate-500">Nama Merek</p>
+          <p className="mt-0.5 truncate text-sm font-bold text-slate-800" title={item.merek || undefined}>
+            {item.merek || "-"}
+          </p>
+        </div>
+        {draft ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setDraft(current)}
+            aria-label={`Ubah ${item.merek || "barang"}`}
+          >
+            <Pencil className="size-4" aria-hidden />
+            Ubah
+          </Button>
+        )}
+      </div>
+
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-[11px] sm:grid-cols-4 lg:grid-cols-5">
+        <ItemField label="Kategori" value={item.kategori?.replace(/_/g, " ")} />
+        <ItemField label="Sub kategori" value={item.subKategori} />
+        <ItemField label="Spesifikasi" value={item.spesifikasi} />
+        <ItemField
+          label="Foto Produk"
+          value={
+            <ProductPhotoThumb
+              full={photo.full}
+              thumb={photo.thumb}
+              alt={`foto produk ${item.merek ?? ""}`.trim()}
+            />
+          }
+        />
+        {draft ? null : (
+          <>
+            <ItemField label="Pagu Per Item" value={formatRupiah(item.paguPerItem)} />
+            <ItemField label="Harga tayang" value={formatRupiah(item.hargaTayang)} />
+          </>
+        )}
+        <ItemField
+          label="Status barang"
+          value={
+            <StatusBadge tone={itemStatusTone(item.statusBarangAdmin)}>{item.statusBarangAdmin || "Masuk"}</StatusBadge>
+          }
+        />
+        <ItemField label="Penyedia" value={item.perusahaanAdminItem} />
+        <ItemField label="Vendor" value={item.vendorAdminItem} />
+        <ItemField label="Link Inaproc" value={<ItemLink href={item.linkInaproc} />} />
+        <ItemField label="Link E-Commerce" value={<ItemLink href={item.linkEcom} />} />
+        <ItemField label="Tayang Inaproc" value={item.tayangInaprocAdmin} />
+        <ItemField label="Kuantitas Pengajuan" value={item.qty} />
+        {draft ? null : (
+          <ItemField
+            label="Realisasi Pengajuan"
+            value={current.realisasiPengajuan === "" ? "-" : current.realisasiPengajuan.toLocaleString("id-ID")}
+          />
+        )}
+        <ItemField label="Total Harga Request" value={totalHarga(current.paguPerItem, item.qty)} />
+        <ItemField label="Total Harga Aktual" value={totalHarga(current.realisasiPengajuan, current.hargaTayang)} />
+        {draft ? null : (
+          <div className="col-span-2 sm:col-span-4 lg:col-span-5">
+            <dt className="text-slate-500">Catatan barang</dt>
+            <dd className="mt-0.5 min-h-10 rounded-md border border-slate-200 bg-slate-50/60 px-2.5 py-2 leading-relaxed whitespace-pre-wrap text-slate-700">
+              {item.catatanAdminItem || "-"}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      {draft ? (
+        <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-3">
+          {amountField("paguPerItem", "Pagu Per Item (Rp)")}
+          {amountField("hargaTayang", "Harga Tayang (Rp)")}
+          {amountField("realisasiPengajuan", "Realisasi Pengajuan")}
+          <div className="sm:col-span-3">
+            <DrawerFormRow label="Catatan barang" htmlFor={fieldId("catatanAdminItem")}>
+              <Textarea
+                id={fieldId("catatanAdminItem")}
+                rows={3}
+                placeholder="Tulis catatan barang"
+                value={current.catatanAdminItem}
+                disabled={saving}
+                onChange={(e) => set({ catatanAdminItem: e.target.value })}
+              />
+            </DrawerFormRow>
+          </div>
+          {error ? <ErrorNotice className="sm:col-span-3" message={error} /> : null}
+          <div className="flex justify-end gap-2 sm:col-span-3">
+            <Button type="button" variant="outline" disabled={saving} onClick={cancel}>
+              Batal
+            </Button>
+            <Button type="button" disabled={saving} onClick={() => void save()}>
+              {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />}
+              Simpan
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </li>
   );
 }
 

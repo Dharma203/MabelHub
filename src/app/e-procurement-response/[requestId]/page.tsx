@@ -49,7 +49,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
 import { isRecord } from "@/lib/json";
 import { formatSegmen } from "@/lib/segmen";
-import { normalizeStatus, statusTone } from "@/lib/e-procurement-status";
+import { itemStatusTone, normalizeStatus, statusTone } from "@/lib/e-procurement-status";
 
 /** Total rupiah dari dua faktor; "-" bila salah satu belum diisi. */
 function totalHarga(a: unknown, b: unknown): string {
@@ -175,10 +175,6 @@ export default function EProcurementDetailPage() {
   const loadingVendors = useRef(new Set<string>());
   const loadedVendors = useRef(new Set<string>());
   const [itemStatuses, setItemStatuses] = useState<string[]>([]);
-  const [statusAkhirOptions, setStatusAkhirOptions] = useState<string[]>([]);
-  // null = ikut nilai server; string = pilihan yang belum disimpan.
-  const [approvalDraft, setApprovalDraft] = useState<string | null>(null);
-  const [savingApproval, setSavingApproval] = useState(false);
   // Jam server + selisih ke jam lokal, supaya durasi tidak bergantung jam mesin.
   const [serverOffset, setServerOffset] = useState(0);
   const [nowMs, setNowMs] = useState(0);
@@ -186,7 +182,8 @@ export default function EProcurementDetailPage() {
   const isAdmin =
     user?.role === "SUPERADMIN" ||
     user?.role === "ADMIN" ||
-    user?.role === "ADMIN_SPECIALIST";
+    user?.role === "ADMIN_SPECIALIST" ||
+    user?.role === "LEADER";
 
   useEffect(() => {
     if (!sessionLoading && user && !isAdmin) router.replace("/dashboard-request");
@@ -219,8 +216,28 @@ export default function EProcurementDetailPage() {
 
   useEffect(() => {
     if (sessionLoading || !user) return;
-    void load();
-  }, [sessionLoading, user, load]);
+    const url = new URL(window.location.href);
+    if (user.role !== "ADMIN_SPECIALIST" || url.searchParams.get("open") !== "1") {
+      void load();
+      return;
+    }
+    // Datang dari tombol di email. Parameter dibuang agar muat ulang tidak membuka lagi.
+    url.searchParams.delete("open");
+    window.history.replaceState(window.history.state, "", url);
+    void (async () => {
+      try {
+        const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(requestId)}/open`, {
+          method: "POST",
+          credentials: "include",
+        });
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) setError(json.error ?? "Gagal membuka request");
+      } catch {
+        setError("Gagal membuka request");
+      }
+      await load();
+    })();
+  }, [sessionLoading, user, load, requestId]);
 
   useEffect(() => {
     if (sessionLoading || !user) return;
@@ -235,21 +252,10 @@ export default function EProcurementDetailPage() {
           data?: {
             perusahaan?: string[];
             status_keputusan?: string[];
-            status_akhir?: string[];
           };
         };
         setVendors(json.data?.perusahaan ?? []);
         setItemStatuses(json.data?.status_keputusan ?? []);
-        setStatusAkhirOptions(
-          (json.data?.status_akhir ?? []).filter((value) => {
-            const low = value.toLowerCase();
-            return (
-              low.includes("rilis kontrak") ||
-              low.includes("barang terkirim ke user") ||
-              low.includes("terbit bast")
-            );
-          }),
-        );
       } catch {
         // Opsi gagal dimuat: select tetap tampil dengan nilai yang tersimpan.
       }
@@ -276,21 +282,12 @@ export default function EProcurementDetailPage() {
   const startedAt = row?.draftingStartedAt ?? null;
   // "Proses" = status lama admin-response untuk barang yang sedang dikerjakan.
   const isWorking = status === "Drafting" || status === "Proses";
-  const canAct = !row?.viewOnly;
+  // Leader hanya memantau; pengerjaan request milik Admin.
+  const canAct = !row?.viewOnly && user?.role !== "LEADER";
   const canHold = canAct && isWorking;
   const canResume = canAct && status === "Hold";
   const canCancel = canAct && (status === "Masuk" || isWorking || status === "Hold");
   const canEditItems = canAct && isWorking;
-  const allItemsDone =
-    items.length > 0 &&
-    items.every((it) => (it.statusBarangAdmin || "").toLowerCase() === "done");
-  const approvalValue = approvalDraft ?? row?.statusAkhir ?? "";
-  const approvalDirty =
-    approvalDraft !== null && approvalDraft !== (row?.statusAkhir ?? "");
-  const akhirOptions =
-    approvalValue && !statusAkhirOptions.includes(approvalValue)
-      ? [...statusAkhirOptions, approvalValue]
-      : statusAkhirOptions;
 
   async function submit(action: Action) {
     if (busy) return;
@@ -461,22 +458,6 @@ export default function EProcurementDetailPage() {
       setError(e instanceof Error ? e.message : "Gagal menyimpan barang");
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function saveApproval() {
-    if (!row) return;
-    try {
-      setSavingApproval(true);
-      setError("");
-      await putAdminResponse(row.items ?? [], approvalValue);
-      setApprovalDraft(null);
-      setToast("Status akhir tersimpan.");
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal menyimpan status akhir");
-    } finally {
-      setSavingApproval(false);
     }
   }
 
@@ -1101,82 +1082,6 @@ export default function EProcurementDetailPage() {
               )}
             </ContentCard>
 
-            {/* Card Approval disembunyikan sementara. */}
-            {false && (
-            <section className="mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 sm:px-6">
-                <div>
-                  <h2 className="text-sm font-extrabold tracking-tight text-slate-900">
-                    Approval
-                  </h2>
-                </div>
-                {approvalDirty ? (
-                  <Button
-                    type="button"
-                    size="lg"
-                    onClick={() => void saveApproval()}
-                    disabled={savingApproval}
-                    className="font-semibold"
-                  >
-                    {savingApproval ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                    ) : null}
-                    Simpan
-                  </Button>
-                ) : null}
-              </div>
-
-              <dl className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
-                <div>
-                  <dt className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                    Status usulan (otomatis)
-                  </dt>
-                  <dd className="mt-1">
-                    <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>
-                  </dd>
-                  <p className="mt-1 text-[11px] font-medium text-slate-500">
-                    Dihitung dari status barang.
-                  </p>
-                </div>
-
-                <div>
-                  <dt className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                    Status akhir
-                  </dt>
-                  <dd className="mt-1">
-                    {allItemsDone ? (
-                      <Select
-                        value={approvalValue || "none"}
-                        onValueChange={(v) =>
-                          setApprovalDraft(v === "none" ? "" : v)
-                        }
-                      >
-                        <SelectTrigger
-                          aria-label="Status akhir"
-                          size="sm"
-                          className="w-full rounded-md border-slate-200 bg-white text-xs font-semibold text-slate-700"
-                        >
-                          <SelectValue placeholder="Pilih status akhir" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Belum dipilih</SelectItem>
-                          {akhirOptions.map((option) => (
-                            <SelectItem key={option} value={option}>
-                              {option}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <p className="text-xs font-medium text-slate-500">
-                        Terkunci. Semua barang harus Done dulu.
-                      </p>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-            </section>
-            )}
           </>
         )}
       </div>
@@ -1234,22 +1139,6 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
       </dd>
     </div>
   );
-}
-
-/** Warna badge status barang; nilainya bebas dari parameter status_keputusan. */
-function itemStatusTone(value?: string): string {
-  switch ((value || "").toLowerCase()) {
-    case "done":
-      return "border-emerald-200 bg-emerald-50 text-emerald-700";
-    case "progress":
-      return "border-indigo-200 bg-indigo-50 text-indigo-700";
-    case "hold":
-      return "border-slate-300 bg-slate-100 text-slate-700";
-    case "cancel":
-      return "border-rose-200 bg-rose-50 text-rose-700";
-    default:
-      return "border-slate-200 bg-white text-slate-600";
-  }
 }
 
 function ItemLink({ href, label }: { href: string; label: string }) {

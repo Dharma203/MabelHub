@@ -29,6 +29,9 @@ jest.mock("@aws-sdk/s3-request-presigner", () => ({
 }));
 
 let fake: FakeDb;
+// Email request baru dikirim lewat after(); di luar request scope tidak perlu dijalankan.
+jest.mock("next/server", () => ({ ...jest.requireActual("next/server"), after: () => undefined }));
+
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
   default: Promise.resolve({ db: () => fake.db() }),
