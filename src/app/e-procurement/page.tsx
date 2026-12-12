@@ -1570,8 +1570,7 @@ export default function EProcurementRequestPage() {
                                   full={full}
                                   thumb={thumb}
                                   alt={`foto merek ${it.merek}`}
-                                  className='h-14 w-14 rounded-lg border border-gray-200'
-                                  caption='Preview / buka foto'
+                                  caption='Klik untuk memperbesar'
                                 />
                               </div>
                             )}

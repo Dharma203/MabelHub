@@ -8,11 +8,12 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { isIssuable, quotationFileName, signerFor, type QuotationGroup } from "@/lib/quotation";
-import type { PdfImage } from "@/lib/quotation-pdf";
+import { loadPdfImage } from "@/lib/load-pdf-image";
 
 type QuotationRequest = {
   requestId: string;
   requestor?: string;
+  createdBy?: { role?: string };
   pemohon?: string;
   lokasi?: string;
 };
@@ -25,23 +26,6 @@ type State =
   | { status: "ready"; letters: Record<string, Letter> };
 
 type Issued = { key: string; number: string; issuedAt: string };
-
-async function loadImage(url: string): Promise<PdfImage | null> {
-  const res = await fetch(url, { cache: "no-store" });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error("Gagal memuat gambar surat");
-  const blob = await res.blob();
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Gagal membaca gambar surat"));
-    reader.readAsDataURL(blob);
-  });
-  const image = new Image();
-  image.src = dataUrl;
-  await image.decode();
-  return { dataUrl, width: image.naturalWidth, height: image.naturalHeight };
-}
 
 async function buildLetters(
   request: QuotationRequest,
@@ -65,8 +49,8 @@ async function buildLetters(
     if (!issued) throw new Error(`Nomor surat ${company.name} tidak diterima. Coba lagi.`);
 
     const [kop, signature] = await Promise.all([
-      loadImage(encodeURI(company.kopPath)),
-      loadImage(`/api/e-procurement/quotation-signatures/${company.key}`),
+      loadPdfImage(encodeURI(company.kopPath)),
+      loadPdfImage(`/api/e-procurement/quotation-signatures/${company.key}`),
     ]);
     if (!kop) throw new Error(`Kop surat ${company.name} tidak ditemukan`);
 
@@ -83,7 +67,7 @@ async function buildLetters(
       requestId: request.requestId,
       pemohon: request.pemohon ?? "",
       lokasi: request.lokasi ?? "",
-      signer: signerFor(company, request.requestor ?? ""),
+      signer: signerFor(company, request.requestor ?? "", request.createdBy?.role),
       lines: group.lines,
       total: group.total,
       kop,

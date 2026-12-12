@@ -46,7 +46,7 @@ const CATEGORY_OPTIONS = SPECIALIST_CATEGORIES.map((value) => ({ value, label: c
 const ACTIVE_TONE = "border-emerald-200 bg-emerald-50 text-emerald-700";
 const INACTIVE_TONE = "border-slate-200 bg-slate-100 text-slate-600";
 const PRIMARY_TONE = "border-primary/30 bg-primary/5 text-primary";
-const OTHER_TONE = "border-slate-200 bg-white text-slate-700";
+const OTHER_TONE = "bg-slate-100 text-slate-700";
 
 function CategoryBadges({ categories }: { categories: SpecialistCategory[] }) {
   if (categories.length === 0) return <span className="text-muted-foreground">-</span>;

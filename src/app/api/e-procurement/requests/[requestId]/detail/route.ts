@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
-import { assertEProcAdmin } from "@/lib/auth-server";
+import { assertRole } from "@/lib/auth-server";
 import { backupActions, scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 import { canViewRequest } from "@/lib/eproc-access";
 import { photoViewForItems } from "@/lib/eproc-photos";
@@ -15,7 +15,8 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ requestId: string }> },
 ) {
-  const auth = assertEProcAdmin(req);
+  // Leader membuka detail dari halaman approval; canViewRequest membatasinya ke timnya.
+  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "ADMIN_SPECIALIST", "LEADER"]);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

@@ -1,0 +1,129 @@
+import {
+  abbreviateEntity,
+  belowPartnerPrice,
+  describeRevision,
+  formatSalesRequestId,
+  parseProposalInput,
+  prefillFromRequest,
+  proposalTotal,
+  stockLabel,
+  type SalesProposal,
+} from "@/lib/sales-proposal";
+
+const item = {
+  id: "a",
+  nama: "Videotron P2.5",
+  qty: 2,
+  harga: 1000,
+  uom: "Unit",
+  statusStok: "Ready",
+  opsi: "utama",
+};
+const body = {
+  perusahaan: "mabel",
+  segmen: "B2B",
+  pemohon: "PT Contoh Sejahtera",
+  tanggalSurat: "2026-07-17",
+  items: [item],
+};
+
+const errorOf = (input: unknown) => {
+  const parsed = parseProposalInput(input);
+  return parsed.ok ? null : parsed.error;
+};
+
+describe("parseProposalInput", () => {
+  it("menerima usulan lengkap dan menandai barang tanpa katalog sebagai manual", () => {
+    const parsed = parseProposalInput(body);
+    expect(parsed.ok && parsed.value.items[0].isManual).toBe(true);
+    expect(parsed.ok && parsed.value.modeHarga).toBe("srp");
+  });
+
+  it.each([
+    [{ perusahaan: "lain" }, /Perusahaan/],
+    [{ segmen: "" }, /Segmen/],
+    [{ pemohon: " " }, /pemohon/],
+    [{ tanggalSurat: "17-07-2026" }, /Tanggal/],
+    [{ items: [] }, /minimal 1 produk/],
+    [{ items: [{ ...item, uom: "" }] }, /satuan/],
+    [{ items: [{ ...item, statusStok: "" }] }, /status stok/],
+    [{ items: [{ ...item, statusStok: "Indent" }] }, /indent/],
+    [{ items: [{ ...item, harga: 0 }] }, /harga/],
+    [{ items: [{ ...item, lampiran: [{ url: "https://x/y.png" }] }] }, /gambar/],
+    [{ items: [{ ...item, lampiran: [{ url: "/api/uploads/e-procurement/a.jpg" }] }] }, /Lokasi gambar/],
+  ])("menolak %j", (override, message) => {
+    expect(errorOf({ ...body, ...override })).toMatch(message);
+  });
+});
+
+it.each(["Ready", "Limited", "Unavailable"])("menerima status stok %s", (statusStok) => {
+  expect(errorOf({ ...body, items: [{ ...item, statusStok }] })).toBeNull();
+});
+
+describe("belowPartnerPrice", () => {
+  const prices = new Map([["p1", 900]]);
+
+  it("menolak barang katalog di bawah harga partner", () => {
+    expect(belowPartnerPrice([{ produkId: "p1", nama: "A", harga: 800 }], prices)).toMatch(/Harga Partner/);
+  });
+
+  it("tidak membatasi barang manual", () => {
+    expect(belowPartnerPrice([{ nama: "A", harga: 1 }], prices)).toBeNull();
+  });
+});
+
+describe("nomor request", () => {
+  it.each([
+    ["PT Angin", "ANGI"],
+    ["PT Angin Ribut", "ANRI"],
+    ["Dinas Kominfo Bandung", "DIKB"],
+    ["Dinas Komunikasi Dan Informatika Kota", "DKDI"],
+  ])("menyingkat %s", (name, expected) => {
+    expect(abbreviateEntity(name)).toBe(expected);
+  });
+
+  it("menyusun format -SLS, memakai nama bila kode kosong", () => {
+    expect(
+      formatSalesRequestId({
+        seq: 24,
+        sales: { fullName: "Hary", salesCode: "HRY" },
+        leader: { fullName: "Arie" },
+        tanggalSurat: "2026-07-17",
+        segmen: "B2G-R2",
+        pemohon: "Dinas Komunikasi Dan Informatika",
+      }),
+    ).toBe("024-HRY-170726-ARI-BG2-DKDI-SLS");
+  });
+});
+
+it("prefill melewati barang qty 0 dan Cancel", () => {
+  const items = prefillFromRequest([
+    { id: "1", merek: "Meja", qty: 3, hargaTayang: 500 },
+    { id: "2", merek: "Kursi", qty: 0 },
+    { id: "3", merek: "Lemari", qty: 1, statusBarangAdmin: "Cancel" },
+  ]);
+  expect(items).toEqual([expect.objectContaining({ sourceItemId: "1", nama: "Meja", qty: 3, harga: 500 })]);
+});
+
+it("total hanya menghitung penawaran utama", () => {
+  expect(
+    proposalTotal([
+      { opsi: "utama", harga: 100, qty: 2 },
+      { opsi: "alternatif", harga: 999, qty: 1 },
+    ]),
+  ).toBe(200);
+});
+
+it("label stok indent memuat lama hari", () => {
+  expect(stockLabel({ statusStok: "Indent", indentHari: 14 })).toBe("Indent ±14 Hari Kerja");
+});
+
+it("riwayat revisi mencatat tambah, ubah, dan hapus", () => {
+  const base = { pemohon: "A", items: [{ id: "1", nama: "Meja", qty: 1, harga: 10 }, { id: "2", nama: "Kursi", qty: 1, harga: 5 }] };
+  const next = { pemohon: "A", items: [{ id: "1", nama: "Meja", qty: 2, harga: 10 }, { id: "3", nama: "Lemari", qty: 1, harga: 7 }] };
+  expect(describeRevision(base as unknown as SalesProposal, next as unknown as SalesProposal)).toEqual([
+    "Meja: qty 1 -> 2",
+    "Tambah Lemari",
+    "Hapus Kursi",
+  ]);
+});

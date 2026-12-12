@@ -118,6 +118,13 @@ import {
 
 
 
+import { preparePhoto, uploadPhoto } from "@/lib/eproc-photo-client";
+import type { UploadedPhoto } from "@/lib/eproc-photos";
+import { catalogThumbUrl } from "@/lib/katalog-photos";
+
+/** Slot foto: `upload` ada untuk foto yang baru diunggah; foto tersimpan cukup `url`-nya. */
+type FotoSlot = { url: string; upload?: UploadedPhoto } | null;
+
 interface VariantItem {
 
   id: string;
@@ -312,7 +319,8 @@ function TambahProdukContent() {
 
   const [sku, setSku] = useState("");
 
-  const [fotoSlots, setFotoSlots] = useState<(string | null)[]>([null, null, null, null, null]);
+  const [fotoSlots, setFotoSlots] = useState<FotoSlot[]>([null, null, null, null, null]);
+  const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
 
   const [videoUrl, setVideoUrl] = useState("");
 
@@ -377,6 +385,9 @@ function TambahProdukContent() {
   const [hargaProduk, setHargaProduk] = useState<string>("");
 
   const [hargaModal, setHargaModal] = useState<string>("");
+  const [hargaPartner, setHargaPartner] = useState<string>("");
+  const [linkMabel, setLinkMabel] = useState("");
+  const [linkArdit, setLinkArdit] = useState("");
 
   const [grosirList, setGrosirList] = useState<GrosirItem[]>([]);
 
@@ -578,15 +589,15 @@ function TambahProdukContent() {
 
 
 
-          const slots: (string | null)[] = [null, null, null, null, null];
+          const slots: FotoSlot[] = [null, null, null, null, null];
 
-          if (p.fotoUtama) slots[0] = p.fotoUtama;
+          if (p.fotoUtama) slots[0] = { url: p.fotoUtama };
 
           if (Array.isArray(p.fotoLainnya)) {
 
             p.fotoLainnya.slice(0, 4).forEach((img: string, idx: number) => {
 
-              slots[idx + 1] = img;
+              slots[idx + 1] = { url: img };
 
             });
 
@@ -665,6 +676,9 @@ function TambahProdukContent() {
           setHargaProduk(p.hargaProduk ? String(p.hargaProduk) : "");
 
           setHargaModal(p.hargaModal !== undefined ? String(p.hargaModal) : "");
+          setHargaPartner(p.hargaPartner ? String(p.hargaPartner) : "");
+          setLinkMabel(p.linkMabel || "");
+          setLinkArdit(p.linkArdit || "");
 
           setJumlahStok(p.jumlahStok !== undefined ? String(p.jumlahStok) : "");
 
@@ -1106,10 +1120,9 @@ function TambahProdukContent() {
 
   // Image Upload handler
 
-  const handleImageUpload = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
-
+  const handleImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-
+    e.target.value = "";
     if (!file) return;
 
 
@@ -1124,26 +1137,21 @@ function TambahProdukContent() {
 
 
 
-    const reader = new FileReader();
-
-    reader.onload = () => {
-
-      const result = reader.result as string;
-
+    setUploadingSlot(index);
+    try {
+      const pending = await preparePhoto(file);
+      URL.revokeObjectURL(pending.thumbUrl);
+      const upload = await uploadPhoto(pending);
       setFotoSlots((prev) => {
-
         const next = [...prev];
-
-        next[index] = result;
-
+        next[index] = { url: pending.fotoUrl, upload };
         return next;
-
       });
-
-    };
-
-    reader.readAsDataURL(file);
-
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Gagal mengunggah foto.");
+    } finally {
+      setUploadingSlot(null);
+    }
   };
 
 
@@ -1412,7 +1420,7 @@ function TambahProdukContent() {
 
     if (item.fotoUtama) {
 
-      setFotoSlots([item.fotoUtama, null, null, null, null]);
+      setFotoSlots([{ url: item.fotoUtama }, null, null, null, null]);
 
     }
 
@@ -1610,9 +1618,9 @@ function TambahProdukContent() {
 
         jenisProduk: "Barang",
 
-        fotoUtama: fotoSlots[0],
-
-        fotoLainnya: fotoSlots.slice(1).filter(Boolean),
+        fotos: fotoSlots.flatMap((slot) =>
+          slot ? [slot.upload ?? { url: slot.url }] : [],
+        ),
 
         videoUrl: videoUrl.trim(),
 
@@ -1667,6 +1675,9 @@ function TambahProdukContent() {
         hargaProduk: hargaNumber,
 
         hargaModal: modalNumber,
+        hargaPartner: parseFloat(hargaPartner) || 0,
+        linkMabel: linkMabel.trim(),
+        linkArdit: linkArdit.trim(),
 
         labaKotor,
 
@@ -2662,8 +2673,7 @@ function TambahProdukContent() {
 
                           <img
 
-                            src={foto}
-
+                            src={catalogThumbUrl(foto.url)}
                             alt={`Foto ${idx + 1}`}
 
                             className="w-full h-full object-cover rounded-xl"
@@ -2704,7 +2714,8 @@ function TambahProdukContent() {
 
                             accept="image/*"
 
-                            onChange={(e) => handleImageUpload(idx, e)}
+                            onChange={(e) => void handleImageUpload(idx, e)}
+                            disabled={uploadingSlot !== null}
 
                             className="hidden"
 
@@ -2722,7 +2733,9 @@ function TambahProdukContent() {
 
                           </span>
 
-                          <span className="text-[10px] text-gray-400 font-medium">Unggah Berkas</span>
+                          <span className="text-[10px] text-gray-400 font-medium">
+                            {uploadingSlot === idx ? "Mengunggah..." : "Unggah Berkas"}
+                          </span>
 
                         </label>
 
@@ -4127,6 +4140,40 @@ function TambahProdukContent() {
                       />
                     </div>
                   </div>
+                </div>
+
+                {/* Dipakai halaman Usulan Sales */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <label className="space-y-1.5">
+                    <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Harga Partner</span>
+                    <input
+                      type="number"
+                      placeholder="Batas bawah harga usulan sales"
+                      value={hargaPartner}
+                      onChange={(e) => setHargaPartner(e.target.value)}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#1D80D9] focus:ring-2 focus:ring-[#1D80D9]/20"
+                    />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Link Produk Mabel</span>
+                    <input
+                      type="url"
+                      placeholder="https://..."
+                      value={linkMabel}
+                      onChange={(e) => setLinkMabel(e.target.value)}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#1D80D9] focus:ring-2 focus:ring-[#1D80D9]/20"
+                    />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Link Produk Ardit</span>
+                    <input
+                      type="url"
+                      placeholder="https://..."
+                      value={linkArdit}
+                      onChange={(e) => setLinkArdit(e.target.value)}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#1D80D9] focus:ring-2 focus:ring-[#1D80D9]/20"
+                    />
+                  </label>
                 </div>
 
                 {/* ── LIVE KALKULATOR PROFIT & MARGIN OTOMATIS (TERLIHAT DI CRM) ── */}

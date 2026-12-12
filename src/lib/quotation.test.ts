@@ -72,4 +72,15 @@ describe("format surat", () => {
     const ardit = findQuotationCompany("ARDIT SOLUSI NUSANTARA")!;
     expect(signerFor(ardit, "Sari")).toEqual({ name: "Sari", title: "Account Manager" });
   });
+
+  it("nama dan jabatan penanda tangan: huruf awal kapital, underscore jadi spasi", () => {
+    const ardit = findQuotationCompany("ARDIT SOLUSI NUSANTARA")!;
+    expect(signerFor(ardit, "BUDI SANTOSO", "ADMIN_SALES")).toEqual({ name: "Budi Santoso", title: "Admin Sales" });
+    expect(signerFor(ardit, "sari", "SALES")).toEqual({ name: "Sari", title: "Sales" });
+  });
+
+  it("penanda tangan tetap perusahaan tidak berubah oleh role", () => {
+    const mabel = findQuotationCompany("Mabel Solusi Mandiri")!;
+    expect(signerFor(mabel, "BUDI", "SALES")).toEqual({ name: "Arie Muhamad Fajar", title: "Account Manager" });
+  });
 });

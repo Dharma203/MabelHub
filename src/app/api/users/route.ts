@@ -24,6 +24,8 @@ type UserDoc = {
   updatedAt: Date
   lastLoginAt?: Date | null
   specialistCategories? : SpecialistCategory[]
+  /** Kode singkat pada No. Request usulan sales, mis. HRY. */
+  salesCode?: string
 }
 
 // (opsional tapi bagus) ensure index unik untuk username & email
@@ -105,6 +107,9 @@ export async function POST(req: Request) {
       .toLowerCase()
     const password = String(body?.password ?? '')
     const role = parseRole(body?.role)
+    const salesCode = String(body?.salesCode ?? '')
+      .trim()
+      .toUpperCase()
 
     let specialistCategories: SpecialistCategory[] | undefined
     if (role === 'ADMIN_SPECIALIST') {
@@ -135,6 +140,7 @@ export async function POST(req: Request) {
       passwordHash,
       role,
       ...(specialistCategories ? { specialistCategories } : {}),
+      ...(salesCode ? { salesCode } : {}),
       isActive: true,
       createdAt: now,
       updatedAt: now,
@@ -156,6 +162,7 @@ export async function POST(req: Request) {
           updatedAt: doc.updatedAt,
           lastLoginAt: doc.lastLoginAt,
           specialistCategories: doc.specialistCategories,
+          salesCode: doc.salesCode,
         },
       },
       { status: 201 },

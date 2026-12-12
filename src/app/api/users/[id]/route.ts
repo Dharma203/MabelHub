@@ -25,6 +25,7 @@ type UserDoc = {
   updatedAt: Date
   lastLoginAt?: Date | null
   specialistCategories?: SpecialistCategory[]
+  salesCode?: string
 }
 
 // helper: params bisa object atau Promise
@@ -115,6 +116,9 @@ export async function PUT(
         },
         { status: 400 },
       )
+    }
+    if (body.salesCode !== undefined) {
+      $set.salesCode = String(body.salesCode).trim().toUpperCase()
     }
     if (body.isActive !== undefined) {
       $set.isActive = Boolean(body.isActive)

@@ -1,0 +1,105 @@
+/** @jest-environment node */
+import { createFakeDb, type FakeDb } from "./helpers/fake-mongo";
+import { PATCH } from "@/app/api/e-procurement/requests/[requestId]/approval/route";
+
+let fake: FakeDb;
+let session = { userId: "adm", role: "ADMIN", username: "adm", fullName: "Admin" };
+
+jest.mock("@/lib/mongodb", () => ({
+  __esModule: true,
+  default: Promise.resolve({ db: () => fake.db() }),
+  getDbName: () => "test",
+}));
+
+jest.mock("@/lib/auth-server", () => ({
+  assertRole: (_req: Request, roles: string[]) =>
+    roles.includes(session.role) ? { ok: true, session } : { ok: false, status: 403, error: "FORBIDDEN" },
+}));
+
+const as = (role: string, userId = "adm") => {
+  session = { userId, role, username: userId, fullName: userId };
+};
+
+const patch = (body: unknown, requestId = "R-1") =>
+  PATCH(new Request("http://localhost", { method: "PATCH", body: JSON.stringify(body) }), {
+    params: Promise.resolve({ requestId }),
+  });
+
+const item = { id: "a", paguPerItem: 2000, hargaTayang: "1500", realisasiPengajuan: 3, catatanAdminItem: " ok " };
+
+beforeEach(() => {
+  as("ADMIN");
+  fake = createFakeDb({
+    teams: [{ leaderId: "lead", memberIds: ["sales1"] }],
+    users: [],
+    notifications: [],
+    eproc_history: [],
+    eproc_requests: [
+      {
+        requestId: "R-1",
+        statusUsulan: "Done",
+        createdBy: { userId: "sales1" },
+        items: [
+          { id: "a", merek: "TV", qty: 3, paguPerItem: 1000, statusBarangAdmin: "Done" },
+          { id: "b", merek: "Meja", paguPerItem: 500 },
+        ],
+        usulanSales: {
+          noSurat: "001",
+          revisi: 0,
+          sales: { userId: "sales1", fullName: "Sales" },
+          items: [{ id: "p1", nama: "TV", qty: 3, harga: 1000, opsi: "utama" }],
+        },
+      },
+    ],
+  });
+});
+
+const saved = () => fake.data.eproc_requests[0];
+
+it("menyimpan isian barang tanpa mengubah status atau barang lain", async () => {
+  expect((await patch({ item })).status).toBe(200);
+
+  expect(saved().items[0]).toMatchObject({
+    paguPerItem: 2000,
+    hargaTayang: 1500,
+    realisasiPengajuan: 3,
+    catatanAdminItem: "ok",
+    qty: 3,
+    statusBarangAdmin: "Done",
+  });
+  expect(saved().items[1].paguPerItem).toBe(500);
+  expect(saved().statusUsulan).toBe("Done");
+  expect(fake.data.eproc_history[0].action).toContain("Pagu per item 1.000 -> 2.000");
+});
+
+it("mengubah harga penawaran sebagai revisi usulan", async () => {
+  expect((await patch({ offers: [{ id: "p1", harga: 900 }] })).status).toBe(200);
+  expect(saved().usulanSales).toMatchObject({ revisi: 1, items: [{ id: "p1", harga: 900 }] });
+});
+
+it("menolak angka tidak valid dan barang tak dikenal", async () => {
+  expect((await patch({ item: { ...item, paguPerItem: -1 } })).status).toBe(400);
+  expect((await patch({ offers: [{ id: "p1", harga: 0 }] })).status).toBe(400);
+  expect((await patch({ item: { ...item, id: "x" } })).status).toBe(404);
+  expect((await patch({ item }, "R-9")).status).toBe(404);
+});
+
+it("Leader hanya untuk request timnya; role lain ditolak", async () => {
+  as("LEADER", "lead");
+  expect((await patch({ item })).status).toBe(200);
+  as("LEADER", "leader-lain");
+  expect((await patch({ item })).status).toBe(403);
+  as("SALES", "sales1");
+  expect((await patch({ item })).status).toBe(403);
+});
+
+it("Leader mengisi status akhir hanya bila semua barang Done", async () => {
+  as("LEADER", "lead");
+  expect((await patch({ statusAkhir: "TERBIT BAST" })).status).toBe(409);
+  expect((await patch({ statusAkhir: "ngawur" })).status).toBe(400);
+
+  saved().items[1].statusBarangAdmin = "Done";
+  expect((await patch({ statusAkhir: "TERBIT BAST" })).status).toBe(200);
+  expect(saved().statusAkhir).toBe("TERBIT BAST");
+  expect(fake.data.eproc_history[0].action).toBe("Status akhir: - -> TERBIT BAST");
+});

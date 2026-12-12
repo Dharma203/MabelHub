@@ -64,7 +64,26 @@ const TONE: Record<EProcStatus, string> = {
 export function statusTone(status: unknown): string {
   const key = normalizeStatus(status) as string;
   if (key === "Proses") return TONE.Drafting;
-  return TONE[key as EProcStatus] ?? "border-slate-200 bg-white text-slate-700";
+  return TONE[key as EProcStatus] ?? "bg-slate-100 text-slate-700";
+}
+
+/** Kelas badge status barang (statusBarangAdmin); kosong atau tak dikenal = netral. */
+export function itemStatusTone(value?: string): string {
+  const key = (value || "").toLowerCase();
+  if (key === "progress") return TONE.Drafting;
+  if (key === "done") return TONE.Done;
+  if (key === "hold") return TONE.Hold;
+  if (key === "cancel") return TONE.Cancel;
+  return "bg-slate-100 text-slate-600";
+}
+
+/** Kelas badge status akhir, mengikuti urutan: rilis kontrak, barang terkirim, terbit BAST. */
+export function finalStatusTone(value: string): string {
+  const key = value.toLowerCase();
+  if (key.includes("terbit bast")) return TONE.Done;
+  if (key.includes("barang terkirim")) return TONE.Drafting;
+  if (key.includes("rilis kontrak")) return TONE.Masuk;
+  return "bg-slate-100 text-slate-700";
 }
 
 /**

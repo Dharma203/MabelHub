@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
+import { parseCatalogPhotoInputs } from "@/lib/katalog-photos";
+import { resolveCatalogPhotos } from "@/lib/katalog-photo-store";
 
 export async function GET(req: Request) {
   try {
@@ -165,6 +167,13 @@ export async function POST(req: Request) {
       );
     }
 
+    const photoInputs = parseCatalogPhotoInputs(body.fotos ?? []);
+    if (!photoInputs.ok) return NextResponse.json({ error: photoInputs.error }, { status: 400 });
+    const client = await clientPromise;
+    const db = client.db(getDbName());
+    const photos = await resolveCatalogPhotos(db, auth.session.userId, photoInputs.value);
+    if (!photos.ok) return NextResponse.json({ error: photos.error }, { status: 400 });
+
     const harga = Number(body.hargaProduk) || 0;
     const hargaModal = Number(body.hargaModal) || 0;
     const labaKotor = harga - hargaModal;
@@ -203,6 +212,9 @@ export async function POST(req: Request) {
       durasiPreOrder: Number(body.durasiPreOrder) || 0,
       hargaProduk: harga,
       hargaModal,
+      hargaPartner: Number(body.hargaPartner) || 0,
+      linkMabel: String(body.linkMabel ?? "").trim(),
+      linkArdit: String(body.linkArdit ?? "").trim(),
       labaKotor,
       labaBersih,
       persenMargin,
@@ -235,9 +247,10 @@ export async function POST(req: Request) {
       kelengkapanProduk: body.kelengkapanProduk || "-",
       deskripsi: body.deskripsi || "",
       fotoUtama:
-        body.fotoUtama ||
+        photos.urls[0] ||
         "https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=800&auto=format&fit=crop&q=80",
-      fotoLainnya: Array.isArray(body.fotoLainnya) ? body.fotoLainnya : [],
+      fotoLainnya: photos.urls.slice(1),
+      fotoKeys: photos.fotoKeys,
       videoUrl: body.videoUrl || "",
       klasifikasiPdn: body.klasifikasiPdn || "Lokal",
       lokasiProduksi: body.lokasiProduksi || "Diproduksi di seluruh Indonesia",
@@ -256,8 +269,6 @@ export async function POST(req: Request) {
       createdAt: new Date().toISOString(),
     };
 
-    const client = await clientPromise;
-    const db = client.db(getDbName());
     const result = await db.collection("katalog_produk").insertOne(newProduct);
 
     return NextResponse.json(
