@@ -3,6 +3,7 @@ import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertRole } from "@/lib/auth-server";
 import { backupActions, scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 import { canViewRequest } from "@/lib/eproc-access";
+import { photoViewForItems } from "@/lib/eproc-photos";
 import { specialistScope } from "@/lib/specialist-scope";
 
 /**
@@ -54,7 +55,12 @@ export async function GET(
 
   return NextResponse.json(
     {
-      data: { ...data, backupActions: await backupActions(db, viewer, doc) },
+      data: {
+        ...data,
+        ...photoViewForItems({ ...doc, requestId: rid }, data.items),
+        brandPhotoKeys: undefined,
+        backupActions: await backupActions(db, viewer, doc),
+      },
       serverNow: new Date().toISOString(),
     },
     {

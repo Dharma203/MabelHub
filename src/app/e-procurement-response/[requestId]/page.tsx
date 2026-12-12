@@ -17,6 +17,8 @@ import {
 import { useSession } from "@/components/session/SessionProvider";
 import { formatRibuan, formatRupiah } from "@/lib/format-rupiah";
 import { Toast } from "@/components/Toast";
+import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
+import { normalizeBrandKey } from "@/lib/eproc-product-fields";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -99,6 +101,9 @@ type Detail = {
   takenByAdminName?: string | null;
   takenAt?: string | Date | null;
   items?: Item[];
+  /** Foto per merek (kunci: nama merek dinormalkan). */
+  brandPhotos?: Record<string, string>;
+  brandThumbs?: Record<string, string>;
   // Dikirim balik apa adanya saat menyimpan barang agar data kontrak tidak terhapus.
   perusahaan?: string;
   tanggalKontrak?: string;
@@ -740,6 +745,16 @@ export default function EProcurementDetailPage() {
                           <dt className="text-slate-500">Spesifikasi</dt>
                           <dd className="mt-0.5 leading-relaxed text-slate-700">
                             {it.spesifikasi || "-"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">Foto Produk</dt>
+                          <dd className="mt-0.5">
+                            <ProductPhotoThumb
+                              full={row.brandPhotos?.[normalizeBrandKey(it.merek ?? "")]}
+                              thumb={row.brandThumbs?.[normalizeBrandKey(it.merek ?? "")]}
+                              alt={`foto produk ${it.merek ?? idx + 1}`}
+                            />
                           </dd>
                         </div>
                         <div>

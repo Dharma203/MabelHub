@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
 import { canViewRequest } from "@/lib/eproc-access";
+import { photoView, type PhotoKeys } from "@/lib/eproc-photos";
 
 type RequestPhotoAccess = {
   brandPhotos?: Record<string, string>;
+  brandPhotoKeys?: Record<string, PhotoKeys>;
   createdBy?: { userId?: string };
   assignedTo?: { userId?: string };
   items?: Array<{ subKategori?: string }>;
@@ -28,6 +30,7 @@ export async function GET(
       projection: {
         _id: 0,
         brandPhotos: 1,
+        brandPhotoKeys: 1,
         "createdBy.userId": 1,
         "assignedTo.userId": 1,
         items: 1,
@@ -45,5 +48,7 @@ export async function GET(
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
-  return NextResponse.json({ brandPhotos: doc.brandPhotos ?? {} });
+  return NextResponse.json(
+    photoView({ ...doc, requestId: decodeURIComponent(requestId) }),
+  );
 }

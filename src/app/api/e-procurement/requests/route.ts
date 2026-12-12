@@ -13,6 +13,8 @@ import {
 } from "@/lib/e-procurement-query";
 import { specialistScope } from "@/lib/specialist-scope";
 import { ownerFilter } from "@/lib/eproc-access";
+import { validateBrandPhotos } from "@/lib/eproc-product-fields";
+import { photoView, resolvePhotos } from "@/lib/eproc-photos";
 import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 import { EXCLUDE_SALES_PROPOSAL } from "@/lib/sales-proposal";
 import { notifyNewRequest } from "@/lib/eproc-email";
@@ -62,6 +64,8 @@ type EProcDoc = {
   tanggalSubmit: string;
   catatan?: string;
 
+  brandPhotos?: Record<string, string>;
+  brandPhotoKeys?: Record<string, { fotoKey: string; thumbKey: string }>;
   items: ProductItem[];
 
   createdBy: {
@@ -158,6 +162,9 @@ function facetOptions(values: unknown[]): string[] {
   return Array.from(out).sort((a, b) => a.localeCompare(b, "id"));
 }
 
+/** Daftar tidak membawa data foto (Base64 lama bisa ratusan KB per request). */
+const LIST_PROJECTION = { _id: 0, brandPhotos: 0, brandPhotoKeys: 0 } as const;
+
 export async function GET(req: Request) {
   const auth = assertLoggedIn(req);
   if (!auth.ok) {
@@ -235,7 +242,7 @@ export async function GET(req: Request) {
           ])
           .toArray()
       : await col
-          .find(paged, { projection: { _id: 0 } })
+          .find(paged, { projection: LIST_PROJECTION })
           .sort(spec)
           .skip(skip)
           .limit(params.pageSize)
@@ -318,7 +325,7 @@ export async function GET(req: Request) {
       : filter;
 
   const items = await col
-    .find(visible, { projection: { _id: 0 } })
+    .find(visible, { projection: LIST_PROJECTION })
     .sort({ takenAt: -1, createdAt: -1 })
     .limit(500)
     .toArray();
@@ -470,6 +477,21 @@ export async function POST(req: Request) {
   const requestId = makeRequestId();
   const now = new Date();
 
+  const photoValidation = validateBrandPhotos(body?.brandPhotos, items);
+  if (!photoValidation.ok) {
+    return NextResponse.json({ error: photoValidation.error }, { status: 400 });
+  }
+  const photos = await resolvePhotos({
+    requestId,
+    userId: session.userId,
+    photos: photoValidation.photos,
+    uploads: body?.brandPhotoUploads,
+    items,
+  });
+  if (!photos.ok) {
+    return NextResponse.json({ error: photos.error }, { status: 400 });
+  }
+
   const doc: EProcDoc = {
     requestId,
     requestor,
@@ -484,6 +506,8 @@ export async function POST(req: Request) {
     catatan: catatan || "",
 
     items,
+    brandPhotos: photos.brandPhotos,
+    brandPhotoKeys: photos.brandPhotoKeys,
 
     createdBy: {
       userId: session.userId,
@@ -507,5 +531,5 @@ export async function POST(req: Request) {
   after(() =>
     notifyNewRequest(db, doc).catch((e) => console.error("Gagal memproses email request baru", e)),
   );
-  return NextResponse.json({ data: doc }, { status: 201 });
+  return NextResponse.json({ data: { ...doc, ...photoView(doc) } }, { status: 201 });
 }
