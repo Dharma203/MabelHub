@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- skrip CommonJS yang dijalankan manual */
 /**
  * Pindahkan foto katalog_produk lama (Base64 atau file di public/uploads) ke storage (S3).
  * Dokumen diperbarui: fotoUtama/fotoLainnya jadi URL penyaji, dan fotoKeys diisi.
