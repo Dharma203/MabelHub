@@ -27,6 +27,7 @@ type UserRow = {
   createdAt?: string
   updatedAt?: string
   specialistCategories?: SpecialistCategory[]
+  salesCode?: string
 }
 
 function cn(...s: Array<string | false | null | undefined>) {
@@ -100,6 +101,7 @@ async function apiCreateUser(payload: {
   password: string
   role: UserRole
   specialistCategories?: SpecialistCategory[]
+  salesCode?: string
 }) {
   const res = await fetch('/api/users', {
     method: 'POST',
@@ -121,6 +123,7 @@ async function apiUpdateUser(
     role: UserRole
     isActive: boolean
     specialistCategory: SpecialistCategory[]
+    salesCode: string
   }>,
 ) {
   const res = await fetch(`/api/users/${id}`, {
@@ -164,6 +167,7 @@ export default function AddUserPage() {
   const [password, setPassword] = useState('')
   const [userRole, setUserRole] = useState<UserRole>('ADMIN')
   const [specialistCats, setSpecialistCast] = useState<SpecialistCategory[]>([])
+  const [salesCode, setSalesCode] = useState('')
   const [saving, setSaving] = useState(false)
 
   // modals
@@ -180,6 +184,7 @@ export default function AddUserPage() {
   const [eSpecialistCats, setESpecialistCats] = useState<SpecialistCategory[]>(
     [],
   )
+  const [eSalesCode, setESalesCode] = useState('')
   const [eSaving, setESaving] = useState(false)
 
   // load list (hanya kalau session siap & superadmin)
@@ -214,6 +219,7 @@ export default function AddUserPage() {
     setPassword('')
     setUserRole('ADMIN')
     setSpecialistCast([])
+    setSalesCode('')
   }
 
   const openEdit = (u: UserRow) => {
@@ -222,6 +228,7 @@ export default function AddUserPage() {
     setEEmail(u.email ?? '')
     setEUsername(u.username ?? '')
     setEPassword('')
+    setESalesCode(u.salesCode ?? '')
     setERole(u.role ?? 'ADMIN')
     setEditOpen(true)
     setSpecialistCast(u.specialistCategories ?? [])
@@ -250,6 +257,7 @@ export default function AddUserPage() {
         username: username.trim(),
         password,
         role: userRole,
+        salesCode: salesCode.trim(),
         ...(userRole === 'ADMIN_SPECIALIST'
           ? { specialistCategories: eSpecialistCats }
           : {}),
@@ -282,6 +290,7 @@ export default function AddUserPage() {
         email: eEmail.trim(),
         username: eUsername.trim(),
         role: eRole,
+        salesCode: eSalesCode.trim(),
         ...(eRole === 'ADMIN_SPECIALIST'
           ? { specialistCategories: eSpecialistCats }
           : {}),
@@ -393,6 +402,17 @@ export default function AddUserPage() {
                     options={ROLE_OPTIONS}
                     className='h-10 border-0'
                     placeholder='Pilih Role...'
+                  />
+                </Field>
+
+                <Field label='Kode Sales (untuk No. Request usulan)'>
+                  <input
+                    aria-label='Kode Sales'
+                    value={salesCode}
+                    onChange={(e) => setSalesCode(e.target.value.toUpperCase())}
+                    placeholder='Contoh: HRY'
+                    maxLength={6}
+                    className='h-10 w-full rounded bg-white px-3 text-md outline-blue-200 ring-1 ring-gray-300 shadow-md'
                   />
                 </Field>
 
@@ -548,6 +568,17 @@ export default function AddUserPage() {
                 options={ROLE_OPTIONS}
                 className='h-10 border-0'
                 placeholder='Pilih Role...'
+              />
+            </Field>
+
+            <Field label='Kode Sales (untuk No. Request usulan)'>
+              <input
+                aria-label='Kode Sales'
+                value={eSalesCode}
+                onChange={(e) => setESalesCode(e.target.value.toUpperCase())}
+                placeholder='Contoh: HRY'
+                maxLength={6}
+                className='h-10 w-full rounded bg-white px-3 text-sm ring-1 ring-gray-300'
               />
             </Field>
 

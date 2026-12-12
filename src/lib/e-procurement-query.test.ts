@@ -181,3 +181,27 @@ describe("buildEProcSort", () => {
     expect(qtyStage).toContain('"onError":0');
   });
 });
+
+describe("filter tipe", () => {
+  const filterFor = (query: string) => JSON.stringify(buildEProcListFilter(parseEProcListParams(sp(query)), NOW));
+
+  it("memisahkan usulan sales dan request biasa", () => {
+    expect(filterFor("tipe=usulan")).toContain('"usulanSales":{"$exists":true}');
+    expect(filterFor("tipe=request")).toContain('"usulanSales":{"$exists":false}');
+  });
+
+  it("tidak menyaring bila kosong, keduanya, atau nilai asing", () => {
+    for (const query of ["", "tipe=request,usulan", "tipe=ngawur"]) {
+      expect(filterFor(query)).not.toContain("usulanSales");
+    }
+  });
+});
+
+describe("filter status akhir", () => {
+  it("menyaring beberapa status akhir sekaligus", () => {
+    const params = parseEProcListParams(new URLSearchParams("statusAkhir=TERBIT BAST,RILIS KONTRAK"));
+    expect(buildEProcListFilter(params)).toEqual({
+      $and: [{}, { statusAkhir: { $in: ["TERBIT BAST", "RILIS KONTRAK"] } }],
+    });
+  });
+});

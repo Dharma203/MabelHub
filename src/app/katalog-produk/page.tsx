@@ -48,6 +48,7 @@ import {
 } from "lucide-react";
 
 import { PRODUCT_SPEC_REGISTRY } from "@/lib/katalog-specs";
+import { catalogThumbUrl } from "@/lib/katalog-photos";
 
 interface Product {
 
@@ -1433,7 +1434,7 @@ function KatalogProdukContent() {
                         <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-slate-50 border border-slate-100 overflow-hidden shrink-0">
                           <img
                             src={
-                              item.fotoUtama ||
+                              catalogThumbUrl(item.fotoUtama || "") ||
                               "https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=800&auto=format&fit=crop&q=80"
                             }
                             alt={item.namaProduk}
@@ -1562,7 +1563,7 @@ function KatalogProdukContent() {
                         </div>
                         <img
                           src={
-                            item.fotoUtama ||
+                            catalogThumbUrl(item.fotoUtama || "") ||
                             "https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=800&auto=format&fit=crop&q=80"
                           }
                           alt={item.namaProduk}

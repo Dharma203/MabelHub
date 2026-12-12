@@ -5,6 +5,10 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+// ObjectId dibandingkan lewat teksnya; di data uji _id disimpan sebagai string.
+const equals = (val: any, arg: any) =>
+  val === arg || (typeof arg?.toHexString === "function" && String(val) === arg.toHexString());
+
 export function matches(doc: Record<string, any>, filter: Record<string, any>): boolean {
   return Object.entries(filter).every(([key, cond]) => {
     if (key === "$and") return (cond as any[]).every((c) => matches(doc, c));
@@ -19,7 +23,11 @@ export function matches(doc: Record<string, any>, filter: Record<string, any>): 
     }
 
     const val = doc[key];
-    if (cond === null || typeof cond !== "object" || cond instanceof Date) return val === cond;
+    if (cond === null || typeof cond !== "object" || cond instanceof Date) {
+      // Seperti Mongo: field array cocok bila salah satu elemennya sama.
+      return Array.isArray(val) ? val.includes(cond) : val === cond;
+    }
+    if (typeof (cond as any).toHexString === "function") return equals(val, cond);
 
     return Object.entries(cond as Record<string, any>).every(([op, arg]) => {
       switch (op) {
@@ -29,7 +37,7 @@ export function matches(doc: Record<string, any>, filter: Record<string, any>): 
         case "$lte": return typeof val === "string" ? val <= arg : typeof val === "number" && val <= arg;
         case "$gt": return typeof val === "string" ? val > arg : typeof val === "number" && val > arg;
         case "$gte": return typeof val === "string" ? val >= arg : typeof val === "number" && val >= arg;
-        case "$in": return (arg as any[]).includes(val);
+        case "$in": return (arg as any[]).some((a) => (Array.isArray(val) ? val.some((v) => equals(v, a)) : equals(val, a)));
         case "$nin": return !(arg as any[]).includes(val);
         case "$ne": return val !== arg;
         case "$exists": return (val !== undefined) === arg;
@@ -57,6 +65,8 @@ function project(doc: any, projection?: Record<string, 0 | 1>) {
   if (projection._id === 0) delete out._id;
   return out;
 }
+
+const getPath = (obj: any, path: string) => path.split(".").reduce((cur, key) => cur?.[key], obj);
 
 const cmp = (a: any, b: any) => (a === b ? 0 : a === undefined ? 1 : b === undefined ? -1 : a < b ? -1 : 1);
 
@@ -113,7 +123,7 @@ export function createFakeDb(seed: Record<string, any[]> = {}) {
             const keys = Object.entries(spec);
             rows = [...rows].sort((a, b) => {
               for (const [k, dir] of keys) {
-                const c = cmp(a[k], b[k]);
+                const c = cmp(getPath(a, k), getPath(b, k));
                 if (c !== 0) return c * dir;
               }
               return 0;
@@ -138,7 +148,7 @@ export function createFakeDb(seed: Record<string, any[]> = {}) {
       },
       distinct: async (field: string, filter: any = {}) => {
         log("distinct", field, filter);
-        return Array.from(new Set(docs.filter((d) => matches(d, filter)).map((d) => d[field]).filter((v) => v !== undefined)));
+        return Array.from(new Set(docs.filter((d) => matches(d, filter)).map((d) => getPath(d, field)).filter((v) => v !== undefined)));
       },
       insertOne: async (doc: any) => {
         log("insertOne", doc);
@@ -187,6 +197,11 @@ export function createFakeDb(seed: Record<string, any[]> = {}) {
         const i = docs.findIndex((d) => matches(d, filter));
         if (i >= 0) docs.splice(i, 1);
         return { deletedCount: i >= 0 ? 1 : 0 };
+      },
+      insertMany: async (list: any[]) => {
+        log("insertMany", list);
+        docs.push(...structuredClone(list));
+        return { insertedCount: list.length };
       },
       createIndex: async () => undefined,
     };

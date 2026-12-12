@@ -82,6 +82,9 @@ export async function middleware(req: NextRequest) {
     }
     const url = req.nextUrl.clone()
     url.pathname = '/'
+    url.search = ''
+    // Halaman tujuan dibuka kembali setelah login (mis. tautan dari email).
+    url.searchParams.set('next', pathname + req.nextUrl.search)
     return NextResponse.redirect(url)
   }
 

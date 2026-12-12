@@ -35,7 +35,7 @@ export function signUpload(keys: PhotoKeys, userId: string): string {
     .digest("hex");
 }
 
-function isOwnUpload(value: unknown, userId: string): value is UploadedPhoto {
+export function isOwnUpload(value: unknown, userId: string): value is UploadedPhoto {
   if (typeof value !== "object" || value === null) return false;
   const { fotoKey, thumbKey, token } = value as Partial<UploadedPhoto>;
   if (typeof fotoKey !== "string" || typeof thumbKey !== "string" || typeof token !== "string") {

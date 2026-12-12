@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
+import { parseCatalogPhotoInputs } from "@/lib/katalog-photos";
+import { resolveCatalogPhotos } from "@/lib/katalog-photo-store";
 
 export async function GET(
   _req: Request,
@@ -86,7 +88,27 @@ export async function PUT(
     delete updateData._id;
     delete updateData.feeAdminPersen;
     delete updateData.feeAdminNominal;
+    // Foto hanya berubah lewat `fotos`, supaya key storage tidak bisa diisi langsung dari klien.
+    delete updateData.fotoUtama;
+    delete updateData.fotoLainnya;
+    delete updateData.fotoKeys;
+    delete updateData.fotos;
+    if (body.fotos !== undefined) {
+      const inputs = parseCatalogPhotoInputs(body.fotos);
+      if (!inputs.ok) return NextResponse.json({ error: inputs.error }, { status: 400 });
+      const photos = await resolveCatalogPhotos(db, auth.session.userId, inputs.value, [
+        currentProduct.fotoUtama,
+        ...(currentProduct.fotoLainnya ?? []),
+      ]);
+      if (!photos.ok) return NextResponse.json({ error: photos.error }, { status: 400 });
+      updateData.fotoUtama = photos.urls[0] ?? "";
+      updateData.fotoLainnya = photos.urls.slice(1);
+      updateData.fotoKeys = photos.fotoKeys;
+    }
     updateData.updatedAt = new Date().toISOString();
+    if (body.hargaPartner !== undefined) {
+      updateData.hargaPartner = Number(body.hargaPartner) || 0;
+    }
 
     // Kalkulasi otomatis harga modal, harga tayang, dan margin
     if (

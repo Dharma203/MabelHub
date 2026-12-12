@@ -2,15 +2,16 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 
-import { assertAdminOrSuperadmin } from "@/lib/auth-server";
+import { assertRole } from "@/lib/auth-server";
 import { QUOTATION_COMPANIES } from "@/lib/quotation";
+import { PROPOSAL_ROLES } from "@/lib/sales-proposal";
 
-/** Gambar tanda tangan + stempel sengaja di luar `public/` agar hanya Admin yang bisa mengambilnya. */
+/** Gambar tanda tangan + stempel sengaja di luar `public/`: hanya role pembuat surat yang bisa mengambilnya. */
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ company: string }> },
 ) {
-  const auth = assertAdminOrSuperadmin(req);
+  const auth = assertRole(req, PROPOSAL_ROLES);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

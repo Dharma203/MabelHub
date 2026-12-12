@@ -16,12 +16,16 @@ export function MultiFilterField({
   options,
   value,
   onChange,
+  searchable,
+  disabled,
 }: {
   label: string;
   /** String biasa dipakai sebagai value sekaligus label. */
   options: readonly (string | Option)[];
   value: string[];
   onChange: (value: string[]) => void;
+  searchable?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <FilterField label={label} labelClassName={GRID_HEAD_TEXT}>
@@ -30,6 +34,8 @@ export function MultiFilterField({
         options={options.map((o) => (typeof o === "string" ? { value: o, label: o } : o))}
         value={value}
         onChange={onChange}
+        searchable={searchable}
+        disabled={disabled}
       />
     </FilterField>
   );

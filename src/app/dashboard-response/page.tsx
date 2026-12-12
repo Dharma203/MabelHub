@@ -257,7 +257,7 @@ export default function DashboardResponsePage() {
     if (!sessionLoading) {
       if (!user) {
         router.replace("/");
-      } else if (user.role !== "SUPERADMIN" && user.role !== "ADMIN" && user.role !== "ADMIN_SPECIALIST") {
+      } else if (!["SUPERADMIN", "ADMIN", "ADMIN_SPECIALIST", "LEADER"].includes(user.role)) {
         router.replace("/dashboard-request");
       }
     }
@@ -877,7 +877,8 @@ export default function DashboardResponsePage() {
                         key={r.requestId}
                         row={r}
                         taking={takingId === r.requestId}
-                        onTake={() => onTake(r.requestId)}
+                        // Leader hanya memantau; API take khusus Admin.
+                        onTake={user?.role === "LEADER" ? undefined : () => onTake(r.requestId)}
                       />
                     ))
                 ) : (
@@ -1273,7 +1274,7 @@ function TakeCard({
   taking,
 }: {
   row: EProcRow;
-  onTake: () => void;
+  onTake?: () => void;
   taking: boolean;
 }) {
   const isDelayed =
@@ -1319,6 +1320,7 @@ function TakeCard({
           </div>
         </div>
 
+        {onTake ? (
         <button
           className={[
             "h-9 rounded-full px-5 text-xs font-bold transition-all flex items-center justify-center shadow-sm",
@@ -1356,6 +1358,7 @@ function TakeCard({
             "TAKE"
           )}
         </button>
+        ) : null}
       </div>
 
       <div className="mt-4 h-px w-full bg-slate-100" />

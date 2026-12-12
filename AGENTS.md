@@ -78,7 +78,23 @@ docs/               Dokumen kontrak & roadmap
 
 ### UI (React / Next)
 - Halaman interaktif: `"use client"` di baris pertama; data sesi lewat `useSession()` dari `@/components/session/SessionProvider`.
-- Gunakan primitif `src/components/ui/*` (Button, Input, Table, SearchableSelect, DataPagination, EmptyState, ErrorNotice, FormField, dll) — jangan bikin ulang komponen yang sudah ada.
+- **Wajib pakai komponen yang sudah ada** setiap kali ngoding. Komponen custom hanya boleh bila prompt/tugas secara khusus memintanya. Sebelum menulis markup baru, cari dulu di `src/components/ui`, `src/components/metronic`, `src/components/data-grid`, dan `src/components/reui`. Bila tidak ada yang cocok, tanyakan dulu sebelum membuat yang baru.
+- **Halaman acuan standar: `src/app/supplier/page.tsx`.** Samakan struktur dan ukurannya:
+
+  | Kebutuhan | Komponen |
+  |---|---|
+  | Bingkai halaman | `min-h-screen bg-blue-50` + `mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6` |
+  | Judul & aksi halaman | `PageHeader` (`metronic/page-header`) |
+  | Panel/kartu | `ContentCard` (`metronic/content-card`) |
+  | Bagian form berjudul | `DrawerSection` (`metronic/drawer`) |
+  | Label + isian + error | `DrawerFormRow` (`metronic/drawer`), grid `gap-4 sm:grid-cols-2` |
+  | Form/detail di panel samping | `Drawer`; footer: `Button variant="outline"` lalu tombol utama |
+  | Tabel data | `components/data-grid` |
+  | Kontrol | `Button`, `Input`, `Textarea`, `Select`, `DateField` |
+  | Dropdown dengan pencarian | `MultiSelectFilter`; isian satu pilihan pakai prop `single` |
+  | State | `EmptyState`, `ErrorNotice`, `Loader2`, `Toast`, `ConfirmModal` |
+
+- **Ukuran seragam**: pakai ukuran bawaan (tinggi 36px). Jangan memberi `size="lg"`/`variant="lg"` atau menimpa tinggi, radius, dan font kontrol lewat `className`. Ikon di tombol `size-4`.
 - Gabungkan class dengan `cn` dari `@/lib/utils`. Tema terang saja (tanpa varian `dark:`).
 - State loading/error/kosong wajib ditangani (pakai `Loader2`, `ErrorNotice`, `EmptyState`).
 - Fetch ke API: tangani `!res.ok` dan JSON kosong (`await res.json().catch(() => ({}))`).

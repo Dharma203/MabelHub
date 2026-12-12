@@ -1,0 +1,85 @@
+/** Akses dan perubahan di halaman approval e-procurement. */
+import type { Role } from "@/lib/roles";
+
+/** Leader hanya menjangkau request miliknya dan timnya (canViewRequest / ownerFilter). */
+export const APPROVAL_ROLES: Role[] = ["SUPERADMIN", "ADMIN", "LEADER"];
+
+const NUMBER_FIELDS = {
+  paguPerItem: "Pagu per item",
+  hargaTayang: "Harga tayang",
+  realisasiPengajuan: "Realisasi pengajuan",
+} as const;
+
+type NumberField = keyof typeof NUMBER_FIELDS;
+
+export type ItemEdit = { id: string; catatanAdminItem: string } & Record<NumberField, number | "">;
+export type OfferEdit = { id: string; harga: number };
+
+export type ApprovalEdit =
+  | { kind: "item"; item: ItemEdit }
+  | { kind: "offers"; offers: OfferEdit[] }
+  | { kind: "final"; statusAkhir: string };
+
+/** Nilai parameter status_akhir yang bisa dipilih di card Approval. */
+export const isFinalStatus = (value: string) =>
+  ["rilis kontrak", "barang terkirim ke user", "terbit bast"].some((s) => value.toLowerCase().includes(s));
+
+type Parsed = { ok: true; value: ApprovalEdit } | { ok: false; error: string };
+
+const record = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+const fail = (error: string) => ({ ok: false as const, error });
+
+/** Body berisi `item` (barang request), `offers` (harga penawaran usulan sales), atau `statusAkhir`. */
+export function parseApprovalEdit(body: unknown): Parsed {
+  const raw = record(body);
+
+  if (typeof raw.statusAkhir === "string") {
+    const statusAkhir = raw.statusAkhir.trim();
+    if (statusAkhir && !isFinalStatus(statusAkhir)) return fail("Status akhir tidak dikenali");
+    return { ok: true, value: { kind: "final", statusAkhir } };
+  }
+
+  if (Array.isArray(raw.offers)) {
+    const offers: OfferEdit[] = [];
+    for (const entry of raw.offers) {
+      const { id, harga } = record(entry);
+      const value = Number(harga);
+      if (!id) return fail("Barang tidak dikenali");
+      if (!Number.isFinite(value) || value <= 0) return fail("Harga penawaran harus lebih dari 0");
+      offers.push({ id: String(id), harga: value });
+    }
+    if (offers.length === 0) return fail("Tidak ada perubahan");
+    return { ok: true, value: { kind: "offers", offers } };
+  }
+
+  const input = record(raw.item);
+  if (!input.id) return fail("Barang tidak dikenali");
+  const item: ItemEdit = {
+    id: String(input.id),
+    catatanAdminItem: String(input.catatanAdminItem ?? "").trim(),
+    paguPerItem: "",
+    hargaTayang: "",
+    realisasiPengajuan: "",
+  };
+  for (const field of Object.keys(NUMBER_FIELDS) as NumberField[]) {
+    const value = input[field];
+    if (value === "" || value === null || value === undefined) continue;
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0) {
+      return fail(`${NUMBER_FIELDS[field]} harus berupa angka 0 atau lebih`);
+    }
+    item[field] = number;
+  }
+  return { ok: true, value: { kind: "item", item } };
+}
+
+/** Catatan riwayat: hanya isian yang nilainya berubah. */
+export function describeItemEdit(before: Record<string, unknown>, edit: ItemEdit): string[] {
+  const show = (v: unknown) => (v === "" || v === null || v === undefined ? "-" : Number(v).toLocaleString("id-ID"));
+  const changes = (Object.keys(NUMBER_FIELDS) as NumberField[])
+    .filter((field) => show(before[field]) !== show(edit[field]))
+    .map((field) => `${NUMBER_FIELDS[field]} ${show(before[field])} -> ${show(edit[field])}`);
+  if (String(before.catatanAdminItem ?? "").trim() !== edit.catatanAdminItem) changes.push("Catatan diubah");
+  return changes;
+}
