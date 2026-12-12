@@ -16,6 +16,7 @@ import { ownerFilter } from "@/lib/eproc-access";
 import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 import { EXCLUDE_SALES_PROPOSAL } from "@/lib/sales-proposal";
 import { notifyNewRequest } from "@/lib/eproc-email";
+import { APPROVAL_ROLES } from "@/lib/approval-edit";
 
 const NO_STORE = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -182,7 +183,7 @@ export async function GET(req: Request) {
   // Dokumen usulan sales hanya ikut bila diminta halaman approval; antrean Admin tidak memuatnya.
   const proposalScope =
     searchParams.get("includeProposals") === "1" &&
-    ["SUPERADMIN", "ADMIN"].includes(auth.session.role)
+    APPROVAL_ROLES.includes(auth.session.role)
       ? {}
       : EXCLUDE_SALES_PROPOSAL;
   const filter: any = { ...proposalScope };

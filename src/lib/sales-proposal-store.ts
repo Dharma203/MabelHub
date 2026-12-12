@@ -398,3 +398,42 @@ export async function saveProposal(
 
   return { ok: true, requestId: rid, proposal };
 }
+
+/** Koreksi harga penawaran dari halaman approval; dicatat sebagai revisi usulan. */
+export async function updateOfferPrices(
+  db: Db,
+  session: Session,
+  requestId: string,
+  offers: ReadonlyArray<{ id: string; harga: number }>,
+): Promise<Failure | { ok: true; proposal: SalesProposal }> {
+  const col = db.collection<RequestDoc>(REQUESTS);
+  const previous = (await col.findOne({ requestId }))?.usulanSales;
+  if (!previous) return fail(404, "Usulan sales tidak ditemukan");
+
+  const prices = new Map(offers.map((o) => [o.id, o.harga]));
+  if (offers.some((o) => !previous.items.some((it) => it.id === o.id))) return fail(404, "Barang tidak ditemukan");
+  const items = previous.items.map((it) => ({ ...it, harga: prices.get(it.id) ?? it.harga }));
+
+  const changed = items.filter((it, i) => it.harga !== previous.items[i].harga);
+  if (changed.length === 0) return { ok: true, proposal: previous };
+  const catalog = await findCatalogPrices(db, changed);
+  const priceError = belowPartnerPrice(changed, new Map(Array.from(catalog, ([id, p]) => [id, p.partner])));
+  if (priceError) return fail(400, priceError);
+
+  const now = new Date();
+  const proposal: SalesProposal = { ...previous, items, revisi: previous.revisi + 1, updatedAt: now };
+  await col.updateOne({ requestId }, { $set: { usulanSales: proposal, updatedAt: now } });
+  await db.collection("eproc_history").insertOne({
+    requestId,
+    action: `Revisi usulan sales ${proposal.noSurat}: ${describeRevision(previous, proposal).join("; ")}`,
+    at: now,
+    by: session.fullName,
+  });
+  try {
+    await notifyProposal(db, session, requestId, proposal);
+  } catch (e) {
+    // Harga sudah tersimpan; gagal notifikasi tidak boleh membatalkannya.
+    console.error("Gagal mengirim notifikasi usulan sales", e);
+  }
+  return { ok: true, proposal };
+}

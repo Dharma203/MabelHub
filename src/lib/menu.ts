@@ -170,7 +170,7 @@ export const MENU_SECTIONS: MenuSection[] = [
         label: 'Dashboard',
         href: '/dashboard-response',
         icon: 'CheckSquare',
-        roles: ['SUPERADMIN', 'ADMIN', 'ADMIN_SPECIALIST'],
+        roles: ['SUPERADMIN', 'ADMIN', 'ADMIN_SPECIALIST', 'LEADER'],
       },
       {
         label: 'Form E-Procurement',
@@ -188,7 +188,7 @@ export const MENU_SECTIONS: MenuSection[] = [
         label: 'Request E-Procurement',
         href: '/e-procurement-response',
         icon: 'ClipboardList',
-        roles: ['SUPERADMIN', 'ADMIN', 'ADMIN_SPECIALIST'],
+        roles: ['SUPERADMIN', 'ADMIN', 'ADMIN_SPECIALIST', 'LEADER'],
       },
       {
         label: 'Tracking E-Procurement',
@@ -200,13 +200,13 @@ export const MENU_SECTIONS: MenuSection[] = [
         label: 'Tracking Admin',
         href: '/rekapitulasi-response',
         icon: 'BarChart',
-        roles: ['SUPERADMIN', 'ADMIN'],
+        roles: ['SUPERADMIN', 'ADMIN', 'LEADER'],
       },
       {
         label: 'Approval E-Procurement',
         href: '/approval-eprocurement',
         icon: 'ClipboardCheck',
-        roles: ['SUPERADMIN', 'ADMIN'],
+        roles: ['SUPERADMIN', 'ADMIN', 'LEADER'],
       },
     ],
   },

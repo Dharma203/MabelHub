@@ -16,9 +16,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useFilterState } from "@/hooks/use-filter-state";
+import { APPROVAL_ROLES } from "@/lib/approval-edit";
 import { categoryProgress } from "@/lib/e-procurement-approval";
 import { DEFAULT_SORT, TIPE_OPTIONS, type SortKey } from "@/lib/e-procurement-query";
-import { LIST_STATUSES, normalizeStatus, statusTone } from "@/lib/e-procurement-status";
+import { LIST_STATUSES, finalStatusTone, normalizeStatus, statusTone } from "@/lib/e-procurement-status";
 import { appendFilterParams } from "@/lib/filter-state";
 import { fmtDate } from "@/lib/format-date";
 import { SALES_PROPOSAL_SOURCE, type SalesProposal } from "@/lib/sales-proposal";
@@ -31,6 +32,7 @@ type ApprovalRow = {
   lokasi: string;
   tanggalSubmit: string;
   statusUsulan?: string | null;
+  statusAkhir?: string | null;
   categoryStatuses?: Record<string, string>;
   items?: { qty?: number | string }[];
   source?: string;
@@ -39,7 +41,7 @@ type ApprovalRow = {
 
 type Pagination = { page: number; pageSize: number; total: number; totalPages: number };
 
-type FacetOptions = { pemohon: string[]; requestor: string[]; lokasi: string[] };
+type FacetOptions = { pemohon: string[]; requestor: string[]; lokasi: string[]; statusAkhir: string[] };
 
 type ListResponse = {
   data: ApprovalRow[];
@@ -50,6 +52,7 @@ type ListResponse = {
 type FilterState = {
   q: string;
   status: string[];
+  statusAkhir: string[];
   tipe: string[];
   pemohon: string[];
   requestor: string[];
@@ -59,12 +62,12 @@ type FilterState = {
 };
 
 const PAGE_SIZE = 25;
-const APPROVAL_ROLES = ["SUPERADMIN", "ADMIN"];
 const EMPTY_PAGINATION: Pagination = { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1 };
-const EMPTY_OPTIONS: FacetOptions = { pemohon: [], requestor: [], lokasi: [] };
+const EMPTY_OPTIONS: FacetOptions = { pemohon: [], requestor: [], lokasi: [], statusAkhir: [] };
 const EMPTY_FILTERS: FilterState = {
   q: "",
   status: [],
+  statusAkhir: [],
   tipe: [],
   pemohon: [],
   requestor: [],
@@ -172,6 +175,21 @@ const COLUMNS: DataGridColumn<ApprovalRow, SortKey>[] = [
       ),
   },
   {
+    id: "statusAkhir",
+    title: "Status Akhir",
+    width: 160,
+    cell: (row) =>
+      row.statusAkhir ? (
+        <StatusBadge tone={finalStatusTone(row.statusAkhir)} className="max-w-full">
+          <span className="truncate" title={row.statusAkhir}>
+            {row.statusAkhir}
+          </span>
+        </StatusBadge>
+      ) : (
+        <span className="text-muted-foreground">-</span>
+      ),
+  },
+  {
     id: "tanggal",
     title: "Tanggal masuk",
     width: 110,
@@ -237,6 +255,7 @@ export default function ApprovalEProcurementPage() {
             pemohon: json.options.pemohon ?? [],
             requestor: json.options.requestor ?? [],
             lokasi: json.options.lokasi ?? [],
+            statusAkhir: json.options.statusAkhir ?? [],
           });
         }
       })
@@ -267,7 +286,7 @@ export default function ApprovalEProcurementPage() {
       <EmptyState
         icon={ShieldAlert}
         title="Tidak punya akses"
-        description="Halaman approval hanya untuk Superadmin dan Admin."
+        description="Halaman approval hanya untuk Superadmin, Admin, dan Leader."
       />
     );
   }
@@ -296,6 +315,12 @@ export default function ApprovalEProcurementPage() {
               options={LIST_STATUSES}
               value={draft.status}
               onChange={(v) => setFilter("status", v)}
+            />
+            <MultiFilterField
+              label="Status Akhir"
+              options={options.statusAkhir}
+              value={draft.statusAkhir}
+              onChange={(v) => setFilter("statusAkhir", v)}
             />
             <MultiFilterField
               label="Tipe"

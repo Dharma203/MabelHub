@@ -26,7 +26,7 @@ export const SEARCH_FIELDS = [
 ] as const;
 
 /** Kolom yang nilai uniknya dipakai sebagai opsi filter multi-pilih. */
-export const FACET_FIELDS = ["segmen", "pemohon", "requestor", "lokasi"] as const;
+export const FACET_FIELDS = ["segmen", "pemohon", "requestor", "lokasi", "statusAkhir"] as const;
 export type FacetField = (typeof FACET_FIELDS)[number];
 
 /** Batas jumlah nilai per filter agar URL tidak tumbuh tanpa kendali. */
@@ -81,6 +81,7 @@ export type EProcFilters = {
   pemohon: string[];
   requestor: string[];
   lokasi: string[];
+  statusAkhir: string[];
   /** Status aktif (Masuk/Drafting/Hold); kosong berarti semua yang berjalan. */
   status: string[];
   keterlambatan: "" | "normal" | "terlambat";
@@ -147,6 +148,7 @@ export function parseEProcListParams(sp: ParamsLike): EProcListParams {
     pemohon: parseList(sp.get("pemohon")),
     requestor: parseList(sp.get("requestor")),
     lokasi: parseList(sp.get("lokasi")),
+    statusAkhir: parseList(sp.get("statusAkhir")),
     status: parseStatuses(sp.get("status")),
     keterlambatan:
       rawKeterlambatan === "normal" || rawKeterlambatan === "terlambat"

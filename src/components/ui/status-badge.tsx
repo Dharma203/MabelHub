@@ -10,20 +10,13 @@ type StatusBadgeProps = {
 };
 
 /**
- * Badge status baku untuk tabel dan halaman detail: bentuk, ukuran, dan titik
- * penanda sama di semua tempat. Warna tetap datang dari pemanggil supaya
+ * Badge status baku untuk tabel dan halaman detail: bentuk dan ukuran sama
+ * dengan badge Tipe di /approval-eprocurement (light, sm). Warna tetap datang dari pemanggil supaya
  * aturan status (Masuk/Drafting/Hold/Done/Cancel) tinggal di satu modul.
  */
 export function StatusBadge({ tone, children, className }: StatusBadgeProps) {
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "rounded-full border px-2 py-0.5 text-[10px] font-bold",
-        tone,
-        className,
-      )}
-    >
+    <Badge variant="secondary" appearance="light" size="sm" className={cn(tone, "border-transparent", className)}>
       {children}
     </Badge>
   );

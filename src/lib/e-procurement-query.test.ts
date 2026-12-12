@@ -196,3 +196,12 @@ describe("filter tipe", () => {
     }
   });
 });
+
+describe("filter status akhir", () => {
+  it("menyaring beberapa status akhir sekaligus", () => {
+    const params = parseEProcListParams(new URLSearchParams("statusAkhir=TERBIT BAST,RILIS KONTRAK"));
+    expect(buildEProcListFilter(params)).toEqual({
+      $and: [{}, { statusAkhir: { $in: ["TERBIT BAST", "RILIS KONTRAK"] } }],
+    });
+  });
+});
