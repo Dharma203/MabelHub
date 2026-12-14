@@ -174,6 +174,8 @@ export default function Sidebar() {
             ? "Telemarketing"
             : role === "ADMIN_SALES"
             ? "Admin Sales"
+            : role === 'ADMIN_SPECIALIST'
+            ? "Admin Specialist"
             : "Sales";
 
   const handleTouchStart = (e: React.TouchEvent) => {

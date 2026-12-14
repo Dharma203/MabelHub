@@ -122,7 +122,6 @@ type BackupAction = {
   type: "take" | "takeover";
   allowed: boolean;
   holder: string | null;
-  availableAt: string | null;
 };
 
 type Action = "Hold" | "Cancel" | "Drafting";
@@ -598,17 +597,15 @@ export default function EProcurementDetailPage() {
                         </p>
                         <p className="text-xs text-slate-500">
                           {action.holder
-                            ? `Dipegang ${action.holder}`
-                            : action.allowed
-                              ? "Belum diambil, bisa Anda kerjakan"
-                              : `Menunggu PIC utama sampai ${fmtDateTime(action.availableAt ?? undefined)}`}
+                            ? `Dipegang ${action.holder} (tidak aktif)`
+                            : "Belum diambil, bisa Anda kerjakan"}
                         </p>
                       </div>
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={!action.allowed || claiming !== null}
+                        disabled={claiming !== null}
                         onClick={() => void claimAsBackup(action)}
                         className="font-semibold"
                       >

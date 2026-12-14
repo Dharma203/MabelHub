@@ -1,5 +1,6 @@
 import type { Db } from "mongodb";
 import { withKategori } from "./category-mapping";
+import { visibleGroups } from "./e-procurement-backup";
 import { specialistScope } from "./specialist-scope";
 
 type Session = { userId: string; role: string };
@@ -43,7 +44,7 @@ export async function ownerFilter(
 export async function canViewRequest(
   db: Db,
   session: Session,
-  /** Minimal berisi items, createdBy, assignedTo. */
+  /** Minimal berisi items, createdBy, assignedTo, claims, statusUsulan, tanggalSubmit. */
   doc: object,
 ): Promise<boolean> {
   if (SEE_ALL.includes(session.role)) return true;
@@ -52,7 +53,7 @@ export async function canViewRequest(
 
   if (session.role === "ADMIN_SPECIALIST") {
     if (owners.includes(session.userId)) return true;
-    const { viewGroups } = await specialistScope(db, session.userId);
+    const viewGroups = visibleGroups(await specialistScope(db, session.userId), doc);
     const tagged = await withKategori(db, items ?? []);
     return tagged.some((it) => (viewGroups as string[] | null)?.includes(it.kategori));
   }

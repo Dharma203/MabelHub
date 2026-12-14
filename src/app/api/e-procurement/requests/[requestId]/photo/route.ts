@@ -24,7 +24,12 @@ export async function GET(
     .collection<{ brandPhotoKeys?: Record<string, PhotoKeys> }>("eproc_requests")
     .findOne(
       { requestId: decodeURIComponent(requestId) },
-      { projection: { _id: 0, brandPhotoKeys: 1, createdBy: 1, assignedTo: 1, items: 1 } },
+      {
+        projection: {
+          _id: 0, brandPhotoKeys: 1, createdBy: 1, assignedTo: 1, items: 1,
+          claims: 1, statusUsulan: 1, tanggalSubmit: 1,
+        },
+      },
     );
   if (!doc) return fail("Request tidak ditemukan", 404);
   if (!(await canViewRequest(db, auth.session, doc))) return fail("FORBIDDEN", 403);

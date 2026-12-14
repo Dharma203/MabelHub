@@ -27,7 +27,7 @@ jest.mock("@/lib/auth-server", () => ({
 }));
 
 jest.mock("@/lib/specialist-scope", () => ({
-  specialistScope: async () => ({ groups: null, viewGroups: null, subKategori: null }),
+  specialistScope: async () => ({ groups: null, subKategori: null, backupRules: [], activeSpecialistIds: [] }),
 }));
 
 const body = {

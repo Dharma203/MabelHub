@@ -23,7 +23,7 @@ jest.mock("@/lib/auth-server", () => ({
   assertRole: () => ({ ok: true, session }),
 }));
 jest.mock("@/lib/specialist-scope", () => ({
-  specialistScope: async () => ({ groups: null, viewGroups: null, subKategori: null }),
+  specialistScope: async () => ({ groups: null, subKategori: null, backupRules: [], activeSpecialistIds: [] }),
 }));
 const getSignedUrl = jest.fn(async (key: string) => ({ url: `https://s3.example/${key}?sig=1`, expiresAt: Date.now() + 3_600_000 }));
 jest.mock("@/lib/storage", () => ({ getStorage: () => ({ getSignedUrl }) }));

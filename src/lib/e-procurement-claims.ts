@@ -1,9 +1,8 @@
 import type { Db } from "mongodb";
 import { withKategori } from "@/lib/category-mapping";
-import { CLOSED_STATUSES, normalizeStatus } from "@/lib/e-procurement-status";
+import { visibleGroups, type SpecialistScope } from "@/lib/e-procurement-backup";
+import { CLOSED_STATUSES, isClosed, normalizeStatus } from "@/lib/e-procurement-status";
 import type { SpecialistCategory } from "@/lib/roles";
-import { addBusinessHours } from "@/lib/sph/model";
-import { toObjectId } from "@/lib/api-helpers";
 
 /**
  * Klaim per kategori (group) pada satu request: satu Admin Specialist per kategori,
@@ -120,7 +119,7 @@ function claimsOf(doc: object): Claims {
  * `categoryStatuses` = status tiap kategori request yang ada di cakupan penampil;
  * `viewerStatus` = status request untuk penampil (ADMIN: status request,
  * specialist: dihitung dari kategori miliknya atau yang dia klaim).
- * `viewOnly` = specialist hanya melihat sebagai backup; `editableGroups` =
+ * `viewOnly` = specialist belum memegang kategori apa pun di request ini; `editableGroups` =
  * kategori yang barangnya boleh dia ubah (null = semua).
  */
 export function withViewerClaims<T extends object>(
@@ -326,68 +325,44 @@ export async function claimRequest(
   return { ok: true, doc };
 }
 
-/** Lama request dibiarkan sebelum PIC backup boleh mengambilnya. */
-export const BACKUP_WAIT_HOURS = 4;
-
 export type BackupAction = {
   group: SpecialistCategory;
-  /** take = mengambil sebagai backup; takeover = mengambil alih klaim orang lain. */
+  /** take = mengambil sebagai backup; takeover = mengambil alih klaim admin nonaktif. */
   type: "take" | "takeover";
-  allowed: boolean;
   holder: string | null;
-  /** Kapan tombol backup aktif (bila belum diizinkan). */
-  availableAt: Date | null;
 };
 
-/** PIC utama grup dianggap tidak tersedia bila belum ditetapkan, hilang, atau nonaktif. */
-async function primaryUnavailable(db: Db, group: SpecialistCategory) {
-  const map = await db
-    .collection("category_mappings")
-    .findOne({ group, aktif: true, picUtamaId: { $ne: null } });
-  const _id = map?.picUtamaId ? toObjectId(String(map.picUtamaId)) : null;
-  if (!_id) return true;
-  const user = await db.collection("users").findOne({ _id });
-  return !user || user.isActive === false;
-}
-
 /**
- * Aksi backup yang tersedia untuk Admin Specialist pada satu request:
- * kategori yang dipegang orang lain bisa diambil alih kapan saja; kategori
- * backup yang belum diklaim bisa diambil setelah BACKUP_WAIT_HOURS jam kerja
- * sejak request masuk, atau bila PIC utamanya nonaktif.
+ * Aksi backup yang tersedia untuk Admin Specialist pada satu request: kategori
+ * backup yang belum diklaim dan sudah boleh dilihat, serta kategori yang
+ * pemegang klaimnya tidak aktif lagi.
  */
 export async function backupActions(
   db: Db,
-  viewer: Viewer,
+  scope: SpecialistScope,
   doc: object,
   now: Date = new Date(),
 ): Promise<BackupAction[]> {
-  const { items, statusUsulan, tanggalSubmit } = doc as {
+  const { items, statusUsulan } = doc as {
     items?: Array<{ subKategori?: string }>;
     statusUsulan?: string;
-    tanggalSubmit?: string | Date;
   };
-  if (viewer.groups === null) return [];
-  const status = normalizeStatus(statusUsulan);
-  if ((CLOSED_STATUSES as readonly string[]).includes(status)) return [];
+  const seen = visibleGroups(scope, doc, now);
+  if (scope.groups === null || seen === null || isClosed(statusUsulan)) return [];
 
   const claims = claimsOf(doc);
-  const seen = viewer.viewGroups ?? viewer.groups;
   const actions: BackupAction[] = [];
   for (const group of await requestGroups(db, items ?? [])) {
     if (!seen.includes(group)) continue;
     const claim = claims[group];
     if (claim) {
-      if (claim.userId === viewer.userId || claim.status === "Cancel") continue;
-      actions.push({ group, type: "takeover", allowed: true, holder: claim.fullName, availableAt: null });
-      continue;
+      if (claim.status === "Cancel" || scope.activeSpecialistIds.includes(claim.userId)) continue;
+      if (claim.userId === scope.userId) continue;
+      actions.push({ group, type: "takeover", holder: claim.fullName });
+    } else if (!scope.groups.includes(group)) {
+      // Kategori sendiri yang belum diklaim diambil lewat tombol Open biasa.
+      actions.push({ group, type: "take", holder: null });
     }
-    // Kategori sendiri yang belum diklaim diambil lewat tombol Open biasa.
-    if (viewer.groups.includes(group)) continue;
-    const submitted = new Date(tanggalSubmit ?? now);
-    const availableAt = addBusinessHours(submitted, BACKUP_WAIT_HOURS);
-    const allowed = now >= availableAt || (await primaryUnavailable(db, group));
-    actions.push({ group, type: "take", allowed, holder: null, availableAt: allowed ? null : availableAt });
   }
   return actions;
 }
@@ -395,7 +370,8 @@ export async function backupActions(
 /** Jalankan satu aksi backup dan catat di eproc_history. */
 export async function takeOverCategory(
   db: Db,
-  viewer: Viewer,
+  scope: SpecialistScope,
+  fullName: string,
   rid: string,
   group: string,
 ): Promise<ClaimResult> {
@@ -403,18 +379,14 @@ export async function takeOverCategory(
   const current = await col.findOne({ requestId: rid }, { projection: { _id: 0 } });
   if (!current) return fail(404, "Request tidak ditemukan");
 
-  const action = (await backupActions(db, viewer, current)).find((a) => a.group === group);
+  const action = (await backupActions(db, scope, current)).find((a) => a.group === group);
   if (!action) return fail(403, "Kategori ini tidak bisa Anda ambil");
-  if (!action.allowed) {
-    const at = action.availableAt?.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
-    return fail(409, `PIC utama masih punya waktu. Bisa diambil mulai ${at} WIB`);
-  }
 
   const old = claimsOf(current)[action.group];
   const now = new Date();
   const claim: CategoryClaim = {
-    userId: viewer.userId,
-    fullName: viewer.fullName,
+    userId: scope.userId,
+    fullName: fullName,
     takenAt: now,
     draftingStartedAt: old?.draftingStartedAt ?? now,
     ...(old?.status ? { status: old.status } : {}),
@@ -422,8 +394,8 @@ export async function takeOverCategory(
   const key = `claims.${action.group}`;
   const set: Record<string, unknown> = { updatedAt: now, [key]: claim };
   if (!current.takenByAdminId || current.takenByAdminId === old?.userId) {
-    set.takenByAdminId = viewer.userId;
-    set.takenByAdminName = viewer.fullName;
+    set.takenByAdminId = scope.userId;
+    set.takenByAdminName = fullName;
     set.takenAt = now;
     set.draftingStartedAt = claim.draftingStartedAt;
   }
@@ -445,7 +417,7 @@ export async function takeOverCategory(
       ? `Mengambil alih ${label} dari ${old.fullName}`
       : `Mengambil ${label} sebagai PIC backup`,
     at: now,
-    by: viewer.fullName,
+    by: fullName,
   });
   return { ok: true, doc: await syncRequestStatus(db, doc) };
 }

@@ -159,53 +159,90 @@ describe("PIC backup Elektronik", () => {
     );
   const lama = { tanggalSubmit: "2026-12-01T01:00:00.000Z" };
 
-  it("bisa melihat request subgrup lain, tapi hanya sebagai penonton", async () => {
-    asOffice();
+  const baru = { tanggalSubmit: new Date().toISOString() };
+  const klaimHome = {
+    claims: {
+      ELEKTRONIK_HOME_USE: { userId: HOME, fullName: "Home", takenAt: new Date(), draftingStartedAt: new Date() },
+    },
+  };
+  const detailStatus = async () => (await detail.GET(req(), ctx("TV"))).status;
+  /** Id request pada daftar, mode paginasi dan mode lama. */
+  const listed = async () => {
+    const ids: string[][] = [];
+    for (const query of ["?paginated=1", "?mode=all"]) {
+      const body: { data: Row[] } = await (await list.GET(req(query))).json();
+      ids.push(body.data.map((r) => r.requestId));
+    }
+    return ids;
+  };
+
+  it("belum 4 jam kerja dan PIC utama aktif: tidak terlihat dan tidak bisa diambil", async () => {
+    asOffice(baru);
+    expect(await listed()).toEqual([[], []]);
+    expect(await detailStatus()).toBe(403);
+    expect((await history.GET(req(), ctx("TV"))).status).toBe(403);
+    expect((await take()).status).toBe(403);
+  });
+
+  it("request campuran: barang subgrup lain disembunyikan", async () => {
+    asOffice({ ...baru, items: [{ subKategori: "PRINTER" }, { subKategori: "SMART TV" }] });
     const body = await (await detail.GET(req(), ctx("TV"))).json();
-    expect(body.data.items).toHaveLength(1);
-    expect(body.data.viewOnly).toBe(true);
-    expect(body.data.backupActions).toMatchObject([{ type: "take", allowed: false }]);
+    expect(body.data.items.map((i: { subKategori: string }) => i.subKategori)).toEqual(["PRINTER"]);
+    expect(body.data.backupActions).toEqual([]);
   });
 
   it("Open tidak mengklaim kategori backup", async () => {
-    asOffice();
+    asOffice(lama);
     expect((await open.POST(req(), ctx("TV"))).status).toBe(403);
     expect(fake.data.eproc_requests[0].claims).toBeUndefined();
   });
 
-  it("belum 4 jam kerja dan PIC utama aktif: ditolak", async () => {
-    asOffice();
-    expect((await take()).status).toBe(409);
-  });
-
-  it("lewat 4 jam kerja: boleh diambil dan tercatat di riwayat", async () => {
+  it("lewat 4 jam kerja: terlihat, boleh diambil, dan tercatat di riwayat", async () => {
     asOffice(lama);
+    expect(await listed()).toEqual([["TV"], ["TV"]]);
+    const body = await (await detail.GET(req(), ctx("TV"))).json();
+    expect(body.data.items).toHaveLength(1);
+    expect(body.data.viewOnly).toBe(true);
+    expect(body.data.backupActions).toMatchObject([{ type: "take", holder: null }]);
     expect((await take()).status).toBe(200);
     expect(fake.data.eproc_requests[0].claims.ELEKTRONIK_HOME_USE.userId).toBe(OFFICE);
     expect(fake.data.eproc_history.at(-1).action).toMatch(/backup/);
   });
 
   it("PIC utama nonaktif: boleh diambil tanpa menunggu", async () => {
-    asOffice();
+    asOffice(baru);
     fake.data.users[0].isActive = false;
+    expect(await listed()).toEqual([["TV"], ["TV"]]);
     expect((await take()).status).toBe(200);
   });
 
-  it("klaim orang lain bisa diambil alih kapan saja", async () => {
-    asOffice({
-      claims: {
-        ELEKTRONIK_HOME_USE: { userId: HOME, fullName: "Home", takenAt: new Date(), draftingStartedAt: new Date() },
-      },
-    });
+  it("klaim admin aktif: tidak terlihat dan tidak bisa diambil alih", async () => {
+    asOffice({ ...lama, ...klaimHome });
+    expect(await listed()).toEqual([[], []]);
+    expect(await detailStatus()).toBe(403);
+    expect((await take()).status).toBe(403);
+    expect(fake.data.eproc_requests[0].claims.ELEKTRONIK_HOME_USE.userId).toBe(HOME);
+  });
+
+  it("klaim admin nonaktif bisa diambil alih", async () => {
+    asOffice({ ...baru, ...klaimHome });
+    fake.data.users[0].isActive = false;
+    expect(await listed()).toEqual([["TV"], ["TV"]]);
     expect((await take()).status).toBe(200);
     expect(fake.data.eproc_history.at(-1).action).toBe("Mengambil alih ELEKTRONIK HOME USE dari Home");
+  });
+
+  it("request yang sudah selesai tidak terlihat oleh backup", async () => {
+    asOffice({ ...lama, statusUsulan: "Done" });
+    expect(await listed()).toEqual([[], []]);
+    expect(await detailStatus()).toBe(403);
   });
 
   it("admin di luar keluarga Elektronik ditolak", async () => {
     asOffice(lama);
     fake.data.users[1].specialistCategories = ["MEUBELAIR"];
     expect((await take()).status).toBe(403);
-    expect((await detail.GET(req(), ctx("TV"))).status).toBe(403);
+    expect(await detailStatus()).toBe(403);
   });
 });
 

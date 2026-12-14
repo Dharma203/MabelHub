@@ -4,6 +4,7 @@ import { assertRole } from "@/lib/auth-server";
 import { backupActions, scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 import { canViewRequest } from "@/lib/eproc-access";
 import { photoViewForItems } from "@/lib/eproc-photos";
+import { visibleGroups } from "@/lib/e-procurement-backup";
 import { specialistScope } from "@/lib/specialist-scope";
 
 /**
@@ -46,10 +47,10 @@ export async function GET(
     userId: auth.session.userId,
     fullName: auth.session.fullName,
     groups: scope.groups,
-    viewGroups: scope.viewGroups,
+    viewGroups: visibleGroups(scope, doc),
   };
   const data = withViewerClaims(
-    await scopeItems(db, doc, scope.viewGroups),
+    await scopeItems(db, doc, viewer.viewGroups),
     viewer,
   );
 
@@ -59,7 +60,7 @@ export async function GET(
         ...data,
         ...photoViewForItems({ ...doc, requestId: rid }, data.items),
         brandPhotoKeys: undefined,
-        backupActions: await backupActions(db, viewer, doc),
+        backupActions: await backupActions(db, scope, doc),
       },
       serverNow: new Date().toISOString(),
     },
