@@ -34,6 +34,9 @@ export async function GET(
         "createdBy.userId": 1,
         "assignedTo.userId": 1,
         items: 1,
+        claims: 1,
+        statusUsulan: 1,
+        tanggalSubmit: 1,
       },
     },
   );

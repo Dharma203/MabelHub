@@ -29,7 +29,12 @@ export async function GET(
       .collection("eproc_requests")
       .findOne(
         { requestId },
-        { projection: { _id: 0, items: 1, createdBy: 1, assignedTo: 1 } },
+        {
+          projection: {
+            _id: 0, items: 1, createdBy: 1, assignedTo: 1,
+            claims: 1, statusUsulan: 1, tanggalSubmit: 1,
+          },
+        },
       );
     if (!(await canViewRequest(db, auth.session, doc ?? {}))) {
       return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });

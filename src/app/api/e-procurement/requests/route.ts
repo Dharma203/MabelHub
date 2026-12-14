@@ -6,11 +6,11 @@ import { clampPage, totalPagesOf } from "@/lib/contract-query";
 import {
   FACET_FIELDS,
   buildEProcListFilter,
-  buildEProcScope,
   buildEProcSort,
   derivedSortStage,
   parseEProcListParams,
 } from "@/lib/e-procurement-query";
+import { visibilityFilter, visibleGroups } from "@/lib/e-procurement-backup";
 import { specialistScope } from "@/lib/specialist-scope";
 import { ownerFilter } from "@/lib/eproc-access";
 import { validateBrandPhotos } from "@/lib/eproc-product-fields";
@@ -58,6 +58,7 @@ type EProcDoc = {
   pemohon: string;
   klpd?: string;
   statusRing?: string;
+  bendera?: string;
   lokasi: string;
   segmen: Segment;
   deadlineUsulan: string;
@@ -212,14 +213,11 @@ export async function GET(req: Request) {
       userId: auth.session.userId,
       fullName: auth.session.fullName,
       groups: scope.groups,
-      viewGroups: scope.viewGroups,
     };
-    const built = buildEProcListFilter(
-      params,
-      Date.now(),
-      scope.subKategori,
-    ) as Filter<EProcDoc>;
-    const extra = [filter, owned ?? {}].filter((f) => Object.keys(f).length > 0);
+    const now = new Date();
+    const inScope = visibilityFilter(scope, now);
+    const built = buildEProcListFilter(params, now.getTime()) as Filter<EProcDoc>;
+    const extra = [filter, inScope, owned ?? {}].filter((f) => Object.keys(f).length > 0);
     const paged: Filter<EProcDoc> =
       extra.length > 0 ? { $and: [built, ...extra] } : built;
     const { spec, derivedField } = buildEProcSort(params.sort);
@@ -251,7 +249,7 @@ export async function GET(req: Request) {
     // Opsi filter diambil dari seluruh antrean (bukan hasil filter aktif) supaya
     // pengguna bisa menambah nilai lain tanpa menghapus pilihannya sendiri.
     const facetBase = {
-      $and: [proposalScope, buildEProcScope(scope.subKategori), owned ?? {}],
+      $and: [proposalScope, inScope, owned ?? {}],
     };
     const facets = await Promise.all(
       FACET_FIELDS.map((field) => col.distinct(field, facetBase)),
@@ -260,9 +258,10 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         data: await Promise.all(
-          items.map(async (doc) =>
-            withViewerClaims(await scopeItems(db, doc, viewer.viewGroups), viewer),
-          ),
+          items.map(async (doc) => {
+            const viewGroups = visibleGroups(scope, doc, now);
+            return withViewerClaims(await scopeItems(db, doc, viewGroups), { ...viewer, viewGroups });
+          }),
         ),
         pagination: {
           page: safePage,
@@ -313,7 +312,7 @@ export async function GET(req: Request) {
           filter,
           {
             $or: [
-              buildEProcScope(scope.subKategori),
+              visibilityFilter(scope),
               { "createdBy.userId": userId },
               { "assignedTo.userId": userId },
             ],
@@ -337,7 +336,7 @@ export async function GET(req: Request) {
     items.map((doc) =>
       doc.createdBy?.userId === userId || doc.assignedTo?.userId === userId
         ? doc
-        : scopeItems(db, doc, scope.viewGroups),
+        : scopeItems(db, doc, visibleGroups(scope, doc)),
     ),
   );
   return NextResponse.json({ data });
@@ -372,6 +371,7 @@ export async function POST(req: Request) {
   const deadlineUsulan = String(header.deadline ?? "").trim();
   const lokasi = String(header.lokasi ?? "").trim();
   const catatan = String(header.catatanHeader ?? "").trim();
+  const bendera = String(header.bendera ?? "").trim();
   const klpd = String(header.klpd ?? "").trim();
   const statusRing = String(header.statusRing ?? "").trim();
 
@@ -498,6 +498,7 @@ export async function POST(req: Request) {
     pemohon,
     klpd,
     statusRing,
+    bendera,
     lokasi,
     statusUsulan: "masuk",
     segmen,

@@ -3,10 +3,10 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react'
 
 import { useSession } from '@/components/session/SessionProvider'
-import { useRouter } from 'next/navigation'
 import { loadXLSX } from '@/lib/xlsx-loader'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import { Toast } from '@/components/Toast'
+import { Textarea } from '@/components/ui/textarea'
 import {
   categoryLabel,
   SPECIALIST_CATEGORIES,
@@ -126,7 +126,6 @@ async function apiUpdateEProc(requestId: string, payload: any) {
 const MAX_SOURCE_PHOTO_BYTES = 15 * 1024 * 1024
 
 export default function EProcurementRequestPage() {
-  const router = useRouter()
   const { user, loading: sessionLoading } = useSession()
 
   // ✅ assignee options (team members or all users)
@@ -181,11 +180,12 @@ export default function EProcurementRequestPage() {
     return null
   }, [deadline])
   const [lokasi, setLokasi] = useState<string[]>([])
-  const [produk, setProduk] = useState<string[]>([])
   const [catatanHeader, setCatatanHeader] = useState('')
+  const [bendera, setBendera] = useState('')
 
   // Parameter API
   const [paramLokasi, setParamLokasi] = useState<string[]>([])
+  const [paramBendera, setParamBendera] = useState<string[]>([])
   const [categoryMappings, setCategoryMappings] = useState<
     SubCategoryMapping[]
   >([])
@@ -197,6 +197,7 @@ export default function EProcurementRequestPage() {
         const d = json?.data
         if (d) {
           setParamLokasi(d.kota_kabupaten || [])
+          setParamBendera(d.perusahaan || [])
         }
       })
       .catch(() => {})
@@ -757,6 +758,7 @@ export default function EProcurementRequestPage() {
       )
       setLokasi(data.header?.lokasi ?? data.lokasi ?? '')
       setCatatanHeader(data.header?.catatanHeader ?? data.catatan ?? '')
+      setBendera(data.header?.bendera ?? data.bendera ?? '')
 
       setItems(
         Array.isArray(data.items) && data.items.length
@@ -942,6 +944,7 @@ export default function EProcurementRequestPage() {
           deadline,
           lokasi: lokasi[0] || '',
           catatanHeader,
+          bendera,
           assignedToUserId: canPickAssignee ? assignedToUserId : '',
         },
         items,
@@ -1367,14 +1370,38 @@ export default function EProcurementRequestPage() {
                 />
               </div>
 
-              <div className='md:col-span-2'>
-                <label className='text-sm font-semibold text-blue-600'>
+              <div>
+                <label
+                  htmlFor='bendera'
+                  className='text-sm font-semibold text-blue-600'
+                >
+                  BENDERA
+                </label>
+                <SearchableSelect
+                  inputId='bendera'
+                  value={bendera}
+                  onChange={setBendera}
+                  options={paramBendera.map((b) => ({ value: b, label: b }))}
+                  isClearable
+                  className='mt-1 border-0 bg-white'
+                  placeholder='Pilih Bendera...'
+                />
+              </div>
+
+              <div className='md:col-span-2 xl:col-span-3'>
+                <label
+                  htmlFor='catatan-header'
+                  className='text-sm font-semibold text-blue-600'
+                >
                   CATATAN HEADER
                 </label>
-                <input
+                <Textarea
+                  id='catatan-header'
                   value={catatanHeader}
                   onChange={(e) => setCatatanHeader(e.target.value)}
-                  className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                  rows={2}
+                  placeholder='Tulis catatan untuk request ini...'
+                  className='mt-2 min-h-14 resize-y rounded-xl border-gray-200 px-4'
                 />
               </div>
             </div>

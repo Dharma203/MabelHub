@@ -11,6 +11,7 @@ import {
   type ClaimStatus,
   type Claims,
 } from "@/lib/e-procurement-claims";
+import { visibleGroups } from "@/lib/e-procurement-backup";
 import { specialistScope } from "@/lib/specialist-scope";
 
 type StatusDoc = {
@@ -76,12 +77,12 @@ export async function POST(
     );
   }
 
-  const { groups, viewGroups } = await specialistScope(db, auth.session.userId);
+  const scope = await specialistScope(db, auth.session.userId);
+  const { groups } = scope;
   const viewer = {
     userId: auth.session.userId,
     fullName: auth.session.fullName,
     groups,
-    viewGroups,
   };
   const claims: Claims = existing.claims ?? {};
   const next = target as ClaimStatus;
@@ -111,8 +112,9 @@ export async function POST(
     if (!doc) {
       return NextResponse.json({ error: "Request tidak ditemukan" }, { status: 404 });
     }
+    const viewGroups = visibleGroups(scope, doc);
     return NextResponse.json({
-      data: withViewerClaims(await scopeItems(db, doc, viewGroups), viewer),
+      data: withViewerClaims(await scopeItems(db, doc, viewGroups), { ...viewer, viewGroups }),
     });
   }
 
@@ -145,7 +147,8 @@ export async function POST(
   }
 
   const doc = await syncRequestStatus(db, updated);
+  const viewGroups = visibleGroups(scope, doc);
   return NextResponse.json({
-    data: withViewerClaims(await scopeItems(db, doc, viewGroups), viewer),
+    data: withViewerClaims(await scopeItems(db, doc, viewGroups), { ...viewer, viewGroups }),
   });
 }
