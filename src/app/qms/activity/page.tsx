@@ -5,7 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { fmtDateTime } from "@/lib/format-date";
 
 import { useQms } from "../qms-context";
-import { DataTable, PageState, Panel } from "../qms-ui";
+import { DataTable } from "@/components/ui/data-table";
+import { Panel } from "@/components/ui/panel";
+import { PageState } from "../qms-ui";
 
 type Row = { id: string; request: string; action: string; by: string; at: string };
 

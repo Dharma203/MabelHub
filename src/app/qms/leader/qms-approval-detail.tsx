@@ -23,9 +23,10 @@ import { formatSegmen } from "@/lib/segmen";
 
 import { useQms } from "../qms-context";
 import { SphTab } from "./qms-sph-tab";
-import { LegacyEmbed } from "../qms-embed";
 import { RequestStatusPill } from "../qms-portal-ui";
-import { EmptyRow, Panel } from "../qms-ui";
+import { LegacyEmbed } from "@/components/ui/legacy-embed";
+import { EmptyRow, Panel } from "@/components/ui/panel";
+import { Tabs } from "@/components/ui/tabs";
 
 type Item = {
   id?: string;
@@ -394,11 +395,7 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
       title={detail.requestId}
       actions={proposalOnly ? undefined : <RequestStatusPill status={detail.statusUsulan} />}
     >
-      <div className="tabs" role="tablist">
-        {tabs.map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} className={`tab${tab === t ? " active" : ""}`} onClick={() => setTab(t)}>{t}</button>
-        ))}
-      </div>
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === "Overview" && (
         <>

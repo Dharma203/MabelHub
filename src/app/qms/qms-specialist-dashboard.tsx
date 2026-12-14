@@ -13,7 +13,8 @@ import {
 } from "@/lib/qms-tasks";
 
 import { useQms } from "./qms-context";
-import { EmptyRow, PageState, Panel, TaskTable } from "./qms-ui";
+import { EmptyRow, Panel } from "@/components/ui/panel";
+import { PageState, TaskTable } from "./qms-ui";
 
 const KPIS = [
   { key: "Masuk", label: "Masuk", hint: "Belum dikerjakan", tone: "amber", path: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 5v5.4l4 2.4-1 1.7-5-3V7h2Z" },

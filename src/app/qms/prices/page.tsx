@@ -5,7 +5,10 @@ import { useMemo, useState } from "react";
 import { idr } from "@/lib/qms-tasks";
 
 import { useQms } from "../qms-context";
-import { DataTable, PageState, Panel } from "../qms-ui";
+import { DataTable } from "@/components/ui/data-table";
+import { Panel } from "@/components/ui/panel";
+import { SearchBox } from "@/components/ui/search-box";
+import { PageState } from "../qms-ui";
 
 /** Referensi harga dari item request e-proc yang sudah ada (pagu, harga tayang, perusahaan/vendor). */
 export default function PricesPage() {
@@ -25,7 +28,7 @@ export default function PricesPage() {
       <Panel
         kicker="Referensi harga"
         title={`Price Database (${rows.length})`}
-        actions={<label className="search-box"><input aria-label="Cari harga" placeholder="Cari produk, merek, vendor" value={q} onChange={(e) => setQ(e.target.value)} /></label>}
+        actions={<SearchBox bare value={q} onChange={setQ} label="Cari harga" placeholder="Cari produk, merek, vendor" />}
       >
         <DataTable
           rows={rows}

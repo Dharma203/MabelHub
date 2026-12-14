@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { AsyncState } from "@/components/ui/async-state";
+import { DataTable } from "@/components/ui/data-table";
+import { EmptyRow, Panel } from "@/components/ui/panel";
+import { SearchBox } from "@/components/ui/search-box";
+import { StatGrid } from "@/components/ui/stat-grid";
+import { ToneBadge, type BadgeTone } from "@/components/ui/tone-badge";
 import { normalizeStatus } from "@/lib/e-procurement-status";
 import { fmtDate } from "@/lib/format-date";
 import { formatRupiah } from "@/lib/format-rupiah";
 import { summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
 import { proposalTotal, type SalesProposal } from "@/lib/sales-proposal";
 
-import { DataTable, EmptyRow, Panel } from "./qms-ui";
 
 export type RequestRow = {
   requestId: string;
@@ -90,18 +95,10 @@ export function useProposalRows() {
 }
 
 export function LoadState({ state, children }: { state: Loaded<unknown>; children: React.ReactNode }) {
-  if (state.loading) return <div className="loading">Memuat data…</div>;
-  if (state.error)
-    return (
-      <div className="error-box" role="alert">
-        {state.error}{" "}
-        <button type="button" className="link-button" onClick={state.reload}>Coba lagi</button>
-      </div>
-    );
-  return <>{children}</>;
+  return <AsyncState loading={state.loading} error={state.error} onRetry={state.reload}>{children}</AsyncState>;
 }
 
-const PILL: Record<string, string> = {
+const PILL: Record<string, BadgeTone> = {
   Masuk: "todo",
   Drafting: "progress",
   Hold: "pending",
@@ -111,7 +108,7 @@ const PILL: Record<string, string> = {
 
 export function RequestStatusPill({ status }: { status?: string | null }) {
   const label = normalizeStatus(status);
-  return <span className={`badge ${PILL[label] ?? "todo"}`}>{label}</span>;
+  return <ToneBadge tone={PILL[label] ?? "todo"}>{label}</ToneBadge>;
 }
 
 const qtyOf = (row: RequestRow) =>
@@ -121,17 +118,6 @@ const itemCountOf = (row: RequestRow) =>
   row.items?.length ? row.items.length : (row.usulanSales?.items.length ?? 0);
 
 const norm = (v: string | undefined | null) => (v ?? "").toLowerCase();
-
-export function SearchBox({ q, setQ, placeholder }: { q: string; setQ: (v: string) => void; placeholder: string }) {
-  return (
-    <div className="table-tools">
-      <label className="search-box">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z" /></svg>
-        <input aria-label="Cari" placeholder={placeholder} value={q} onChange={(e) => setQ(e.target.value)} />
-      </label>
-    </div>
-  );
-}
 
 /** Daftar request/usulan dengan pencarian; baris membuka halaman detail di portal yang sama. */
 export function RequestListPanel({
@@ -163,7 +149,7 @@ export function RequestListPanel({
   return (
     <Panel kicker={kicker} title={title} actions={actions}>
       <LoadState state={state}>
-        <SearchBox q={q} setQ={setQ} placeholder="Cari nomor, requestor, pemohon, lokasi" />
+        <SearchBox value={q} onChange={setQ} placeholder="Cari nomor, requestor, pemohon, lokasi" />
         <DataTable
           rows={rows}
           rowKey={(r) => r.requestId}
@@ -204,7 +190,7 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
   return (
     <Panel kicker="Pengajuan" title="Usulan Sales" actions={actions}>
       <LoadState state={state}>
-        <SearchBox q={q} setQ={setQ} placeholder="Cari nomor usulan, pemohon, sales" />
+        <SearchBox value={q} onChange={setQ} placeholder="Cari nomor usulan, pemohon, sales" />
         <DataTable
           rows={rows}
           rowKey={(r) => r.requestId}
@@ -227,29 +213,24 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
 }
 
 const STAT_TILES = [
-  { key: "Masuk", label: "Masuk", hint: "Belum diproses admin", tone: "amber" },
-  { key: "Drafting", label: "Drafting", hint: "Sedang dikerjakan", tone: "indigo" },
-  { key: "Hold", label: "Hold", hint: "Menunggu informasi", tone: "slate" },
-  { key: "Done", label: "Done", hint: "Selesai", tone: "green" },
-  { key: "Cancel", label: "Cancel", hint: "Dibatalkan", tone: "red" },
+  { key: "Masuk", hint: "Belum diproses admin", tone: "amber" },
+  { key: "Drafting", hint: "Sedang dikerjakan", tone: "indigo" },
+  { key: "Hold", hint: "Menunggu informasi", tone: "slate" },
+  { key: "Done", hint: "Selesai", tone: "green" },
+  { key: "Cancel", hint: "Dibatalkan", tone: "red" },
 ] as const;
 
-const TILE_ICON = "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 5v5.4l4 2.4-1 1.7-5-3V7h2Z";
+const TOTAL_ICON = "M3 3h2v16h16v2H3V3Zm4 10h3v5H7v-5Zm5-6h3v11h-3V7Zm5 3h3v8h-3v-8Z";
 
 export function StatusTiles({ summary, label }: { summary: StatusSummary; label: string }) {
   return (
-    <section className="stats-grid six" aria-label={`Ringkasan ${label}`}>
-      <article className="stat-card">
-        <div className="stat-icon navy"><svg viewBox="0 0 24 24"><path d="M3 3h2v16h16v2H3V3Zm4 10h3v5H7v-5Zm5-6h3v11h-3V7Zm5 3h3v8h-3v-8Z" /></svg></div>
-        <div><p>Total</p><strong>{summary.total}</strong><span className="trend neutral">{label}</span></div>
-      </article>
-      {STAT_TILES.map((t) => (
-        <article key={t.key} className="stat-card">
-          <div className={`stat-icon ${t.tone}`}><svg viewBox="0 0 24 24"><path d={TILE_ICON} /></svg></div>
-          <div><p>{t.label}</p><strong>{summary[t.key]}</strong><span className="trend neutral">{t.hint}</span></div>
-        </article>
-      ))}
-    </section>
+    <StatGrid
+      label={`Ringkasan ${label}`}
+      items={[
+        { label: "Total", value: summary.total, hint: label, tone: "navy", icon: TOTAL_ICON },
+        ...STAT_TILES.map((t) => ({ label: t.key, value: summary[t.key], hint: t.hint, tone: t.tone })),
+      ]}
+    />
   );
 }
 

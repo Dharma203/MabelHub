@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { PortalScope } from "@/components/layout/portal-scope";
 import { useSession } from "@/components/session/SessionProvider";
 import { canAccessQmsPath, portalOf } from "@/lib/qms-access";
 import { countByStatus } from "@/lib/qms-tasks";
@@ -88,7 +89,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const name = user?.fullName ?? "Pengguna";
 
   return (
-    <div className={`qms${collapsed ? " collapsed" : ""}`}>
+    <PortalScope className={collapsed ? "collapsed" : undefined}>
       <div className="app-shell">
         <aside className="sidebar" id="sidebar" style={open ? { transform: "translateX(0)" } : undefined}>
           <div className="brand">
@@ -205,6 +206,6 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
       </div>
       {loginAsOpen && <LoginAsModal onClose={() => setLoginAsOpen(false)} notify={notify} />}
       <div className={`toast${toast ? " show" : ""}`} role="status">{toast}</div>
-    </div>
+    </PortalScope>
   );
 }

@@ -7,7 +7,9 @@ import { fmtDate } from "@/lib/format-date";
 import { pendingReasonOf } from "@/lib/qms-tasks";
 
 import { useQms } from "../qms-context";
-import { DataTable, FilterBar, PageState, Panel, StatusPill, taskHref, useTaskFilter } from "../qms-ui";
+import { DataTable } from "@/components/ui/data-table";
+import { Panel } from "@/components/ui/panel";
+import { FilterBar, PageState, StatusPill, taskHref, useTaskFilter } from "../qms-ui";
 
 export default function PendingPage() {
   const { tasks } = useQms();

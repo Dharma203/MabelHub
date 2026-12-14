@@ -7,7 +7,7 @@ import { portalOf } from "@/lib/qms-access";
 
 import { LeaderDashboard } from "./qms-leader-dashboard";
 import { PortalDashboard } from "./qms-portal-ui";
-import { Panel } from "./qms-ui";
+import { Panel } from "@/components/ui/panel";
 import { SpecialistDashboard } from "./qms-specialist-dashboard";
 
 function SalesDashboard() {

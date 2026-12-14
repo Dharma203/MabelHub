@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 
 import { idr } from "@/lib/qms-tasks";
 
-import { EmptyRow, Pager, Panel } from "../qms-ui";
+import { Pager } from "@/components/ui/data-table";
+import { EmptyRow, Panel } from "@/components/ui/panel";
+import { SearchBox } from "@/components/ui/search-box";
 
 type Product = {
   _id: string;
@@ -61,9 +63,7 @@ export default function CatalogPage() {
       kicker="Master data produk"
       title={`Product Catalog (${total})`}
       actions={
-        <label className="search-box">
-          <input aria-label="Cari produk" placeholder="Cari nama, merek, kategori" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
+        <SearchBox bare value={q} onChange={setQ} label="Cari produk" placeholder="Cari nama, merek, kategori" />
       }
     >
       {error && <div className="error-box" role="alert" style={{ margin: 16 }}>{error}</div>}

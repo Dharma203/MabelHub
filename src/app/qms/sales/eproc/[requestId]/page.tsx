@@ -9,7 +9,8 @@ import { fmtDate } from "@/lib/format-date";
 import { formatRupiah } from "@/lib/format-rupiah";
 
 import { RequestStatusPill } from "../../../qms-portal-ui";
-import { DataTable, EmptyRow, Panel } from "../../../qms-ui";
+import { DataTable } from "@/components/ui/data-table";
+import { EmptyRow, Panel } from "@/components/ui/panel";
 
 type Item = {
   id?: string;

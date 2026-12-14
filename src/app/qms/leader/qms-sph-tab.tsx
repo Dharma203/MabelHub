@@ -16,7 +16,7 @@ import {
 } from "@/lib/quotation";
 import type { LetterLine } from "@/lib/quotation-pdf";
 
-import { EmptyRow } from "../qms-ui";
+import { EmptyRow } from "@/components/ui/panel";
 
 export type SphRequest = {
   requestId: string;

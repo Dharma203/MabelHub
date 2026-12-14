@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { Modal } from "@/components/ui/modal";
+import { SearchBox } from "@/components/ui/search-box";
 import type { ImpersonationCandidate } from "@/lib/impersonation";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 
@@ -33,12 +35,6 @@ export function LoginAsModal({ onClose, notify }: Props) {
     })();
     return () => controller.abort();
   }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busyId && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, busyId]);
 
   const roleCounts = useMemo(() => {
     const counts = new Map<Role, number>();
@@ -76,73 +72,61 @@ export function LoginAsModal({ onClose, notify }: Props) {
   }
 
   return (
-    <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && !busyId && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="login-as-title">
-        <div className="modal-header">
-          <div>
-            <p className="panel-kicker">{role ? `Langkah 2 dari 2 · ${ROLE_LABELS[role]}` : "Langkah 1 dari 2"}</p>
-            <h2 id="login-as-title">{role ? "Pilih Akun" : "Login As — Pilih Role"}</h2>
-          </div>
-          <button type="button" className="icon-button" aria-label="Tutup" onClick={onClose} disabled={!!busyId}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3 1.4 1.4Z" /></svg>
-          </button>
-        </div>
-
-        <div className="modal-body">
-          {loading ? (
-            <div className="loading">Memuat akun…</div>
-          ) : error ? (
-            <div className="error-box" role="alert">{error}</div>
-          ) : !role ? (
-            <>
-              <p className="page-lead" style={{ margin: "0 0 12px" }}>
-                Masuk langsung ke portal akun tanpa password. Sesi berlaku 4 jam.
-              </p>
-              {roleCounts.length === 0 ? (
-                <div className="empty-state">Tidak ada akun yang bisa dimasuki.</div>
-              ) : (
-                <div className="role-grid">
-                  {roleCounts.map(([r, n]) => (
-                    <button key={r} type="button" className="role-card" onClick={() => setRole(r)}>
-                      <strong>{ROLE_LABELS[r]}</strong>
-                      <span>{n} akun</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </>
+    <Modal
+      title={role ? "Pilih Akun" : "Login As — Pilih Role"}
+      kicker={role ? `Langkah 2 dari 2 · ${ROLE_LABELS[role]}` : "Langkah 1 dari 2"}
+      onClose={onClose}
+      busy={!!busyId}
+    >
+      {loading ? (
+        <div className="loading">Memuat akun…</div>
+      ) : error ? (
+        <div className="error-box" role="alert">{error}</div>
+      ) : !role ? (
+        <>
+          <p className="page-lead" style={{ margin: "0 0 12px" }}>
+            Masuk langsung ke portal akun tanpa password. Sesi berlaku 4 jam.
+          </p>
+          {roleCounts.length === 0 ? (
+            <div className="empty-state">Tidak ada akun yang bisa dimasuki.</div>
           ) : (
-            <>
-              <div className="table-tools" style={{ padding: "0 0 12px" }}>
-                <button type="button" className="secondary-button" onClick={() => { setRole(null); setQ(""); }} disabled={!!busyId}>
-                  ← Ganti role
+            <div className="role-grid">
+              {roleCounts.map(([r, n]) => (
+                <button key={r} type="button" className="role-card" onClick={() => setRole(r)}>
+                  <strong>{ROLE_LABELS[r]}</strong>
+                  <span>{n} akun</span>
                 </button>
-                <label className="search-box">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z" /></svg>
-                  <input aria-label="Cari akun" placeholder="Cari nama atau username" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-                </label>
-              </div>
-              {accounts.length === 0 ? (
-                <div className="empty-state">Tidak ada akun yang cocok.</div>
-              ) : (
-                <ul className="account-list">
-                  {accounts.map((c) => (
-                    <li key={c._id}>
-                      <div>
-                        <strong>{c.fullName}</strong>
-                        <span>@{c.username}</span>
-                      </div>
-                      <button type="button" className="primary-button" disabled={!!busyId} onClick={() => loginAs(c)}>
-                        {busyId === c._id ? "Masuk…" : "Masuk"}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
+              ))}
+            </div>
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      ) : (
+        <>
+          <div className="table-tools" style={{ padding: "0 0 12px" }}>
+            <button type="button" className="secondary-button" onClick={() => { setRole(null); setQ(""); }} disabled={!!busyId}>
+              ← Ganti role
+            </button>
+            <SearchBox bare autoFocus value={q} onChange={setQ} label="Cari akun" placeholder="Cari nama atau username" />
+          </div>
+          {accounts.length === 0 ? (
+            <div className="empty-state">Tidak ada akun yang cocok.</div>
+          ) : (
+            <ul className="account-list">
+              {accounts.map((c) => (
+                <li key={c._id}>
+                  <div>
+                    <strong>{c.fullName}</strong>
+                    <span>@{c.username}</span>
+                  </div>
+                  <button type="button" className="primary-button" disabled={!!busyId} onClick={() => loginAs(c)}>
+                    {busyId === c._id ? "Masuk…" : "Masuk"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </Modal>
   );
 }

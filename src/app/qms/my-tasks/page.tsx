@@ -7,7 +7,9 @@ import type { QmsTask, TaskStatus } from "@/lib/qms-tasks";
 import { isOverdue } from "@/lib/qms-tasks";
 
 import { useQms } from "../qms-context";
-import { FilterBar, PageState, Panel, TaskTable, taskHref, useTaskFilter } from "../qms-ui";
+import { Panel } from "@/components/ui/panel";
+import { ViewSwitch } from "@/components/ui/view-switch";
+import { FilterBar, PageState, TaskTable, taskHref, useTaskFilter } from "../qms-ui";
 
 type View = "table" | "kanban" | "calendar";
 
@@ -92,6 +94,11 @@ function CalendarView({ tasks, nowMs }: { tasks: QmsTask[]; nowMs: number }) {
 
 export default function MyTasksPage() {
   const { tasks, nowMs } = useQms();
+  const VIEWS = [
+    { value: "table", label: "Table" },
+    { value: "kanban", label: "Kanban" },
+    { value: "calendar", label: "Calendar" },
+  ] as const;
   const [view, setView] = useState<View>("table");
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
@@ -106,13 +113,7 @@ export default function MyTasksPage() {
         actions={
           <div className="table-tools">
             <FilterBar q={q} setQ={setQ} category={category} setCategory={setCategory} tasks={mine} />
-            <div className="view-switch" role="group" aria-label="Tampilan">
-              {(["table", "kanban", "calendar"] as const).map((v) => (
-                <button key={v} type="button" className={view === v ? "active" : ""} onClick={() => setView(v)}>
-                  {v === "table" ? "Table" : v === "kanban" ? "Kanban" : "Calendar"}
-                </button>
-              ))}
-            </div>
+            <ViewSwitch label="Tampilan" value={view} onChange={setView} options={VIEWS} />
           </div>
         }
       >

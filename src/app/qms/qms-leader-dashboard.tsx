@@ -8,7 +8,8 @@ import { fmtDate } from "@/lib/format-date";
 import { overdueCount, pendingApproval, summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
 
 import { LoadState, RequestStatusPill, useRequestRows, type RequestRow } from "./qms-portal-ui";
-import { EmptyRow, Panel } from "./qms-ui";
+import { EmptyRow, Panel } from "@/components/ui/panel";
+import { ViewSwitch } from "@/components/ui/view-switch";
 
 type Kind = "request" | "usulan";
 
@@ -107,6 +108,7 @@ export function LeaderDashboard() {
     },
   };
   const active = KIND[kind];
+  const KIND_OPTIONS = (Object.keys(KIND) as Kind[]).map((k) => ({ value: k, label: KIND[k].label }));
   const rows = data.review[kind];
 
   return (
@@ -124,13 +126,7 @@ export function LeaderDashboard() {
         <Panel
           title="Perlu Ditinjau"
           actions={
-            <div className="view-switch" role="group" aria-label="Jenis pengajuan">
-              {(Object.keys(KIND) as Kind[]).map((k) => (
-                <button key={k} type="button" className={kind === k ? "active" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>
-                  {KIND[k].label} ({data.pending[k]})
-                </button>
-              ))}
-            </div>
+            <ViewSwitch label="Jenis pengajuan" value={kind} onChange={setKind} options={KIND_OPTIONS.map((o) => ({ ...o, label: `${o.label} (${data.pending[o.value]})` }))} />
           }
         >
           {rows.length === 0 ? (

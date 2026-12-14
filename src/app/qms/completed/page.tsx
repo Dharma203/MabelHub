@@ -7,7 +7,9 @@ import { fmtDate } from "@/lib/format-date";
 import { completedAtOf } from "@/lib/qms-tasks";
 
 import { useQms } from "../qms-context";
-import { DataTable, FilterBar, PageState, Panel, taskHref, useTaskFilter } from "../qms-ui";
+import { DataTable } from "@/components/ui/data-table";
+import { Panel } from "@/components/ui/panel";
+import { FilterBar, PageState, taskHref, useTaskFilter } from "../qms-ui";
 
 function duration(start: string | null, end: string | null): string {
   if (!start || !end) return "-";

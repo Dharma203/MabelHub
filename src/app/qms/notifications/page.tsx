@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 
 import { fmtDateTime } from "@/lib/format-date";
 
-import { EmptyRow, Pager, Panel } from "../qms-ui";
+import { Pager } from "@/components/ui/data-table";
+import { EmptyRow, Panel } from "@/components/ui/panel";
 
 const LIMIT = 15;
 

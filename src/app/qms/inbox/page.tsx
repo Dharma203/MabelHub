@@ -7,7 +7,8 @@ import { useRef, useState } from "react";
 import type { QmsTask } from "@/lib/qms-tasks";
 
 import { useQms } from "../qms-context";
-import { FilterBar, PageState, Panel, TaskTable, taskHref, useTaskFilter } from "../qms-ui";
+import { Panel } from "@/components/ui/panel";
+import { FilterBar, PageState, TaskTable, taskHref, useTaskFilter } from "../qms-ui";
 
 export default function InboxPage() {
   const router = useRouter();

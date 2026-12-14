@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 
-import "./qms-base.css";
-import "./qms-extra.css";
 import { QmsProvider } from "./qms-context";
 import { QmsShell } from "./qms-shell";
 

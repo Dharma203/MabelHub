@@ -18,7 +18,9 @@ import {
 } from "@/lib/qms-tasks";
 
 import { useQms } from "../../qms-context";
-import { EmptyRow, PageState, Panel, StatusPill } from "../../qms-ui";
+import { EmptyRow, Panel } from "@/components/ui/panel";
+import { Tabs } from "@/components/ui/tabs";
+import { PageState, StatusPill } from "../../qms-ui";
 
 const TABS = ["Overview", "Product Details", "Pricing & Response", "Task History"] as const;
 type Tab = (typeof TABS)[number];
@@ -144,11 +146,7 @@ export default function TaskDetailPage() {
         title={task.requestNumber}
         actions={<StatusPill status={task.status} />}
       >
-        <div className="tabs" role="tablist">
-          {TABS.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} className={`tab${tab === t ? " active" : ""}`} onClick={() => setTab(t)}>{t}</button>
-          ))}
-        </div>
+        <Tabs tabs={TABS} value={tab} onChange={setTab} />
 
         {tab === "Overview" && (
           <div className="panel-body">
