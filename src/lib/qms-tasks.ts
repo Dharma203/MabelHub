@@ -1,0 +1,290 @@
+import { categoryLabel } from "@/lib/roles";
+import { normalizeStatus } from "@/lib/e-procurement-status";
+
+/** Bentuk minimal satu request e-proc dari `/api/e-procurement/requests?paginated=1`. */
+export type QmsRequestItem = {
+  id?: string;
+  merek?: string;
+  kategori?: string;
+  subKategori?: string;
+  spesifikasi?: string;
+  qty?: number | string;
+  paguPerItem?: number | string;
+  hargaTayang?: number | string;
+  statusBarangAdmin?: string;
+  perusahaanAdminItem?: string;
+  vendorAdminItem?: string;
+  catatanAdminItem?: string;
+  tanggalProses?: string | null;
+  tanggalDone?: string | null;
+};
+
+export type QmsRequest = {
+  requestId: string;
+  requestor?: string;
+  pemohon?: string;
+  lokasi?: string;
+  segmen?: string;
+  catatan?: string;
+  deadlineUsulan?: string | null;
+  tanggalSubmit?: string | null;
+  items?: QmsRequestItem[];
+  categoryStatuses?: Record<string, string>;
+  /** Klaim kategori yang terlihat penampil; kosong = belum ada admin yang mengambil. */
+  claims?: unknown[];
+  /** Status request untuk penampil (ADMIN/SUPERADMIN: statusUsulan). */
+  viewerStatus?: string | null;
+  takenByAdminName?: string | null;
+  takenAt?: string | null;
+  draftingStartedAt?: string | null;
+  updatedAt?: string | null;
+  klpd?: string;
+  perusahaan?: string;
+  statusAkhir?: string;
+  tanggalKontrak?: string;
+  nominalKontrak?: number;
+  tanggalPembayaran?: string;
+  nominalPembayaran?: number;
+};
+
+export type TaskStatus = "Masuk" | "Drafting" | "Hold" | "Done" | "Cancel";
+export type TaskPriority = "Normal" | "Urgent";
+
+export type QmsTask = {
+  /** Identitas unik task: nomor request + kategori. */
+  key: string;
+  requestNumber: string;
+  requestDate: string | null;
+  requestor: string;
+  customer: string;
+  klpd: string;
+  location: string;
+  segmen: string;
+  category: string;
+  categoryLabel: string;
+  items: QmsRequestItem[];
+  /** Seluruh item request (semua kategori), dibutuhkan saat menyimpan ke admin-response. */
+  allItems: QmsRequestItem[];
+  request: QmsRequest;
+  totalItems: number;
+  totalQty: number;
+  priority: TaskPriority;
+  assignedDate: string | null;
+  startDate: string | null;
+  deadline: string | null;
+  status: TaskStatus;
+  rawStatus: string;
+  notes: string;
+  pic: string;
+  updatedAt: string | null;
+};
+
+/** Status per kategori di e-proc -> status task QMS. */
+export function toTaskStatus(raw: unknown): TaskStatus {
+  switch (normalizeStatus(raw)) {
+    case "Drafting":
+    case "Proses":
+      return "Drafting";
+    case "Hold":
+      return "Hold";
+    case "Done":
+      return "Done";
+    case "Cancel":
+      return "Cancel";
+    default:
+      return "Masuk";
+  }
+}
+
+/** Status task: hasil per barang (Done/Cancel) mengalahkan status klaim kategori. */
+export function taskStatusOf(items: QmsRequestItem[], rawCategoryStatus: unknown): TaskStatus {
+  const states = items.map((i) => (i.statusBarangAdmin ?? "").toLowerCase());
+  if (states.length > 0 && states.every((x) => x === "cancel")) return "Cancel";
+  const live = states.filter((x) => x !== "cancel");
+  if (live.length > 0 && live.every((x) => x === "done")) return "Done";
+  return toTaskStatus(rawCategoryStatus);
+}
+
+export const taskKey = (requestNumber: string, category: string) => `${requestNumber}::${category}`;
+
+const DAY_MS = 86_400_000;
+const URGENT_WITHIN_DAYS = 3;
+
+export function priorityOf(deadline: string | null, nowMs: number): TaskPriority {
+  if (!deadline) return "Normal";
+  const t = new Date(deadline).getTime();
+  if (Number.isNaN(t)) return "Normal";
+  return t - nowMs <= URGENT_WITHIN_DAYS * DAY_MS ? "Urgent" : "Normal";
+}
+
+const num = (v: unknown) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** Satu request menjadi satu task per kategori; item tanpa kategori masuk "LAINNYA". */
+export function deriveTasks(requests: QmsRequest[], nowMs: number): QmsTask[] {
+  const tasks: QmsTask[] = [];
+  for (const req of requests) {
+    const byCategory = new Map<string, QmsRequestItem[]>();
+    for (const item of req.items ?? []) {
+      const key = item.kategori?.trim() || "LAINNYA";
+      byCategory.set(key, [...(byCategory.get(key) ?? []), item]);
+    }
+    for (const [category, items] of byCategory) {
+      // Tanpa klaim, status kategori mengikuti status request (open/hold/cancel oleh ADMIN/SUPERADMIN
+      // hanya mengubah statusUsulan, bukan klaim per kategori).
+      const unclaimed = (req.claims?.length ?? 0) === 0;
+      const rawStatus =
+        unclaimed && req.viewerStatus ? req.viewerStatus : (req.categoryStatuses?.[category] ?? "Masuk");
+      tasks.push({
+        key: taskKey(req.requestId, category),
+        requestNumber: req.requestId,
+        requestDate: req.tanggalSubmit ?? null,
+        requestor: req.requestor ?? "-",
+        customer: req.pemohon ?? "-",
+        klpd: req.klpd ?? "-",
+        location: req.lokasi ?? "-",
+        segmen: req.segmen ?? "-",
+        category,
+        categoryLabel: category === "LAINNYA" ? "Lainnya" : categoryLabel(category),
+        items,
+        allItems: req.items ?? [],
+        request: req,
+        totalItems: items.length,
+        totalQty: items.reduce((sum, it) => sum + num(it.qty), 0),
+        priority: priorityOf(req.deadlineUsulan ?? null, nowMs),
+        assignedDate: req.tanggalSubmit ?? null,
+        startDate: req.draftingStartedAt ?? items.find((i) => i.tanggalProses)?.tanggalProses ?? null,
+        deadline: req.deadlineUsulan ?? null,
+        status: taskStatusOf(items, rawStatus),
+        rawStatus: String(normalizeStatus(rawStatus)),
+        notes: req.catatan ?? "",
+        pic: req.takenByAdminName ?? "-",
+        updatedAt: req.updatedAt ?? null,
+      });
+    }
+  }
+  return tasks;
+}
+
+export type TaskCounts = Record<TaskStatus, number> & { total: number };
+
+export function countByStatus(tasks: QmsTask[]): TaskCounts {
+  const out: TaskCounts = {
+    "Masuk": 0,
+    "Drafting": 0,
+    Hold: 0,
+    Done: 0,
+    Cancel: 0,
+    total: tasks.length,
+  };
+  for (const t of tasks) out[t.status] += 1;
+  return out;
+}
+
+/** Sisa waktu ke deadline: angka hari (negatif = lewat) atau null bila tak valid. */
+export function daysLeft(deadline: string | null, nowMs: number): number | null {
+  if (!deadline) return null;
+  const t = new Date(deadline).getTime();
+  if (Number.isNaN(t)) return null;
+  return Math.ceil((t - nowMs) / DAY_MS);
+}
+
+export function remainingLabel(deadline: string | null, nowMs: number): string {
+  const d = daysLeft(deadline, nowMs);
+  if (d === null) return "-";
+  if (d < 0) return `Lewat ${-d} hari`;
+  if (d === 0) return "Hari ini";
+  return `${d} hari lagi`;
+}
+
+const OPEN: readonly TaskStatus[] = ["Masuk", "Drafting", "Hold"];
+
+export function isOpenTask(t: QmsTask): boolean {
+  return OPEN.includes(t.status);
+}
+
+export function isOverdue(t: QmsTask, nowMs: number): boolean {
+  const d = daysLeft(t.deadline, nowMs);
+  return isOpenTask(t) && d !== null && d < 0;
+}
+
+export function isDueSoon(t: QmsTask, nowMs: number): boolean {
+  const d = daysLeft(t.deadline, nowMs);
+  return isOpenTask(t) && d !== null && d >= 0 && d <= URGENT_WITHIN_DAYS;
+}
+
+/** Persentase task selesai dari seluruh task yang tidak dibatalkan. */
+export function completionRate(tasks: QmsTask[]): number {
+  const live = tasks.filter((t) => t.status !== "Cancel");
+  if (live.length === 0) return 0;
+  return Math.round((live.filter((t) => t.status === "Done").length / live.length) * 100);
+}
+
+export const idr = (v: unknown) =>
+  new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(
+    num(v),
+  );
+
+export type ItemEdit = Partial<
+  Pick<QmsRequestItem, "statusBarangAdmin" | "hargaTayang" | "perusahaanAdminItem" | "vendorAdminItem" | "catatanAdminItem">
+>;
+
+/**
+ * Body PUT /admin-response: semua item request dikirim (ADMIN/SUPERADMIN mengganti
+ * seluruh daftar), dengan edit hanya pada item kategori task ini. Field kontrak ikut
+ * dikirim apa adanya agar tidak terhapus.
+ */
+export function buildAdminResponseBody(task: QmsTask, edits: Record<string, ItemEdit>) {
+  const r = task.request;
+  const mine = new Set(task.items.map((i) => i.id));
+  return {
+    perusahaan: r.perusahaan ?? "",
+    statusAkhir: r.statusAkhir ?? "",
+    tanggalKontrak: r.tanggalKontrak ?? "",
+    nominalKontrak: r.nominalKontrak ?? 0,
+    tanggalPembayaran: r.tanggalPembayaran ?? "",
+    nominalPembayaran: r.nominalPembayaran ?? 0,
+    items: task.allItems.map((it) =>
+      it.id && mine.has(it.id) && edits[it.id] ? { ...it, ...edits[it.id] } : it,
+    ),
+  };
+}
+
+/** Pesan galat (Indonesia) bila task belum layak disubmit; null bila lengkap. */
+export function submitError(items: QmsRequestItem[], edits: Record<string, ItemEdit>): string | null {
+  for (const it of items) {
+    const e = { ...it, ...(it.id ? edits[it.id] : {}) };
+    if (e.statusBarangAdmin?.toLowerCase() === "cancel") continue;
+    if (!(num(e.hargaTayang) > 0)) return `Harga tayang untuk "${it.subKategori || "produk"}" wajib diisi`;
+    if (!(e.perusahaanAdminItem ?? "").trim()) return `Perusahaan untuk "${it.subKategori || "produk"}" wajib diisi`;
+  }
+  return null;
+}
+
+export const PENDING_REASONS = [
+  "Incomplete Specification",
+  "Missing Supporting Document",
+  "Price Confirmation",
+  "Supplier Confirmation",
+  "Technical Clarification",
+  "Other",
+] as const;
+
+const PENDING_PREFIX = "[Pending] ";
+
+export const pendingNote = (reason: string, description: string) =>
+  `${PENDING_PREFIX}${reason}${description.trim() ? ` - ${description.trim()}` : ""}`;
+
+/** Alasan hold terakhir yang tersimpan di catatan item, atau "-". */
+export function pendingReasonOf(items: QmsRequestItem[]): string {
+  const note = items.map((i) => i.catatanAdminItem ?? "").find((n) => n.startsWith(PENDING_PREFIX));
+  return note ? note.slice(PENDING_PREFIX.length) : "-";
+}
+
+/** Tanggal selesai task = tanggalDone terakhir dari item-itemnya. */
+export function completedAtOf(items: QmsRequestItem[]): string | null {
+  const times = items.map((i) => i.tanggalDone).filter((v): v is string => Boolean(v));
+  return times.sort().at(-1) ?? null;
+}

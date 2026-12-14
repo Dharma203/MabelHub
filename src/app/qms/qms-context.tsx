@@ -1,0 +1,168 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+
+import { deriveTasks, type QmsRequest, type QmsTask } from "@/lib/qms-tasks";
+
+type QmsState = {
+  tasks: QmsTask[];
+  nowMs: number;
+  loading: boolean;
+  error: string;
+  reload: () => void;
+  notify: (message: string) => void;
+  toast: string;
+  /**
+   * Panggil API tulis. Sukses: hasil dari server langsung dipasang ke daftar task
+   * (tanpa menunggu muat ulang), lalu disinkronkan dengan server. Mengembalikan true bila ok.
+   */
+  act: (url: string, init: { method: string; body?: unknown }, success: string) => Promise<boolean>;
+};
+
+const Ctx = createContext<QmsState | null>(null);
+
+const PAGE_SIZE = 100;
+const MAX_PAGES = 5;
+const POLL_MS = 30_000;
+
+async function fetchAll(signal: AbortSignal): Promise<{ data: QmsRequest[]; serverNow: number }> {
+  const data: QmsRequest[] = [];
+  let serverNow = Date.now();
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const params = new URLSearchParams({ paginated: "1", page: String(page), pageSize: String(PAGE_SIZE) });
+    const res = await fetch(`/api/e-procurement/requests?${params}`, { cache: "no-store", credentials: "include", signal });
+    const json = (await res.json().catch(() => ({}))) as {
+      data?: QmsRequest[];
+      pagination?: { totalPages: number };
+      serverNow?: string;
+      error?: string;
+    };
+    if (!res.ok) throw new Error(json.error ?? "Gagal memuat task");
+    data.push(...(json.data ?? []));
+    if (json.serverNow) serverNow = new Date(json.serverNow).getTime();
+    if (page >= (json.pagination?.totalPages ?? 1)) break;
+  }
+  return { data, serverNow };
+}
+
+/**
+ * Gabungkan hasil tulis ke request lama. Item dibatasi pada item yang sudah terlihat
+ * (cakupan kategori admin), dengan nilai dari server; field turunan yang tidak dikirim dipertahankan.
+ */
+function mergeUpdate(old: QmsRequest, next: QmsRequest): QmsRequest {
+  const merged = { ...old, ...next };
+  if (old.items && next.items) {
+    const fresh = new Map(next.items.map((it) => [it.id, it]));
+    merged.items = old.items.map((it) => ({ ...it, ...(fresh.get(it.id) ?? {}) }));
+  }
+  return merged;
+}
+
+export function QmsProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [requests, setRequests] = useState<QmsRequest[]>([]);
+  const [nowMs, setNowMs] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const inflight = useRef<AbortController | null>(null);
+  const loaded = useRef(false);
+
+  /** Muat ulang dari server; hanya muat pertama yang menampilkan loading. Muat terbaru membatalkan yang lama. */
+  const refresh = useCallback(async () => {
+    inflight.current?.abort();
+    const controller = new AbortController();
+    inflight.current = controller;
+    try {
+      const { data, serverNow } = await fetchAll(controller.signal);
+      setRequests(data);
+      setNowMs(serverNow);
+      setError("");
+      loaded.current = true;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      if (!loaded.current) setError(e instanceof Error ? e.message : "Gagal memuat task");
+    } finally {
+      if (inflight.current === controller) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    return () => inflight.current?.abort();
+  }, [refresh]);
+
+  // Pindah halaman, tab kembali aktif, dan jeda berkala: data selalu mengikuti server.
+  useEffect(() => {
+    if (loaded.current) void refresh();
+  }, [pathname, refresh]);
+
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === "visible" && void refresh();
+    const timer = setInterval(onVisible, POLL_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const tasks = useMemo(() => deriveTasks(requests, nowMs), [requests, nowMs]);
+  const reload = useCallback(() => {
+    setLoading(true);
+    loaded.current = false;
+    void refresh();
+  }, [refresh]);
+  const notify = useCallback((m: string) => setToast(m), []);
+
+  const act = useCallback<QmsState["act"]>(
+    async (url, init, success) => {
+      try {
+        const res = await fetch(url, {
+          method: init.method,
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        });
+        const json = (await res.json().catch(() => ({}))) as { error?: string; data?: QmsRequest };
+        if (!res.ok) {
+          setToast(json.error ?? "Aksi gagal");
+          return false;
+        }
+        const updated = json.data;
+        if (updated?.requestId) {
+          // Tidak semua endpoint mengembalikan field turunan; yang tidak ada tetap memakai nilai lama.
+          setRequests((prev) =>
+            prev.map((r) => (r.requestId === updated.requestId ? mergeUpdate(r, updated) : r)),
+          );
+        }
+        setToast(success);
+        void refresh();
+        return true;
+      } catch {
+        setToast("Jaringan bermasalah, coba lagi");
+        return false;
+      }
+    },
+    [refresh],
+  );
+
+  return (
+    <Ctx.Provider value={{ tasks, nowMs, loading, error, reload, notify, toast, act }}>{children}</Ctx.Provider>
+  );
+}
+
+export function useQms(): QmsState {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useQms harus di dalam QmsProvider");
+  return v;
+}
