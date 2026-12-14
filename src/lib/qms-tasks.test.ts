@@ -1,4 +1,5 @@
 import {
+  withCurrentOption,
   buildAdminResponseBody,
   completionRate,
   countByStatus,
@@ -24,6 +25,18 @@ const request = {
     { id: "d", qty: 1 },
   ],
 };
+
+describe("withCurrentOption", () => {
+  it("menambahkan nilai tersimpan yang tidak ada di opsi", () => {
+    expect(withCurrentOption(["A", "B"], "C")).toEqual(["C", "A", "B"]);
+  });
+
+  it("tidak menggandakan nilai yang sudah ada dan mengabaikan nilai kosong", () => {
+    expect(withCurrentOption(["A", "B"], "A")).toEqual(["A", "B"]);
+    expect(withCurrentOption(["A"], "  ")).toEqual(["A"]);
+    expect(withCurrentOption(["A"], undefined)).toEqual(["A"]);
+  });
+});
 
 describe("qms-tasks", () => {
   it("memecah satu request menjadi satu task per kategori", () => {

@@ -12,10 +12,10 @@ jest.mock("@/lib/mongodb", () => ({
 }));
 
 jest.mock("@/lib/auth-server", () => ({
-  assertAdminOrSuperadmin: () =>
-    ["ADMIN", "SUPERADMIN"].includes(role)
+  assertRole: (_req: Request, allowed: string[]) =>
+    allowed.includes(role)
       ? { ok: true, session: { userId: "u1", role } }
-      : { ok: false, status: 403, error: "ADMIN/SUPERADMIN only" },
+      : { ok: false, status: 403, error: "FORBIDDEN" },
 }));
 
 const done = (perusahaanAdminItem: string) => ({
@@ -49,6 +49,19 @@ describe("POST /api/e-procurement/requests/[requestId]/quotations", () => {
   it("menolak peran selain Admin/Superadmin", async () => {
     role = "SALES";
     expect((await post("REQ-1")).status).toBe(403);
+  });
+
+  it("Leader hanya boleh menerbitkan untuk request miliknya atau timnya", async () => {
+    role = "LEADER";
+    fake = createFakeDb({
+      teams: [{ leaderId: "u1", memberIds: ["s1"] }],
+      eproc_requests: [
+        { requestId: "REQ-T", createdBy: { userId: "s1" }, items: [done("MABEL SOLUSI MANDIRI")] },
+        { requestId: "REQ-O", createdBy: { userId: "s9" }, items: [done("MABEL SOLUSI MANDIRI")] },
+      ],
+    });
+    expect((await post("REQ-T")).status).toBe(200);
+    expect((await post("REQ-O")).status).toBe(403);
   });
 
   it("404 bila request tidak ada", async () => {

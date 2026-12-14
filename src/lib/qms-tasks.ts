@@ -288,3 +288,9 @@ export function completedAtOf(items: QmsRequestItem[]): string | null {
   const times = items.map((i) => i.tanggalDone).filter((v): v is string => Boolean(v));
   return times.sort().at(-1) ?? null;
 }
+
+/** Opsi dropdown plus nilai tersimpan yang sudah tidak ada di daftar (agar tidak hilang diam-diam). */
+export function withCurrentOption(options: readonly string[], current: string | undefined | null): string[] {
+  const value = (current ?? "").trim();
+  return value && !options.includes(value) ? [value, ...options] : [...options];
+}

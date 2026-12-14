@@ -2,13 +2,21 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useSession } from "@/components/session/SessionProvider";
+import { canAccessQmsPath, portalOf } from "@/lib/qms-access";
 import { countByStatus } from "@/lib/qms-tasks";
 
 import { useQms } from "./qms-context";
-import { QMS_MENU, titleFor } from "./qms-menu";
+import { LoginAsModal } from "./qms-login-as-modal";
+import { getQmsMenu, titleFor } from "./qms-menu";
+
+const SUBTITLE = {
+  specialist: "Admin Specialist Workspace",
+  sales: "Sales Workspace",
+  leader: "Leader Workspace",
+} as const;
 
 const initials = (name: string) =>
   name
@@ -21,11 +29,39 @@ const initials = (name: string) =>
 export function QmsShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user } = useSession();
+  const { user, loading: sessionLoading } = useSession();
   const { tasks, toast, notify } = useQms();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [loginAsOpen, setLoginAsOpen] = useState(false);
+  const role = user?.role;
+  const menu = useMemo(() => getQmsMenu(role), [role]);
+  const allowed = !sessionLoading && !!user && canAccessQmsPath(role, pathname);
+
+  // Halaman di luar jatah role dialihkan ke dashboard, bukan 404.
+  useEffect(() => {
+    if (!sessionLoading && user && !canAccessQmsPath(role, pathname)) router.replace("/qms");
+  }, [sessionLoading, user, role, pathname, router]);
+
+  async function onStopImpersonating() {
+    if (leaving) return;
+    setLeaving(true);
+    try {
+      const res = await fetch("/api/auth/impersonate/stop", { method: "POST", credentials: "include" });
+      if (res.status === 401) {
+        router.replace("/");
+        return;
+      }
+      if (!res.ok) throw new Error();
+      // Muat penuh agar sesi dan data portal kembali ke superadmin.
+      window.location.assign("/qms");
+    } catch {
+      setLeaving(false);
+      notify("Gagal kembali ke superadmin, coba lagi");
+    }
+  }
 
   async function onLogout() {
     if (loggingOut) return;
@@ -59,11 +95,11 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
             <div className="brand-mark" aria-hidden="true">Q</div>
             <div>
               <strong>MABEL QMS</strong>
-              <span>Admin Specialist Workspace</span>
+              <span>{SUBTITLE[portalOf(role)]}</span>
             </div>
           </div>
           <nav className="nav-menu" aria-label="Menu QMS">
-            {QMS_MENU.map((group) => (
+            {menu.map((group) => (
               <div key={group.title}>
                 <div className="nav-group">{group.title}</div>
                 {group.items.map((item) => {
@@ -90,7 +126,21 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <div className="sidebar-footer">
-            <Link className="nav-item" href="/dashboard-response" title="Kembali ke MabelHub">
+            {role === "SUPERADMIN" && !user?.impersonatedBy && (
+              <button
+                type="button"
+                className="nav-item"
+                style={{ width: "100%", border: 0, background: "transparent", cursor: "pointer" }}
+                title="Login As"
+                onClick={() => setLoginAsOpen(true)}
+              >
+                <span className="nav-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.3 0-8 1.7-8 5v1h9.1a6 6 0 0 1 .9-5.9A12 12 0 0 0 12 14Zm7 0v3h-3v2h3v3l4-4-4-4Z" /></svg>
+                </span>
+                <span>Login As</span>
+              </button>
+            )}
+            <Link className="nav-item" href={portalOf(role) === "specialist" ? "/dashboard-response" : "/dashboard-request"} title="Kembali ke MabelHub">
               <span className="nav-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z" /></svg>
               </span>
@@ -139,9 +189,21 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </header>
-          <div className="dashboard">{children}</div>
+          {user?.impersonatedBy && (
+            <div className="impersonation-banner" role="status">
+              <span>
+                Login As <strong>{user.fullName}</strong> ({user.role.replace(/_/g, " ")}) · masuk dari{" "}
+                {user.impersonatedBy.fullName}
+              </span>
+              <button type="button" onClick={onStopImpersonating} disabled={leaving}>
+                {leaving ? "Memproses…" : "Kembali ke Superadmin"}
+              </button>
+            </div>
+          )}
+          <div className="dashboard">{allowed ? children : <div className="loading">Memuat…</div>}</div>
         </main>
       </div>
+      {loginAsOpen && <LoginAsModal onClose={() => setLoginAsOpen(false)} notify={notify} />}
       <div className={`toast${toast ? " show" : ""}`} role="status">{toast}</div>
     </div>
   );

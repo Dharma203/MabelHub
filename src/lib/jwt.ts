@@ -12,10 +12,14 @@ export type SessionPayload = {
   role: Role
   username: string
   fullName: string
+  /** Ada bila superadmin sedang "Login As"; berisi identitas superadmin asal. */
+  impersonatedBy?: { userId: string; username: string; fullName: string }
 }
 
-export function signSession(payload: SessionPayload) {
-  return jwt.sign(payload, getSecret(), { expiresIn: '7d' })
+export function signSession(payload: SessionPayload, expiresInSeconds?: number) {
+  return jwt.sign(payload, getSecret(), {
+    expiresIn: expiresInSeconds ?? '7d',
+  })
 }
 
 export function verifySession(token: string): SessionPayload | null {

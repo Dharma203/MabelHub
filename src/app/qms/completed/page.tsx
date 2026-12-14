@@ -32,8 +32,9 @@ export default function CompletedPage() {
         <DataTable
           rows={rows}
           rowKey={(t) => t.key}
+          rowHref={taskHref}
           empty="Belum ada task selesai."
-          head={["Request Number", "Customer", "Product Category", "Total Items", "Completed Date", "Processing Duration", "Submitted By", "Compilation Status", "Action"]}
+          head={["Request Number", "Customer", "Product Category", "Total Items", "Completed Date", "Processing Duration", "Submitted By", "Compilation Status"]}
           row={(t) => {
             const siblings = tasks.filter((x) => x.requestNumber === t.requestNumber);
             const allDone = siblings.every((x) => x.status === "Done" || x.status === "Cancel");
@@ -47,7 +48,6 @@ export default function CompletedPage() {
               duration(t.startDate, doneAt),
               t.pic,
               <span key="c" className={`badge ${allDone ? "completed" : "todo"}`}>{allDone ? "Ready for Compilation" : "Waiting for Other Categories"}</span>,
-              <Link key="a" className="link-button" href={taskHref(t)}>View</Link>,
             ];
           }}
         />

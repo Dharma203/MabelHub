@@ -3,6 +3,8 @@
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
+import { useSession } from "@/components/session/SessionProvider";
+import { portalOf } from "@/lib/qms-access";
 import { deriveTasks, type QmsRequest, type QmsTask } from "@/lib/qms-tasks";
 
 type QmsState = {
@@ -61,6 +63,9 @@ function mergeUpdate(old: QmsRequest, next: QmsRequest): QmsRequest {
 
 export function QmsProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { user, loading: sessionLoading } = useSession();
+  // Portal sales/leader memuat datanya sendiri; antrean task hanya untuk specialist/admin.
+  const fetchTasks = !sessionLoading && !!user && portalOf(user.role) === "specialist";
   const [requests, setRequests] = useState<QmsRequest[]>([]);
   const [nowMs, setNowMs] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -89,16 +94,22 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (sessionLoading) return;
+    if (!fetchTasks) {
+      setLoading(false);
+      return;
+    }
     void refresh();
     return () => inflight.current?.abort();
-  }, [refresh]);
+  }, [refresh, fetchTasks, sessionLoading]);
 
   // Pindah halaman, tab kembali aktif, dan jeda berkala: data selalu mengikuti server.
   useEffect(() => {
-    if (loaded.current) void refresh();
-  }, [pathname, refresh]);
+    if (fetchTasks && loaded.current) void refresh();
+  }, [pathname, refresh, fetchTasks]);
 
   useEffect(() => {
+    if (!fetchTasks) return;
     const onVisible = () => document.visibilityState === "visible" && void refresh();
     const timer = setInterval(onVisible, POLL_MS);
     document.addEventListener("visibilitychange", onVisible);
@@ -108,7 +119,7 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [refresh]);
+  }, [refresh, fetchTasks]);
 
   useEffect(() => {
     if (!toast) return;

@@ -10,7 +10,7 @@ import { useQms } from "../qms-context";
 import { DataTable, FilterBar, PageState, Panel, StatusPill, taskHref, useTaskFilter } from "../qms-ui";
 
 export default function PendingPage() {
-  const { tasks, act } = useQms();
+  const { tasks } = useQms();
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const pending = tasks.filter((t) => t.status === "Hold");
@@ -26,8 +26,9 @@ export default function PendingPage() {
         <DataTable
           rows={rows}
           rowKey={(t) => t.key}
+          rowHref={taskHref}
           empty="Tidak ada task pending."
-          head={["Request Number", "Customer", "Product Category", "Pending Reason", "Pending With", "Last Update", "Status", "Action"]}
+          head={["Request Number", "Customer", "Product Category", "Pending Reason", "Pending With", "Last Update", "Status"]}
           row={(t) => [
             <Link key="r" className="mono" href={taskHref(t)}>{t.requestNumber}</Link>,
             t.customer,
@@ -36,18 +37,6 @@ export default function PendingPage() {
             t.requestor,
             fmtDate(t.updatedAt),
             <StatusPill key="s" status={t.status} />,
-            <div key="a" style={{ display: "flex", gap: 12 }}>
-              <Link className="link-button" href={taskHref(t)}>Update</Link>
-              <button
-                type="button"
-                className="link-button"
-                onClick={() =>
-                  act(`/api/e-procurement/requests/${encodeURIComponent(t.requestNumber)}/status`, { method: "POST", body: { status: "Drafting" } }, "Task dilanjutkan")
-                }
-              >
-                Resume
-              </button>
-            </div>,
           ]}
         />
       </Panel>

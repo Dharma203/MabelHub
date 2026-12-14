@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useSupplierOptions } from "@/hooks/use-supplier-options";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
 import {
   buildAdminResponseBody,
@@ -12,6 +13,7 @@ import {
   PENDING_REASONS,
   remainingLabel,
   submitError,
+  withCurrentOption,
   type ItemEdit,
 } from "@/lib/qms-tasks";
 
@@ -37,6 +39,13 @@ export default function TaskDetailPage() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
 
+  const supplier = useSupplierOptions(tab === "Pricing & Response");
+  const { loadVendors } = supplier;
+  // Vendor untuk perusahaan yang sudah tersimpan harus tersedia saat tab dibuka.
+  useEffect(() => {
+    if (tab !== "Pricing & Response") return;
+    for (const it of task?.items ?? []) if (it.perusahaanAdminItem) void loadVendors(it.perusahaanAdminItem);
+  }, [tab, task, loadVendors]);
   const rid = task?.requestNumber;
   const base = rid ? `/api/e-procurement/requests/${encodeURIComponent(rid)}` : "";
   const dirty = Object.keys(edits).length > 0;
@@ -188,6 +197,8 @@ export default function TaskDetailPage() {
           <div>
             {task.items.map((it, i) => {
               const id = it.id ?? String(i);
+              const company = String(value(id, "perusahaanAdminItem", it.perusahaanAdminItem));
+              const vendor = String(value(id, "vendorAdminItem", it.vendorAdminItem));
               return (
                 <div className="item-card" key={id}>
                   <h3>{i + 1}. {it.subKategori || "Produk"} · {it.merek || "-"} · {it.qty} unit</h3>
@@ -208,11 +219,31 @@ export default function TaskDetailPage() {
                     </div>
                     <div className="field">
                       <label htmlFor={`pt-${id}`}>Perusahaan</label>
-                      <input id={`pt-${id}`} disabled={open} value={value(id, "perusahaanAdminItem", it.perusahaanAdminItem)} onChange={(e) => setField(id, { perusahaanAdminItem: e.target.value })} />
+                      <select
+                        id={`pt-${id}`}
+                        disabled={open}
+                        value={company}
+                        onChange={(e) => {
+                          // Vendor milik perusahaan lama tidak berlaku lagi.
+                          setField(id, { perusahaanAdminItem: e.target.value, vendorAdminItem: "" });
+                          void supplier.loadVendors(e.target.value);
+                        }}
+                      >
+                        <option value="">Pilih perusahaan</option>
+                        {withCurrentOption(supplier.companies, company).map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
                     </div>
                     <div className="field">
                       <label htmlFor={`vd-${id}`}>Vendor / Supplier</label>
-                      <input id={`vd-${id}`} disabled={open} value={value(id, "vendorAdminItem", it.vendorAdminItem)} onChange={(e) => setField(id, { vendorAdminItem: e.target.value })} />
+                      <select
+                        id={`vd-${id}`}
+                        disabled={open || !company}
+                        value={vendor}
+                        onChange={(e) => setField(id, { vendorAdminItem: e.target.value })}
+                      >
+                        <option value="">{company ? "Pilih vendor" : "Pilih perusahaan dahulu"}</option>
+                        {withCurrentOption(supplier.vendors[company] ?? [], vendor).map((v) => <option key={v} value={v}>{v}</option>)}
+                      </select>
                     </div>
                     <div className="field span2">
                       <label htmlFor={`ct-${id}`}>Catatan</label>

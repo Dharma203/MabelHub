@@ -174,7 +174,7 @@ function FormSkeleton() {
 }
 
 /** editId diisi pada halaman Ubah; kosong berarti Tambah. */
-function ProposalForm({ editId = "" }: { editId?: string }) {
+function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: string; listHref?: string }) {
 
   const [init, setInit] = useState<InitData | null>(null);
   /** null = gagal dimuat. */
@@ -360,8 +360,8 @@ function ProposalForm({ editId = "" }: { editId?: string }) {
       <PageHeader
         title={editId ? "Ubah Usulan Sales" : "Tambah Usulan Sales"}
         description="Susun surat penawaran harga dari request e-procurement atau dari awal."
-        backHref="/usulan-sales"
-        breadcrumbs={[{ label: "Usulan Sales", href: "/usulan-sales" }, { label: editId || "Tambah" }]}
+        backHref={listHref}
+        breadcrumbs={[{ label: "Usulan Sales", href: listHref }, { label: editId || "Tambah" }]}
         actions={
           saved ? (
             <Button type="button" variant="outline" onClick={() => setPreview(true)}>
@@ -674,7 +674,8 @@ function ProposalForm({ editId = "" }: { editId?: string }) {
   );
 }
 
-export function ProposalFormPage({ editId }: { editId?: string }) {
+/** `listHref`: tujuan tombol kembali; bawaannya halaman daftar lama. */
+export function ProposalFormPage({ editId, listHref }: { editId?: string; listHref?: string }) {
   const { user, loading } = useSession();
 
   return (
@@ -683,7 +684,7 @@ export function ProposalFormPage({ editId }: { editId?: string }) {
         {loading ? null : user && !(PROPOSAL_ROLES as readonly string[]).includes(user.role) ? (
           <EmptyState title="Tidak ada akses" description="Halaman ini untuk Sales, Leader, dan Admin." />
         ) : (
-          <ProposalForm key={editId ?? ""} editId={editId} />
+          <ProposalForm key={editId ?? ""} editId={editId} listHref={listHref} />
         )}
       </div>
     </div>

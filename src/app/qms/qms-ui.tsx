@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { fmtDate } from "@/lib/format-date";
@@ -124,6 +125,9 @@ export function Pager({
   );
 }
 
+const isInteractive = (target: EventTarget) =>
+  target instanceof Element && !!target.closest("a,button,input,select,textarea,label");
+
 /** Tabel generik dengan scroll horizontal dan pagination. */
 export function DataTable<T>({
   rows,
@@ -132,6 +136,7 @@ export function DataTable<T>({
   rowKey,
   empty,
   onRowClick,
+  rowHref,
 }: {
   rows: T[];
   head: string[];
@@ -139,8 +144,12 @@ export function DataTable<T>({
   rowKey: (r: T) => string;
   empty: string;
   onRowClick?: (r: T) => void;
+  /** Seluruh baris membuka alamat ini; klik pada tautan/tombol di dalam baris tetap bekerja sendiri. */
+  rowHref?: (r: T) => string;
 }) {
+  const router = useRouter();
   const pg = usePagination(rows);
+  const open = onRowClick ?? (rowHref ? (r: T) => router.push(rowHref(r)) : undefined);
   if (rows.length === 0) return <EmptyRow text={empty} />;
   const offset = (pg.page - 1) * pg.pageSize;
   return (
@@ -152,8 +161,10 @@ export function DataTable<T>({
             {pg.slice.map((r, i) => (
               <tr
                 key={rowKey(r)}
-                className={onRowClick ? "clickable" : undefined}
-                onClick={onRowClick ? () => onRowClick(r) : undefined}
+                className={open ? "clickable" : undefined}
+                tabIndex={open ? 0 : undefined}
+                onClick={open ? (e) => !isInteractive(e.target) && open(r) : undefined}
+                onKeyDown={open ? (e) => e.key === "Enter" && e.target === e.currentTarget && open(r) : undefined}
               >
                 {row(r, offset + i).map((c, j) => <td key={j}>{c}</td>)}
               </tr>
@@ -229,6 +240,7 @@ export function TaskTable({
       row={(t) => cols.map((c) => cell(t, c))}
       rowKey={(t) => t.key}
       onRowClick={onRowClick}
+      rowHref={onRowClick ? undefined : taskHref}
       empty={empty}
     />
   );

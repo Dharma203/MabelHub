@@ -1,3 +1,6 @@
+import { portalOf } from "@/lib/qms-access";
+import type { Role } from "@/lib/roles";
+
 /** Menu sidebar khusus QMS; ubah di sini tanpa memengaruhi `MENUS_BY_ROLE`. */
 export type QmsMenuItem = {
   label: string;
@@ -19,10 +22,13 @@ const I = {
   catalog: "M4 3h16v18H4V3Zm2 2v14h12V5H6Zm2 2h8v2H8V7Zm0 4h8v2H8v-2Zm0 4h5v2H8v-2Z",
   price: "M3 5h18v14H3V5Zm2 2v10h14V7H5Zm7 1.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z",
   activity: "M3 13h4l3-9 4 16 3-7h4v-2h-5.4L14 15.5 10 .5 6.4 11H3v2Z",
+  request: "M6 2h9l5 5v15H6V2Zm8 1.5V8h4.5L14 3.5ZM8 12h8v2H8v-2Zm0 4h8v2H8v-2Z",
+  proposal: "M4 4h16v12H8l-4 4V4Zm4 4v2h8V8H8Zm0 4v2h5v-2H8Z",
+  approval: "M12 1 3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4Zm-1 14-4-4 1.4-1.4L11 12.2l4.6-4.6L17 9l-6 6Z",
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 11h4a2 2 0 0 1-4 0Z",
 };
 
-export const QMS_MENU: QmsMenuGroup[] = [
+const SPECIALIST_MENU: QmsMenuGroup[] = [
   {
     title: "Workspace",
     items: [
@@ -49,9 +55,53 @@ export const QMS_MENU: QmsMenuGroup[] = [
   },
 ];
 
+const DASHBOARD: QmsMenuGroup = {
+  title: "Workspace",
+  items: [{ label: "Dashboard", href: "/qms", title: "Dashboard", icon: I.dashboard }],
+};
+
+const SALES_MENU: QmsMenuGroup[] = [
+  DASHBOARD,
+  {
+    title: "Pengajuan",
+    items: [
+      { label: "E-Procurement", href: "/qms/sales/eproc", title: "E-Procurement", icon: I.request },
+      { label: "Usulan Sales", href: "/qms/sales/usulan", title: "Usulan Sales", icon: I.proposal },
+    ],
+  },
+];
+
+const LEADER_MENU: QmsMenuGroup[] = [
+  DASHBOARD,
+  {
+    title: "Approval",
+    items: [
+      { label: "Approval Request", href: "/qms/leader/approval-request", title: "Approval Request", icon: I.approval },
+      { label: "Approval Usulan Sales", href: "/qms/leader/approval-usulan", title: "Approval Usulan Sales", icon: I.proposal },
+    ],
+  },
+];
+
+/** Menu sidebar sesuai role; Login As superadmin ada di footer sidebar sebagai modal. */
+export function getQmsMenu(role: Role | undefined | null): QmsMenuGroup[] {
+  switch (portalOf(role)) {
+    case "sales":
+      return SALES_MENU;
+    case "leader":
+      return LEADER_MENU;
+    default:
+      return SPECIALIST_MENU;
+  }
+}
+
 export function titleFor(pathname: string): string {
   if (pathname.startsWith("/qms/my-tasks/")) return "Task Detail";
-  const all = QMS_MENU.flatMap((g) => g.items);
+  if (pathname.startsWith("/qms/sales/eproc/")) return "Request E-Procurement";
+  if (pathname.startsWith("/qms/sales/usulan/")) return "Usulan Sales";
+  if (pathname.startsWith("/qms/leader/approval-request/") || pathname.startsWith("/qms/leader/approval-usulan/")) {
+    return "Detail Approval";
+  }
+  const all = [...SPECIALIST_MENU, ...SALES_MENU, ...LEADER_MENU].flatMap((g) => g.items);
   const exact = all.find((i) => i.href === pathname);
   return exact?.title ?? "QMS";
 }
