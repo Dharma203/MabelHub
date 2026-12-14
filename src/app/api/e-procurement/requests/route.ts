@@ -58,6 +58,7 @@ type EProcDoc = {
   pemohon: string;
   klpd?: string;
   statusRing?: string;
+  bendera?: string;
   lokasi: string;
   segmen: Segment;
   deadlineUsulan: string;
@@ -370,6 +371,7 @@ export async function POST(req: Request) {
   const deadlineUsulan = String(header.deadline ?? "").trim();
   const lokasi = String(header.lokasi ?? "").trim();
   const catatan = String(header.catatanHeader ?? "").trim();
+  const bendera = String(header.bendera ?? "").trim();
   const klpd = String(header.klpd ?? "").trim();
   const statusRing = String(header.statusRing ?? "").trim();
 
@@ -496,6 +498,7 @@ export async function POST(req: Request) {
     pemohon,
     klpd,
     statusRing,
+    bendera,
     lokasi,
     statusUsulan: "masuk",
     segmen,

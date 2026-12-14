@@ -41,6 +41,7 @@ type EProcDoc = {
   pemohon: string;
   klpd?: string;
   statusRing?: string;
+  bendera?: string;
   lokasi: string;
   statusUsulan: string;
   segmen: string;
@@ -167,6 +168,7 @@ export async function GET(
         segmen: doc.segmen,
         deadline: doc.deadlineUsulan,
         lokasi: doc.lokasi,
+        bendera: doc.bendera ?? "",
         catatanHeader: doc.catatan ?? "",
         assignedToUserId: doc.assignedTo?.userId ?? doc.createdBy?.userId ?? "",
       },
@@ -222,6 +224,7 @@ export async function PUT(
   const deadlineUsulan = String(header.deadline ?? "").trim();
   const lokasi = String(header.lokasi ?? "").trim();
   const catatan = String(header.catatanHeader ?? "").trim();
+  const bendera = String(header.bendera ?? "").trim();
 
   if (!requestor || !pemohon || !segmen) {
     return NextResponse.json(
@@ -355,6 +358,9 @@ export async function PUT(
       `Catatan Header: "${existing.catatan || ""}" -> "${catatan}"`,
     );
   }
+  if ((existing.bendera || "") !== bendera) {
+    historyDetails.push(`Bendera: "${existing.bendera || ""}" -> "${bendera}"`);
+  }
   const previousKlpd =
     existing.klpd ?? existing.items?.find((item) => item.klpd)?.klpd ?? "";
   if ((previousKlpd || "") !== klpd) {
@@ -437,6 +443,7 @@ export async function PUT(
       deadlineUsulan,
       lokasi,
       catatan,
+      bendera,
       items,
       updatedAt: now,
     },
