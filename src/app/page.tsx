@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import LoginForm from '@/components/auth/LoginForm'
 
 function getRedirectPath(role: string) {
+  if (role === 'ADMIN_PROCUREMENT') return '/mpms'
   return role === 'SUPERADMIN' || role === 'ADMIN' || role === 'ADMIN_SPECIALIST'
     ? '/dashboard-response'
     : '/dashboard-request'
