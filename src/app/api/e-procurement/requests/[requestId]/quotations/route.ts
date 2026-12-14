@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import type { Db } from "mongodb";
 
-import { assertAdminOrSuperadmin } from "@/lib/auth-server";
+import { assertRole } from "@/lib/auth-server";
+import { canViewRequest } from "@/lib/eproc-access";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { formatLetterNumber, groupQuotationItems, isIssuable, type QuotationCompany } from "@/lib/quotation";
 import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
@@ -14,7 +15,8 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ requestId: string }> },
 ) {
-  const auth = assertAdminOrSuperadmin(req);
+  // Leader menerbitkan surat dari halaman approval; hanya untuk request miliknya dan timnya.
+  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "LEADER"], "ADMIN/LEADER only");
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -28,6 +30,9 @@ export async function POST(
     const doc = await db.collection("eproc_requests").findOne({ requestId: rid });
     if (!doc) {
       return NextResponse.json({ error: "Request tidak ditemukan" }, { status: 404 });
+    }
+    if (!(await canViewRequest(db, auth.session, doc))) {
+      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
     }
 
     const groups = groupQuotationItems(Array.isArray(doc.items) ? doc.items : []).filter(isIssuable);

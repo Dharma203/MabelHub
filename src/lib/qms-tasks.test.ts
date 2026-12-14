@@ -1,0 +1,94 @@
+import {
+  withCurrentOption,
+  buildAdminResponseBody,
+  completionRate,
+  countByStatus,
+  deriveTasks,
+  priorityOf,
+  remainingLabel,
+  submitError,
+  taskKey,
+  toTaskStatus,
+} from "@/lib/qms-tasks";
+
+const NOW = new Date("2026-12-14T00:00:00Z").getTime();
+
+const request = {
+  requestId: "EPROC-2026-0085",
+  pemohon: "Dinas Pendidikan",
+  deadlineUsulan: "2026-12-16T00:00:00Z",
+  categoryStatuses: { ELEKTRONIK_OFFICE: "Drafting", MEUBELAIR: "Drafting" },
+  items: [
+    { id: "a", kategori: "ELEKTRONIK_OFFICE", qty: 5 },
+    { id: "b", kategori: "ELEKTRONIK_OFFICE", qty: "3" },
+    { id: "c", kategori: "MEUBELAIR", qty: 10, statusBarangAdmin: "Done" },
+    { id: "d", qty: 1 },
+  ],
+};
+
+describe("withCurrentOption", () => {
+  it("menambahkan nilai tersimpan yang tidak ada di opsi", () => {
+    expect(withCurrentOption(["A", "B"], "C")).toEqual(["C", "A", "B"]);
+  });
+
+  it("tidak menggandakan nilai yang sudah ada dan mengabaikan nilai kosong", () => {
+    expect(withCurrentOption(["A", "B"], "A")).toEqual(["A", "B"]);
+    expect(withCurrentOption(["A"], "  ")).toEqual(["A"]);
+    expect(withCurrentOption(["A"], undefined)).toEqual(["A"]);
+  });
+});
+
+describe("qms-tasks", () => {
+  it("memecah satu request menjadi satu task per kategori", () => {
+    const tasks = deriveTasks([request], NOW);
+    expect(tasks).toHaveLength(3);
+    const el = tasks.find((t) => t.category === "ELEKTRONIK_OFFICE");
+    expect(el).toMatchObject({ totalItems: 2, totalQty: 8, status: "Drafting", priority: "Urgent" });
+    expect(tasks.find((t) => t.category === "MEUBELAIR")?.status).toBe("Done");
+    expect(tasks.find((t) => t.category === "LAINNYA")?.status).toBe("Masuk");
+  });
+
+  it("memetakan status e-proc ke status task", () => {
+    expect(toTaskStatus("Masuk")).toBe("Masuk");
+    expect(toTaskStatus("hold")).toBe("Hold");
+    expect(toTaskStatus("Cancel")).toBe("Cancel");
+  });
+
+  it("menghitung prioritas, sisa waktu, dan progres", () => {
+    expect(priorityOf("2026-12-30T00:00:00Z", NOW)).toBe("Normal");
+    expect(priorityOf(null, NOW)).toBe("Normal");
+    expect(remainingLabel("2026-12-12T00:00:00Z", NOW)).toBe("Lewat 2 hari");
+    const tasks = deriveTasks([request], NOW);
+    expect(countByStatus(tasks)).toMatchObject({ total: 3, Done: 1, Drafting: 1 });
+    expect(completionRate(tasks)).toBe(33);
+  });
+
+  it("kunci task unik per kategori dan status Done dari status barang", () => {
+    const tasks = deriveTasks([request], NOW);
+    expect(new Set(tasks.map((t) => t.key)).size).toBe(3);
+    expect(tasks[0].key).toBe(taskKey("EPROC-2026-0085", tasks[0].category));
+  });
+
+  it("body admin-response mengirim semua item dan hanya mengubah item kategori task", () => {
+    const task = deriveTasks([request], NOW).find((t) => t.category === "ELEKTRONIK_OFFICE")!;
+    const body = buildAdminResponseBody(task, { a: { hargaTayang: 100 } });
+    expect(body.items).toHaveLength(4);
+    expect(body.items[0]).toMatchObject({ id: "a", hargaTayang: 100 });
+    expect(body.items[2]).toMatchObject({ id: "c", statusBarangAdmin: "Done" });
+  });
+
+  it("validasi submit meminta harga dan perusahaan", () => {
+    const items = [{ id: "a", subKategori: "IFP" }];
+    expect(submitError(items, {})).toMatch(/Harga tayang/);
+    expect(submitError(items, { a: { hargaTayang: 5 } })).toMatch(/Perusahaan/);
+    expect(submitError(items, { a: { hargaTayang: 5, perusahaanAdminItem: "PT X" } })).toBeNull();
+  });
+
+  it("tanpa klaim, status task mengikuti status request (open oleh ADMIN/SUPERADMIN)", () => {
+    const base = { requestId: "R-1", items: [{ id: "x", kategori: "MEUBELAIR" }], categoryStatuses: { MEUBELAIR: "Masuk" } };
+    expect(deriveTasks([{ ...base, claims: [], viewerStatus: "Drafting" }], NOW)[0].status).toBe("Drafting");
+    expect(deriveTasks([{ ...base, claims: [], viewerStatus: "Hold" }], NOW)[0].status).toBe("Hold");
+    const claimed = { ...base, claims: [{ group: "MEUBELAIR" }], viewerStatus: "Drafting" };
+    expect(deriveTasks([claimed], NOW)[0].status).toBe("Masuk");
+  });
+});

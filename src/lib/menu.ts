@@ -19,6 +19,25 @@ export type MenuSection = {
 // Role hanya menentukan item mana yang tampil lewat `roles`.
 export const MENU_SECTIONS: MenuSection[] = [
   {
+    title: 'QMS',
+    icon: 'LayoutDashboard',
+    items: [
+      {
+        label: 'QMS',
+        href: '/qms',
+        icon: 'LayoutDashboard',
+        roles: [
+          'SUPERADMIN',
+          'ADMIN',
+          'ADMIN_SALES',
+          'ADMIN_SPECIALIST',
+          'LEADER',
+          'SALES',
+        ],
+      },
+    ],
+  },
+  {
     title: 'TELEMARKETING',
     icon: 'Bot',
     items: [

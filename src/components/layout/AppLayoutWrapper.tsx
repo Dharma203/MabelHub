@@ -21,6 +21,11 @@ export default function AppLayoutWrapper({
     return <>{children}</>;
   }
 
+  // Prototype QMS memakai sidebar sendiri (src/app/qms).
+  if (pathname === "/qms" || pathname.startsWith("/qms/")) {
+    return <>{children}</>;
+  }
+
   return (
     <div className="flex h-[100dvh] bg-blue-50 overflow-hidden relative">
       <Suspense fallback={<div className="w-20 bg-blue-900 h-screen hidden lg:block" />}>

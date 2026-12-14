@@ -10,6 +10,15 @@ describe('menu master sidebar', () => {
     expect(new Set(hrefs).size).toBe(hrefs.length)
   })
 
+  it('menu QMS paling atas untuk role yang punya portal QMS', () => {
+    for (const role of ['SUPERADMIN', 'ADMIN_SPECIALIST', 'LEADER', 'SALES'] as const) {
+      const first = getMenuByRole(role)[0]
+      expect(first.title).toBe('QMS')
+      expect(first.items.map((i) => i.href)).toEqual(['/qms'])
+    }
+    expect(getMenuByRole('TELEMARKETING').map((s) => s.title)).not.toContain('QMS')
+  })
+
   it('tidak ada role yang melihat section kosong', () => {
     for (const role of ROLES) {
       for (const section of getMenuByRole(role)) {

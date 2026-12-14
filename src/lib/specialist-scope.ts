@@ -2,7 +2,7 @@ import type { Db } from "mongodb";
 import { toObjectId } from "./api-helpers";
 import { categoryKeys } from "./categories";
 import type { SpecialistScope } from "./e-procurement-backup";
-import { backupFamily } from "./roles";
+// import { backupFamily } from "./roles"; // dipakai lagi saat backup diaktifkan
 
 export type { SpecialistScope };
 
@@ -32,9 +32,13 @@ export async function specialistScope(
   const all = await categoryKeys(db);
   const groups = all.filter((g) => owned.includes(g));
   if (groups.length === 0) return { ...empty, groups, subKategori: [] };
-  const backupGroups = all.filter(
-    (g) => !groups.includes(g) && groups.some((own) => backupFamily(own).includes(g)),
-  );
+  // BACKUP DINONAKTIFKAN SEMENTARA: admin hanya melihat kategorinya sendiri.
+  // Untuk mengaktifkan lagi: hapus baris `backupGroups` kosong di bawah, lalu buka comment ini
+  // (dan impor `backupFamily` dari "./roles" di bagian atas file).
+  // const backupGroups = all.filter(
+  //   (g) => !groups.includes(g) && groups.some((own) => backupFamily(own).includes(g)),
+  // );
+  const backupGroups: string[] = [];
 
   const maps = await db
     .collection("category_mappings")

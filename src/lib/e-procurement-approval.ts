@@ -26,3 +26,22 @@ export function categoryProgress(categoryStatuses: Record<string, string>) {
     percent: total === 0 ? 0 : Math.round((closed / total) * 100),
   };
 }
+
+export type SubKategoriGroup<T> = { subKategori: string; items: T[]; totalQty: number };
+
+export const NO_SUB_KATEGORI = "Tanpa sub kategori";
+
+/** Kelompokkan barang per sub kategori, urut sesuai kemunculan pertama; kosong masuk "Tanpa sub kategori". */
+export function groupBySubKategori<T extends { subKategori?: string; qty?: number | string }>(
+  items: readonly T[],
+): SubKategoriGroup<T>[] {
+  const groups = new Map<string, SubKategoriGroup<T>>();
+  for (const item of items) {
+    const key = (item.subKategori ?? "").trim() || NO_SUB_KATEGORI;
+    const group = groups.get(key) ?? { subKategori: key, items: [], totalQty: 0 };
+    group.items.push(item);
+    group.totalQty += Number(item.qty) || 0;
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}

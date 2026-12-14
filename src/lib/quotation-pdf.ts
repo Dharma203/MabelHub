@@ -290,7 +290,7 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
       const lines: string[] = doc.splitTextToSize(clean(text), textWidth);
       return { lines, fontStyle, size, color, lineHeight, gap, url };
     };
-    return [
+    const blocks = [
       block(line.name, "bold", NAME_SIZE, BLACK, style.nameLine, 0),
       ...(line.spec ? [block(line.spec, "normal", SPEC_SIZE, style.specColor, SPEC_LINE, 2.5)] : []),
       ...(line.tkdn ? [block(`TKDN+BMP: ${line.tkdn}`, "normal", 7.5, LINK_BLUE, SPEC_LINE, 2)] : []),
@@ -299,6 +299,7 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
         ? [block(`Harga Tayang: ${formatRupiah(line.listPrice)}`, "bold", NAME_SIZE, BLACK, style.nameLine, 2)]
         : []),
     ];
+    return blocks;
   };
 
   const inlineImageSize = (line: LetterLine) => {
@@ -308,7 +309,12 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
     return { image, width, height: (width * image.height) / image.width };
   };
 
+  // Tinggi baris 1 mm: 1 mm = 72/25.4 pt, dibagi faktor tinggi baris bawaan autoTable (1.15).
+  const SLOT_FONT_SIZE = 72 / 25.4 / 1.15;
   const drawTable = (lines: LetterLine[]) => {
+    const consumed = new Map<number, number>();
+    const imageDrawn = new Set<number>();
+    const rowIndex = (raw: unknown) => Number((raw as unknown[])[0]);
     const head = ["Produk", "Qty", "Status", ...(inlineImages ? ["Gambar"] : []), "Penawaran", "Subtotal"];
     const widths = [
       productWidth,
@@ -322,10 +328,10 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
       startY: y,
       margin: { left: MARGIN, right: MARGIN, top: 18, bottom: 297 - bottom },
       theme: "grid",
-      rowPageBreak: "avoid",
+      rowPageBreak: "auto",
       head: [head],
-      body: lines.map((line) => [
-        "",
+      body: lines.map((line, index) => [
+        String(index),
         `${line.qty.toLocaleString("id-ID")} ${line.unit || "unit"}`,
         line.status || "Ready",
         ...(inlineImages ? [""] : []),
@@ -347,20 +353,26 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
       columnStyles: Object.fromEntries(
         widths.map((cellWidth, i) => [i, { cellWidth, ...(i === 0 ? { halign: "left" as const } : {}) }]),
       ),
-      // Kolom produk digambar sendiri karena tiap bagiannya beda gaya.
+      // Kolom produk digambar sendiri karena tiap bagiannya beda gaya. Selnya diisi baris kosong setinggi
+      // 1 mm per baris supaya autoTable bisa memecah satu baris produk ke halaman berikutnya.
       didParseCell: (data) => {
         if (data.section !== "body" || data.column.index !== 0) return;
-        const line = lines[data.row.index];
+        const line = lines[rowIndex(data.row.raw)];
+        if (!line) return;
         const textHeight = productBlocks(line).reduce((sum, b) => sum + b.gap + b.lines.length * b.lineHeight, 0);
         const imageHeight = inlineImages ? (inlineImageSize(line)?.height ?? 0) : 0;
-        data.cell.styles.minCellHeight = style.cellPadding * 2 + Math.max(textHeight, imageHeight);
+        data.cell.styles.fontSize = SLOT_FONT_SIZE;
+        data.cell.text = Array.from({ length: Math.max(1, Math.ceil(Math.max(textHeight, imageHeight))) }, () => " ");
       },
       didDrawCell: (data) => {
         if (data.section !== "body") return;
-        const line = lines[data.row.index];
+        const index = rowIndex(data.row.raw);
+        const line = lines[index];
+        if (!line) return;
         if (inlineImages && data.column.index === 3) {
           const size = inlineImageSize(line);
-          if (size) {
+          if (size && !imageDrawn.has(index) && size.height + style.cellPadding * 2 <= data.cell.height + 0.01) {
+            imageDrawn.add(index);
             addImage(
               size.image,
               data.cell.x + style.cellPadding,
@@ -373,15 +385,21 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
         }
         if (data.column.index !== 0) return;
         const x = data.cell.x + style.cellPadding;
-        let top = data.cell.y + style.cellPadding;
+        const windowStart = consumed.get(index) ?? 0;
+        const windowEnd = windowStart + data.cell.text.length;
+        consumed.set(index, windowEnd);
+        let offset = 0;
         for (const b of productBlocks(line)) {
-          top += b.gap;
+          offset += b.gap;
           font(b.fontStyle, b.size, b.color);
-          doc.text(b.lines, x, top, { baseline: "top", lineHeightFactor: style.lineHeightFactor });
-          if (b.url && /^https?:\/\//i.test(b.url)) {
-            doc.link(x, top, textWidth, b.lines.length * b.lineHeight, { url: b.url });
-          }
-          top += b.lines.length * b.lineHeight;
+          b.lines.forEach((text, i) => {
+            const top = offset + i * b.lineHeight;
+            if (top < windowStart - 0.01 || top + b.lineHeight > windowEnd + 0.01) return;
+            const drawY = data.cell.y + style.cellPadding + top - windowStart;
+            doc.text(text, x, drawY, { baseline: "top" });
+            if (b.url && /^https?:\/\//i.test(b.url)) doc.link(x, drawY, textWidth, b.lineHeight, { url: b.url });
+          });
+          offset += b.lines.length * b.lineHeight;
         }
       },
     });

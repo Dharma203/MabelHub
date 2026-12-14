@@ -40,6 +40,18 @@ export async function GET(
   const { url, expiresAt } = await getStorage().getSignedUrl(
     query.get("size") === "thumb" ? keys.thumbKey : keys.fotoKey,
   );
+  // `proxy=1` meneruskan byte-nya supaya PDF di browser tidak terkena CORS bucket.
+  if (query.get("proxy") === "1") {
+    const upstream = await fetch(new URL(url, req.url));
+    if (!upstream.ok) return fail("Foto tidak dapat dimuat", 502);
+    return new Response(upstream.body, {
+      headers: {
+        "Content-Type": upstream.headers.get("content-type") ?? "application/octet-stream",
+        "Cache-Control": "private, max-age=600",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
   // Browser boleh memakai ulang redirect selama signed URL-nya masih hidup.
   const maxAge = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000) - 60);
   return new Response(null, {
