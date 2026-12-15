@@ -3,28 +3,27 @@ import { NextResponse } from "next/server";
 import type { Db } from "mongodb";
 
 import { assertRole } from "@/lib/auth-server";
-import { escapeRegex } from "@/lib/contract-query";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import {
+  ACTIVITY_LIMIT,
   MAX_ITEMS,
-  NEGOTIATION_STATUSES,
   PROCUREMENT_COLLECTION,
-  PROCUREMENT_PAGE_SIZE,
   PROCUREMENT_ROLES,
   computeCosting,
   formatProcurementCode,
+  isSphReleased,
   newItem,
+  normalizeProcurement,
   parseItemInput,
-  type ItemInput,
+  parseMinMargin,
   type Procurement,
+  type SphDoc,
 } from "@/lib/procurement";
 import { groupQuotationItems, type QuotationItem } from "@/lib/quotation";
-import { QUOTATION_COLLECTION, type QuotationDoc } from "@/lib/quotation-store";
+import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 import { isDuplicateKeyError } from "@/lib/supplier";
 
 type SphSource = { requestId: string; klpd?: string; pemohon?: string; items?: QuotationItem[] };
-
-const FEED_LIMIT = 20;
 
 async function ensureIndexes(db: Db) {
   const col = db.collection(PROCUREMENT_COLLECTION);
@@ -36,70 +35,19 @@ async function ensureIndexes(db: Db) {
   );
 }
 
+/** Seluruh data ruang kerja: proyek, semua SPH Released, dan aktivitas terbaru. */
 export async function GET(req: Request) {
   const gate = assertRole(req, PROCUREMENT_ROLES);
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
 
   try {
-    const params = new URL(req.url).searchParams;
-    const q = (params.get("q") ?? "").trim().slice(0, 100);
-    const status = NEGOTIATION_STATUSES.find((s) => s === params.get("status"));
-
     const client = await clientPromise;
     const db = client.db(getDbName());
-    const col = db.collection<Procurement>(PROCUREMENT_COLLECTION);
+    const docs = (
+      await db.collection<Procurement & { _id?: unknown }>(PROCUREMENT_COLLECTION).find({}).sort({ updatedAt: -1, code: 1 }).toArray()
+    ).map((d) => ({ ...normalizeProcurement(d), _id: d._id }));
 
-    // Ringkasan dan antrean dihitung dari seluruh data, bukan halaman yang tampil.
-    const all = await col.find({}).sort({ updatedAt: -1, code: 1 }).toArray();
-
-    const rx = q ? new RegExp(escapeRegex(q), "i") : null;
-    const matched = all.filter(
-      (d) =>
-        (!status || d.status === status) &&
-        (!rx || [d.code, d.judul, d.instansi, d.sphNumber ?? ""].some((v) => rx.test(v))),
-    );
-    const totalPages = Math.max(1, Math.ceil(matched.length / PROCUREMENT_PAGE_SIZE));
-    const page = Math.min(Math.max(1, Math.floor(Number(params.get("page"))) || 1), totalPages);
-
-    const active = all.filter((d) => d.status !== "BATAL");
-    const costings = active.map(computeCosting);
-    const summary = {
-      total: all.length,
-      negosiasi: all.filter((d) => d.status === "NEGOSIASI").length,
-      deal: all.filter((d) => d.status === "DEAL").length,
-      pendingRequests: active.flatMap((d) => d.requests).filter((r) => r.status === "PENDING").length,
-      totalJual: costings.reduce((sum, c) => sum + c.totalJual, 0),
-      margin: costings.reduce((sum, c) => sum + c.margin, 0),
-    };
-
-    const requests = active
-      .flatMap((d) =>
-        d.requests
-          .filter((r) => r.status === "PENDING")
-          .map((r) => {
-            const item = d.items.find((i) => i.itemId === r.itemId);
-            return {
-              ...r,
-              procurementId: String(d._id),
-              code: d.code,
-              itemName: item?.nama ?? "-",
-              hargaSekarang: item?.hargaJual ?? null,
-            };
-          }),
-      )
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-
-    const history = all
-      .flatMap((d) => d.history.map((h) => ({ ...h, procurementId: String(d._id), code: d.code })))
-      .sort((a, b) => b.at.getTime() - a.at.getTime())
-      .slice(0, FEED_LIMIT);
-
-    const quotations = await db
-      .collection<QuotationDoc>(QUOTATION_COLLECTION)
-      .find({})
-      .sort({ issuedAt: -1 })
-      .limit(FEED_LIMIT)
-      .toArray();
+    const quotations = await db.collection<SphDoc>(QUOTATION_COLLECTION).find({}).sort({ issuedAt: -1 }).toArray();
     const sources = await db
       .collection<SphSource>("eproc_requests")
       .find(
@@ -107,35 +55,33 @@ export async function GET(req: Request) {
         { projection: { _id: 0, requestId: 1, klpd: 1, pemohon: 1 } },
       )
       .toArray();
+    const sourceById = new Map(sources.map((s) => [s.requestId, s]));
+    const procurementBySph = new Map(docs.map((d) => [d.sphNumber, String(d._id)]));
+
     const sph = quotations.map((s) => {
-      const source = sources.find((r) => r.requestId === s.requestId);
+      const source = sourceById.get(s.requestId);
       return {
         number: s.number,
         issuedAt: s.issuedAt,
+        released: isSphReleased(s),
         instansi: source?.klpd || source?.pemohon || "-",
-        procurementId: String(all.find((d) => d.sphNumber === s.number)?._id ?? "") || null,
+        procurementId: procurementBySph.get(s.number) ?? null,
       };
     });
 
-    const data = matched.slice((page - 1) * PROCUREMENT_PAGE_SIZE, page * PROCUREMENT_PAGE_SIZE).map((d) => ({
-      _id: String(d._id),
-      code: d.code,
-      judul: d.judul,
-      instansi: d.instansi,
-      sphNumber: d.sphNumber,
-      status: d.status,
-      itemCount: d.items.length,
-      updatedAt: d.updatedAt,
-      costing: computeCosting(d),
-    }));
+    const history = docs
+      // Dibalik dulu agar entri dengan waktu sama tetap tampil yang terbaru di atas.
+      .flatMap((d) => [...d.history].reverse().map((h) => ({ ...h, procurementId: String(d._id), code: d.code })))
+      .sort((a, b) => b.at.getTime() - a.at.getTime())
+      .slice(0, ACTIVITY_LIMIT);
+
+    const data = docs.map((d) => ({ ...d, history: undefined, _id: String(d._id), costing: computeCosting(d) }));
 
     return NextResponse.json({
       data,
-      pagination: { page, pageSize: PROCUREMENT_PAGE_SIZE, total: matched.length, totalPages },
-      summary,
-      requests: requests.slice(0, FEED_LIMIT),
-      history,
       sph,
+      history,
+      config: { minMarginPct: parseMinMargin(process.env.MPMS_MIN_MARGIN_PCT) },
     });
   } catch (e) {
     console.error("Gagal memuat dashboard procurement", e);
@@ -143,18 +89,14 @@ export async function GET(req: Request) {
   }
 }
 
-/** Body `{ sphNumber }` menyalin barang dari SPH; selain itu `{ judul, instansi }`. */
+/** Body `{ sphNumber }`: proyek procurement hanya berasal dari SPH Released. */
 export async function POST(req: Request) {
   const gate = assertRole(req, PROCUREMENT_ROLES);
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
 
   const body = await req.json().catch(() => ({}));
   const sphNumber = typeof body?.sphNumber === "string" ? body.sphNumber.trim() : "";
-  let judul = typeof body?.judul === "string" ? body.judul.trim().slice(0, 200) : "";
-  let instansi = typeof body?.instansi === "string" ? body.instansi.trim().slice(0, 200) : "";
-  if (!sphNumber && !judul) {
-    return NextResponse.json({ error: "Judul pengadaan wajib diisi" }, { status: 400 });
-  }
+  if (!sphNumber) return NextResponse.json({ error: "Nomor SPH wajib diisi" }, { status: 400 });
 
   try {
     const client = await clientPromise;
@@ -162,26 +104,25 @@ export async function POST(req: Request) {
     const col = db.collection<Procurement>(PROCUREMENT_COLLECTION);
     await ensureIndexes(db);
 
-    let inputs: ItemInput[] = [];
-    if (sphNumber) {
-      if (await col.findOne({ sphNumber })) {
-        return NextResponse.json({ error: "SPH ini sudah punya pengadaan" }, { status: 409 });
-      }
-      const quotation = await db.collection<QuotationDoc>(QUOTATION_COLLECTION).findOne({ number: sphNumber });
-      const source = quotation
-        ? await db.collection<SphSource>("eproc_requests").findOne({ requestId: quotation.requestId })
-        : null;
-      if (!quotation || !source) {
-        return NextResponse.json({ error: "SPH tidak ditemukan" }, { status: 404 });
-      }
-      const group = groupQuotationItems(source.items ?? []).find((g) => g.key === quotation.perusahaan);
-      inputs = (group?.lines ?? []).slice(0, MAX_ITEMS).flatMap((line) => {
-        const item = parseItemInput({ nama: line.name, spesifikasi: line.spec, qty: line.qty, hargaJual: line.price });
-        return item ? [item] : [];
-      });
-      instansi = source.klpd || source.pemohon || "";
-      judul = `SPH ${instansi || source.requestId}`;
+    if (await col.findOne({ sphNumber })) {
+      return NextResponse.json({ error: "SPH ini sudah diproses" }, { status: 409 });
     }
+    const quotation = await db.collection<SphDoc>(QUOTATION_COLLECTION).findOne({ number: sphNumber });
+    const source = quotation
+      ? await db.collection<SphSource>("eproc_requests").findOne({ requestId: quotation.requestId })
+      : null;
+    if (!quotation || !source) {
+      return NextResponse.json({ error: "SPH tidak ditemukan" }, { status: 404 });
+    }
+    if (!isSphReleased(quotation)) {
+      return NextResponse.json({ error: "SPH belum disetujui Leader" }, { status: 409 });
+    }
+    const group = groupQuotationItems(source.items ?? []).find((g) => g.key === quotation.perusahaan);
+    const inputs = (group?.lines ?? []).slice(0, MAX_ITEMS).flatMap((line) => {
+      const item = parseItemInput({ nama: line.name, spesifikasi: line.spec, qty: line.qty, hargaJual: line.price });
+      return item ? [item] : [];
+    });
+    const instansi = source.klpd || source.pemohon || "";
 
     const counter = await db
       .collection<{ _id: string; seq: number }>("counters")
@@ -191,14 +132,16 @@ export async function POST(req: Request) {
     const now = new Date();
     const doc: Procurement = {
       code: formatProcurementCode(counter.seq, now),
-      judul,
+      judul: `SPH ${instansi || source.requestId}`,
       instansi,
-      sphNumber: sphNumber || null,
+      sphNumber,
       status: "BELUM",
       biayaLain: 0,
       items: inputs.map((input) => newItem(randomUUID(), input)),
       requests: [],
       history: [],
+      kontrak: null,
+      prs: [],
       version: 1,
       createdAt: now,
       updatedAt: now,
@@ -208,9 +151,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ data: { _id: String(insertedId), code: doc.code } }, { status: 201 });
   } catch (e) {
     if (isDuplicateKeyError(e)) {
-      return NextResponse.json({ error: "SPH ini sudah punya pengadaan" }, { status: 409 });
+      return NextResponse.json({ error: "SPH ini sudah diproses" }, { status: 409 });
     }
-    console.error("Gagal membuat pengadaan", e);
-    return NextResponse.json({ error: "Gagal membuat pengadaan" }, { status: 500 });
+    console.error("Gagal memproses SPH", e);
+    return NextResponse.json({ error: "Gagal memproses SPH" }, { status: 500 });
   }
 }

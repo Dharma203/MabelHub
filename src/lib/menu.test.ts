@@ -82,6 +82,8 @@ describe('menu master sidebar', () => {
 
     expect(hrefs('ADMIN_PROCUREMENT')).toEqual(['/mpms'])
     expect(hrefs('SUPERADMIN')).toContain('/mpms')
+    expect(hrefs('LEADER')).toContain('/mpms/persetujuan')
+    expect(hrefs('LEADER')).not.toContain('/mpms')
     expect(hrefs('ADMIN_SPECIALIST')).not.toContain('/mpms')
   })
 

@@ -1,5 +1,16 @@
+import type { BadgeTone } from "@/components/ui/tone-badge";
 import { isRecord } from "@/lib/json";
-import { PROCUREMENT_ROLES, type Costing, type Procurement } from "@/lib/procurement";
+import {
+  PROCUREMENT_APPROVER_ROLES,
+  PROCUREMENT_ROLES,
+  approvalView,
+  type Costing,
+  type NegotiationStatus,
+  type PriceHistory,
+  type PrStatus,
+  type Procurement,
+  type RequestStatus,
+} from "@/lib/procurement";
 
 /** Bentuk JSON dari API: tanggal menjadi string. */
 export type Json<T> = T extends Date
@@ -10,8 +21,62 @@ export type Json<T> = T extends Date
       ? { [K in keyof T]: Json<T[K]> }
       : T;
 
-export type ProcurementDetail = Json<Procurement> & { _id: string; costing: Costing };
+export type Project = Omit<Json<Procurement>, "history"> & { _id: string; costing: Costing };
+export type ProjectDetail = Json<Procurement> & { _id: string; costing: Costing };
+export type Config = { minMarginPct: number | null };
+export type Source = {
+  requestId: string;
+  requestor: string;
+  pemohon: string;
+  lokasi: string;
+  tanggalSubmit: string;
+  deadlineUsulan: string;
+  sphIssuedAt: string;
+  released: boolean;
+};
+export type SphRow = {
+  number: string;
+  issuedAt: string;
+  instansi: string;
+  released: boolean;
+  procurementId: string | null;
+};
+export type Activity = Json<PriceHistory> & { procurementId: string; code: string };
+export type Workspace = { data: Project[]; sph: SphRow[]; history: Activity[]; config: Config };
 
+export const NEGOTIATION_TONES: Record<NegotiationStatus, BadgeTone> = {
+  BELUM: "todo",
+  NEGOSIASI: "progress",
+  DEAL: "completed",
+  BATAL: "cancelled",
+};
+export const REQUEST_TONES: Record<RequestStatus, BadgeTone> = {
+  PENDING: "pending",
+  APPROVED: "completed",
+  REJECTED: "cancelled",
+  CANCELLED: "cancelled",
+};
+export const PR_TONES: Record<PrStatus, BadgeTone> = {
+  DRAFT: "todo",
+  MENUNGGU_PERSETUJUAN: "pending",
+  DISETUJUI: "completed",
+  DITOLAK: "cancelled",
+  DIBATALKAN: "cancelled",
+};
+
+export type SphApproval = {
+  number: string;
+  requestId: string;
+  instansi: string;
+  issuedAt: string;
+  items: { nama: string; qty: number; harga: number }[];
+  total: number;
+  disetujui: { by: string; at: string } | null;
+};
+export type Approvals = Json<ReturnType<typeof approvalView>> & { sph: SphApproval[] };
+
+export const APPROVAL_PATH = "/mpms/persetujuan";
+export const canApprove = (role: string) => (PROCUREMENT_APPROVER_ROLES as readonly string[]).includes(role);
 export const canOpen = (role: string) => (PROCUREMENT_ROLES as readonly string[]).includes(role);
 
 /** Melempar pesan error dari API agar bisa langsung ditampilkan. */
@@ -31,3 +96,5 @@ export const send = (method: "POST" | "PATCH", body: unknown): RequestInit => ({
 });
 
 export const percent = (value: number | null) => (value === null ? "-" : `${value.toLocaleString("id-ID")}%`);
+
+export const projectHref = (id: string, tab?: string) => `/mpms/${id}${tab ? `?tab=${tab}` : ""}`;

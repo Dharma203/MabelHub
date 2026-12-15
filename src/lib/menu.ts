@@ -230,14 +230,20 @@ export const MENU_SECTIONS: MenuSection[] = [
     ],
   },
   {
-    title: 'PROCUREMENT',
+    title: 'MPMS',
     icon: 'HandCoins',
     items: [
       {
-        label: 'Admin Procurement',
+        label: 'Procurement',
         href: '/mpms',
         icon: 'HandCoins',
         roles: ['SUPERADMIN', 'ADMIN_PROCUREMENT'],
+      },
+      {
+        label: 'Persetujuan Procurement',
+        href: '/mpms/persetujuan',
+        icon: 'ClipboardCheck',
+        roles: ['SUPERADMIN', 'LEADER'],
       },
     ],
   },
