@@ -31,7 +31,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading: sessionLoading } = useSession();
-  const { tasks, toast, notify } = useQms();
+  const { tasks, toast, notify, unread } = useQms();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -79,8 +79,8 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
 
   const badges = useMemo(() => {
     const c = countByStatus(tasks);
-    return { inbox: c.Masuk, pending: c.Hold };
-  }, [tasks]);
+    return { inbox: c.Masuk, pending: c.Hold, notif: unread };
+  }, [tasks, unread]);
 
   const dateLabel = new Intl.DateTimeFormat("id-ID", {
     dateStyle: "full",
@@ -95,7 +95,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">Q</div>
             <div>
-              <strong>MABEL QMS</strong>
+              <strong>QMS ONE</strong>
               <span>{SUBTITLE[portalOf(role)]}</span>
             </div>
           </div>
@@ -177,9 +177,9 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
               <h1>{titleFor(pathname)}</h1>
             </div>
             <div className="topbar-actions">
-              <Link className="icon-button" href="/qms/notifications" aria-label="Notifikasi" title="Notifikasi">
+              <Link className="icon-button" href="/qms/notifications" aria-label={unread > 0 ? `Notifikasi, ${unread} belum dibaca` : "Notifikasi"} title="Notifikasi">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 11h4a2 2 0 0 1-4 0Z" /></svg>
-                <span className="notification-dot" />
+                {unread > 0 && <span className="notification-count">{unread > 99 ? "99+" : unread}</span>}
               </Link>
               <div className="profile-button">
                 <div className="avatar">{initials(name)}</div>

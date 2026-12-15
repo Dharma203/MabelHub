@@ -1,5 +1,6 @@
 import { ObjectId, type Db } from "mongodb";
 
+import { notifyQms, teamLeaderIds } from "@/lib/qms-notifications";
 import { clampPage, totalPagesOf } from "@/lib/contract-query";
 import { canViewRequest, ownerFilter } from "@/lib/eproc-access";
 import { QUOTATION_COMPANIES, formatLetterNumber } from "@/lib/quotation";
@@ -285,20 +286,16 @@ async function notifyProposal(db: Db, session: Session, requestId: string, propo
     .collection("users")
     .find({ role: { $in: ["SUPERADMIN", "ADMIN", "ADMIN_SALES"] } }, { projection: { _id: 1 } })
     .toArray();
-  const recipients = new Set([...admins.map((a) => String(a._id)), proposal.sales.userId]);
+  const leaders = await teamLeaderIds(db, [proposal.sales.userId]);
+  const recipients = new Set([...admins.map((a) => String(a._id)), ...leaders, proposal.sales.userId]);
   recipients.delete(session.userId);
   if (recipients.size === 0) return;
 
-  await db.collection("notifications").insertMany(
-    Array.from(recipients, (userId) => ({
-      userId,
-      title: `${proposal.revisi > 0 ? "Revisi" : "Baru"}: Usulan Sales ${proposal.pemohon}`,
-      message: `${proposal.sales.fullName} · ${requestId} · No. Surat ${proposal.noSurat}`,
-      actionUrl: `/usulan-sales/${encodeURIComponent(requestId)}`,
-      isRead: false,
-      createdAt: proposal.updatedAt,
-    })),
-  );
+  const id = encodeURIComponent(requestId);
+  const title = `${proposal.revisi > 0 ? "Revisi" : "Baru"}: Usulan Sales ${proposal.pemohon}`;
+  const message = `${proposal.sales.fullName} · ${requestId} · No. Surat ${proposal.noSurat}`;
+  await notifyQms(db, [proposal.sales.userId].filter((u) => recipients.has(u)), { title, message, link: `/qms/sales/usulan/${id}`, requestId, kind: "proposal" });
+  await notifyQms(db, [...recipients].filter((u) => u !== proposal.sales.userId), { title, message, link: `/qms/leader/approval-usulan/${id}`, requestId, kind: "proposal" });
 }
 
 /** requestId null = usulan tanpa request: dibuatkan dokumen baru berakhiran -SLS. */

@@ -135,7 +135,7 @@ it("subjek memuat pemohon dan nomor, total dihitung dari pagu x qty", () => {
 it("isian pengguna di-escape pada HTML email", () => {
   const { html } = buildNewRequestEmail(request, request.items, "https://app.contoh.test/");
   expect(html).not.toContain("<A>");
-  expect(html).toContain("https://app.contoh.test/e-procurement-response/REQ-1?open=1");
+  expect(html).toContain("https://app.contoh.test/qms/my-tasks/REQ-1");
 });
 
 describe("/api/settings/email", () => {

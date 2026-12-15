@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
-import { assertLoggedIn } from "@/lib/auth-server";
+import { assertLoggedIn, assertRole } from "@/lib/auth-server";
 import { canViewRequest } from "@/lib/eproc-access";
-import { photoView, type PhotoKeys } from "@/lib/eproc-photos";
+import { normalizeBrandKey } from "@/lib/eproc-product-fields";
+import { deletePhotos, isOwnUpload, photoView, type PhotoKeys } from "@/lib/eproc-photos";
 
 type RequestPhotoAccess = {
   brandPhotos?: Record<string, string>;
   brandPhotoKeys?: Record<string, PhotoKeys>;
   createdBy?: { userId?: string };
   assignedTo?: { userId?: string };
-  items?: Array<{ subKategori?: string }>;
+  items?: Array<{ subKategori?: string; merek?: string }>;
 };
 
 export async function GET(
@@ -53,5 +54,59 @@ export async function GET(
 
   return NextResponse.json(
     photoView({ ...doc, requestId: decodeURIComponent(requestId) }),
+  );
+}
+
+/** Admin atau Leader mengganti foto satu merek dengan hasil unggahan baru (`upload` dari /api/uploads/e-procurement). */
+export async function PUT(
+  req: Request,
+  { params }: { params: Promise<{ requestId: string }> },
+) {
+  // Admin e-proc dan Leader (approval); jangkauan request tetap dicek canViewRequest.
+  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "ADMIN_SPECIALIST", "LEADER"]);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const body = await req.json().catch(() => ({}));
+  const brand = normalizeBrandKey(String(body?.brand ?? ""));
+  if (!brand || !isOwnUpload(body?.upload, auth.session.userId)) {
+    return NextResponse.json({ error: "Foto tidak valid, unggah ulang" }, { status: 400 });
+  }
+
+  const rid = decodeURIComponent((await params).requestId);
+  const db = (await clientPromise).db(getDbName());
+  const col = db.collection<RequestPhotoAccess>("eproc_requests");
+  const doc = await col.findOne(
+    { requestId: rid },
+    {
+      projection: {
+        _id: 0, brandPhotos: 1, brandPhotoKeys: 1, createdBy: 1, assignedTo: 1,
+        items: 1, claims: 1, statusUsulan: 1, tanggalSubmit: 1,
+      },
+    },
+  );
+  if (!doc) return NextResponse.json({ error: "Request tidak ditemukan" }, { status: 404 });
+  if (!(await canViewRequest(db, auth.session, doc))) {
+    return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  }
+  if (!(doc.items ?? []).some((it) => normalizeBrandKey(it.merek ?? "") === brand)) {
+    return NextResponse.json({ error: "Merek tidak ada di request ini" }, { status: 400 });
+  }
+
+  const keys: PhotoKeys = { fotoKey: body.upload.fotoKey, thumbKey: body.upload.thumbKey };
+  const old = doc.brandPhotoKeys?.[brand];
+  await col.updateOne(
+    { requestId: rid },
+    { $set: { [`brandPhotoKeys.${brand}`]: keys, updatedAt: new Date() }, $unset: { [`brandPhotos.${brand}`]: "" } },
+  );
+  if (old) await deletePhotos([old]);
+
+  return NextResponse.json(
+    photoView({
+      requestId: rid,
+      brandPhotos: Object.fromEntries(Object.entries(doc.brandPhotos ?? {}).filter(([b]) => b !== brand)),
+      brandPhotoKeys: { ...doc.brandPhotoKeys, [brand]: keys },
+    }),
   );
 }

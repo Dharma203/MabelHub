@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { notifyRequestParties } from "@/lib/qms-notifications";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertRole } from "@/lib/auth-server";
 import { scopeItems, takeOverCategory, withViewerClaims } from "@/lib/e-procurement-claims";
@@ -15,7 +16,7 @@ export async function POST(
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const { requestId } = await params;
+  const rid = decodeURIComponent((await params).requestId);
   const body = await req.json().catch(() => ({}));
 
   const client = await clientPromise;
@@ -31,12 +32,19 @@ export async function POST(
     db,
     scope,
     viewer.fullName,
-    decodeURIComponent(requestId),
+    rid,
     String(body?.group ?? ""),
   );
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
+  await notifyRequestParties(db, result.doc, auth.session.userId, {
+    title: "Request Mulai Dikerjakan",
+    message: `${rid} diambil alih oleh ${viewer.fullName}`,
+    link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,
+    requestId: rid,
+  });
+
   const viewGroups = visibleGroups(scope, result.doc);
   return NextResponse.json({
     data: withViewerClaims(await scopeItems(db, result.doc, viewGroups), { ...viewer, viewGroups }),

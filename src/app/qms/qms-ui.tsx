@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 import { AsyncState } from "@/components/ui/async-state";
 import { DataTable } from "@/components/ui/data-table";
 import { SearchBox } from "@/components/ui/search-box";
 import { ToneBadge, type BadgeTone } from "@/components/ui/tone-badge";
 import { fmtDate } from "@/lib/format-date";
-import { remainingLabel, type QmsTask, type TaskStatus } from "@/lib/qms-tasks";
+import { slaRemaining, type QmsTask, type TaskStatus } from "@/lib/qms-tasks";
 
 import { useQms } from "./qms-context";
 
@@ -30,7 +31,7 @@ export function PageState({ children }: { children: React.ReactNode }) {
   return <AsyncState loading={loading} error={error} onRetry={reload}>{children}</AsyncState>;
 }
 
-type Col = "request" | "customer" | "requestor" | "category" | "items" | "assigned" | "start" | "deadline" | "remaining" | "status" | "action";
+type Col = "request" | "customer" | "requestor" | "category" | "items" | "progress" | "assigned" | "start" | "deadline" | "sla" | "status" | "action";
 
 const HEAD: Record<Col, string> = {
   request: "Request Number",
@@ -38,13 +39,30 @@ const HEAD: Record<Col, string> = {
   requestor: "Requestor",
   category: "Product Category",
   items: "Total Items",
+  progress: "Item Done",
   assigned: "Assigned Date",
   start: "Start Date",
   deadline: "Deadline",
-  remaining: "Remaining Time",
+  sla: "Remaining Time",
   status: "Status",
   action: "Action",
 };
+
+/** Timer 24 jam sejak task masuk; merah saat overdue. */
+function SlaTimer({ assignedDate }: { assignedDate: string | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const sla = slaRemaining(assignedDate, now);
+  if (!sla) return "-";
+  return (
+    <ToneBadge tone={sla.overdue ? "urgent" : "normal"}>
+      <span className="mono">{sla.label}</span>
+    </ToneBadge>
+  );
+}
 
 export function TaskTable({
   tasks,
@@ -61,7 +79,6 @@ export function TaskTable({
   onRowClick?: (t: QmsTask) => void;
   empty?: string;
 }) {
-  const { nowMs } = useQms();
   const cell = (t: QmsTask, c: Col): React.ReactNode => {
     switch (c) {
       case "request":
@@ -70,10 +87,20 @@ export function TaskTable({
       case "requestor": return t.requestor;
       case "category": return t.categoryLabel;
       case "items": return `${t.totalItems} item · ${t.totalQty} unit`;
+      case "progress": {
+        const done = t.items.filter((it) => it.statusBarangAdmin?.toLowerCase() === "done").length;
+        const pct = t.totalItems ? Math.round((done / t.totalItems) * 100) : 0;
+        return (
+          <div style={{ minWidth: 120 }}>
+            <div className="bar" aria-label={`${pct} persen barang done`}><span style={{ width: `${pct}%` }} /></div>
+            <small>{done}/{t.totalItems} done · {pct}%</small>
+          </div>
+        );
+      }
       case "assigned": return fmtDate(t.assignedDate);
       case "start": return fmtDate(t.startDate);
       case "deadline": return fmtDate(t.deadline);
-      case "remaining": return remainingLabel(t.deadline, nowMs);
+      case "sla": return t.status === "Done" ? "-" : <SlaTimer assignedDate={t.assignedDate} />;
       case "status": return <StatusPill status={t.status} />;
       case "action":
         return (

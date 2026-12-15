@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import { eprocAdminIds, notifyQms, notifyRequestParties } from "@/lib/qms-notifications";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { ObjectId, type Filter } from "mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
@@ -528,6 +529,19 @@ export async function POST(req: Request) {
   };
 
   await db.collection<EProcDoc>("eproc_requests").insertOne(doc);
+  await notifyQms(db, (await eprocAdminIds(db)).filter((id) => id !== session.userId), {
+    title: "Task Baru Masuk",
+    message: `${requestId} · ${pemohon} (${requestor})`,
+    link: "/qms/inbox",
+    requestId,
+    kind: "request",
+  });
+  await notifyRequestParties(db, doc, session.userId, {
+    title: "Request E-Procurement Baru",
+    message: `${requestId} · ${pemohon} (${requestor})`,
+    link: `/qms/sales/eproc/${encodeURIComponent(requestId)}`,
+    requestId,
+  });
   // Email dikirim setelah respons; kegagalannya tidak membatalkan request.
   after(() =>
     notifyNewRequest(db, doc).catch((e) => console.error("Gagal memproses email request baru", e)),

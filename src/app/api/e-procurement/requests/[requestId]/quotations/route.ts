@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { notifyRequestParties } from "@/lib/qms-notifications";
 import type { Db } from "mongodb";
 
 import { assertRole } from "@/lib/auth-server";
@@ -53,6 +54,12 @@ export async function POST(
       data.push({ key: company.key, number: record.number, issuedAt: record.issuedAt.toISOString() });
     }
 
+    await notifyRequestParties(db, doc, auth.session.userId, {
+      title: "Surat Penawaran Terbit",
+      message: `${rid} · ${data.map((d) => d.number).join(", ")}`,
+      link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,
+      requestId: rid,
+    });
     return NextResponse.json({ data });
   } catch (e) {
     console.error("Gagal menerbitkan surat penawaran", e);

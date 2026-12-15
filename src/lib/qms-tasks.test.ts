@@ -6,6 +6,7 @@ import {
   deriveTasks,
   priorityOf,
   remainingLabel,
+  slaRemaining,
   submitError,
   taskKey,
   toTaskStatus,
@@ -77,11 +78,19 @@ describe("qms-tasks", () => {
     expect(body.items[2]).toMatchObject({ id: "c", statusBarangAdmin: "Done" });
   });
 
-  it("validasi submit meminta harga dan perusahaan", () => {
+  it("validasi submit meminta harga tayang, perusahaan, vendor, realisasi, dan harga penawaran", () => {
     const items = [{ id: "a", subKategori: "IFP" }];
+    const full = { hargaTayang: 5, perusahaanAdminItem: "PT X", vendorAdminItem: "V", realisasiPengajuan: 2, hargaPenawaran: 7 };
     expect(submitError(items, {})).toMatch(/Harga tayang/);
     expect(submitError(items, { a: { hargaTayang: 5 } })).toMatch(/Perusahaan/);
-    expect(submitError(items, { a: { hargaTayang: 5, perusahaanAdminItem: "PT X" } })).toBeNull();
+    expect(submitError(items, { a: { hargaTayang: 5, perusahaanAdminItem: "PT X" } })).toMatch(/Vendor/);
+    expect(submitError(items, { a: { ...full, realisasiPengajuan: "" } })).toMatch(/Realisasi/);
+    expect(submitError(items, { a: { ...full, hargaPenawaran: "" } })).toMatch(/Harga Penawaran/);
+    expect(submitError(items, { a: full })).toBeNull();
+  });
+
+  it("validasi submit melewati barang Cancel", () => {
+    expect(submitError([{ id: "a", statusBarangAdmin: "Cancel" }], {})).toBeNull();
   });
 
   it("tanpa klaim, status task mengikuti status request (open oleh ADMIN/SUPERADMIN)", () => {
@@ -90,5 +99,13 @@ describe("qms-tasks", () => {
     expect(deriveTasks([{ ...base, claims: [], viewerStatus: "Hold" }], NOW)[0].status).toBe("Hold");
     const claimed = { ...base, claims: [{ group: "MEUBELAIR" }], viewerStatus: "Drafting" };
     expect(deriveTasks([claimed], NOW)[0].status).toBe("Masuk");
+  });
+});
+
+describe("slaRemaining", () => {
+  it("hitung mundur 24 jam sejak masuk, lalu overdue", () => {
+    expect(slaRemaining("2026-12-13T02:00:00Z", NOW)).toEqual({ overdue: false, label: "02:00:00" });
+    expect(slaRemaining("2026-12-12T21:00:00Z", NOW)).toEqual({ overdue: true, label: "Overdue 03:00:00" });
+    expect(slaRemaining(null, NOW)).toBeNull();
   });
 });

@@ -5,7 +5,6 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useSession } from "@/components/session/SessionProvider";
-import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
 import { ProposalSummary } from "@/components/sales-proposal/proposal-summary";
 import { APPROVAL_ROLES, isFinalStatus } from "@/lib/approval-edit";
 import {
@@ -14,14 +13,15 @@ import {
   groupBySubKategori,
   orderedCategories,
 } from "@/lib/e-procurement-approval";
-import { normalizeBrandKey } from "@/lib/eproc-product-fields";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
-import { formatRupiah } from "@/lib/format-rupiah";
-import { withCurrentOption } from "@/lib/qms-tasks";
+import { withCurrentOption, type QmsRequestItem } from "@/lib/qms-tasks";
 import { SALES_PROPOSAL_SOURCE, type SalesProposal } from "@/lib/sales-proposal";
 import { formatSegmen } from "@/lib/segmen";
 
 import { useQms } from "../qms-context";
+import { useSupplierOptions } from "@/hooks/use-supplier-options";
+import { ProductDetailsTable } from "../product-details-table";
+import { useBrandPhotos } from "../use-brand-photos";
 import { SphTab } from "./qms-sph-tab";
 import { RequestStatusPill } from "../qms-portal-ui";
 import { LegacyEmbed } from "@/components/ui/legacy-embed";
@@ -37,6 +37,7 @@ type Item = {
   qty?: number | string;
   paguPerItem?: number | string;
   hargaTayang?: number | string;
+  hargaPenawaran?: number | string;
   linkInaproc?: string;
   linkEcom?: string;
   statusBarangAdmin?: string;
@@ -69,150 +70,11 @@ type Detail = {
   brandThumbs?: Record<string, string>;
 };
 
-type Draft = { paguPerItem: string; hargaTayang: string; realisasiPengajuan: string; catatanAdminItem: string };
-
-const ITEM_PILL: Record<string, string> = { done: "completed", cancel: "cancelled", hold: "pending", progress: "progress" };
-const amount = (v: number | string | undefined) => (v === "" || v == null ? "" : String(v));
 const dash = (v: unknown) => (v === undefined || v === null || v === "" ? "-" : String(v));
 
-function total(a: unknown, b: unknown): string {
-  if (a === "" || a == null || b === "" || b == null) return "-";
-  const x = Number(a);
-  const y = Number(b);
-  return Number.isFinite(x) && Number.isFinite(y) ? formatRupiah(x * y) : "-";
-}
+const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "linkInaproc", "linkEcom", "tayangInaprocAdmin", "statusBarangAdmin"];
 
-function SafeLink({ href }: { href?: string }) {
-  if (!href) return <>-</>;
-  // Tautan berasal dari input pengguna; hanya http(s) yang dijadikan anchor.
-  if (!/^https?:\/\//i.test(href.trim())) return <>Tautan tidak valid</>;
-  return <a className="link-button" href={href} target="_blank" rel="noreferrer noopener">Buka</a>;
-}
-
-function ItemPill({ status }: { status?: string }) {
-  return <span className={`badge ${ITEM_PILL[(status ?? "").toLowerCase()] ?? "todo"}`}>{status || "Masuk"}</span>;
-}
-
-/** Satu barang: nilai baca-saja, dan pagu/harga tayang/realisasi/catatan bisa dikoreksi lewat Ubah. */
-function ItemCard({
-  number,
-  requestId,
-  item,
-  photo,
-  onSaved,
-  notify,
-}: {
-  number: number;
-  requestId: string;
-  item: Item;
-  photo: { full?: string; thumb?: string };
-  onSaved: (saved: Item) => void;
-  notify: (m: string) => void;
-}) {
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const base: Draft = {
-    paguPerItem: amount(item.paguPerItem),
-    hargaTayang: amount(item.hargaTayang),
-    realisasiPengajuan: amount(item.realisasiPengajuan),
-    catatanAdminItem: item.catatanAdminItem ?? "",
-  };
-  const cur = draft ?? base;
-  const id = (k: keyof Draft) => `ap-${item.id}-${k}`;
-
-  async function save() {
-    if (!draft) return;
-    setSaving(true);
-    setError("");
-    try {
-      const toNum = (v: string): number | "" => (v === "" ? "" : Number(v));
-      const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(requestId)}/approval`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          item: {
-            id: item.id,
-            paguPerItem: toNum(draft.paguPerItem),
-            hargaTayang: toNum(draft.hargaTayang),
-            realisasiPengajuan: toNum(draft.realisasiPengajuan),
-            catatanAdminItem: draft.catatanAdminItem,
-          },
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { data?: { item: Item }; error?: string };
-      if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan perubahan");
-      setDraft(null);
-      onSaved(json.data.item);
-      notify("Perubahan barang disimpan");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal menyimpan perubahan");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const facts: [string, React.ReactNode][] = [
-    ["Kategori", dash(item.kategori?.replace(/_/g, " "))],
-    ["Spesifikasi", dash(item.spesifikasi)],
-    ["Foto Produk", <ProductPhotoThumb key="ph" full={photo.full} thumb={photo.thumb} alt={`foto produk ${item.merek ?? ""}`.trim()} />],
-    ["Pagu per Item", formatRupiah(cur.paguPerItem)],
-    ["Harga Tayang", formatRupiah(cur.hargaTayang)],
-    ["Status Barang", <ItemPill key="st" status={item.statusBarangAdmin} />],
-    ["Penyedia", dash(item.perusahaanAdminItem)],
-    ["Vendor", dash(item.vendorAdminItem)],
-    ["Link Inaproc", <SafeLink key="in" href={item.linkInaproc} />],
-    ["Link E-Commerce", <SafeLink key="ec" href={item.linkEcom} />],
-    ["Tayang Inaproc", dash(item.tayangInaprocAdmin)],
-    ["Realisasi Pengajuan", cur.realisasiPengajuan === "" ? "-" : Number(cur.realisasiPengajuan).toLocaleString("id-ID")],
-    ["Total Harga Request", total(cur.paguPerItem, item.qty)],
-    ["Total Harga Aktual", total(cur.realisasiPengajuan, cur.hargaTayang)],
-  ];
-
-  return (
-    <div className="item-card">
-      <div className="item-card-head">
-        <h3>{number}. {item.subKategori || "Produk"} · {item.merek || "-"} · {item.qty ?? 0} unit</h3>
-        {!draft && (
-          <button type="button" className="secondary-button" onClick={() => setDraft(base)} aria-label={`Ubah ${item.merek || "barang"}`}>Ubah</button>
-        )}
-      </div>
-
-      <dl className="kv-grid">
-        {facts.map(([k, v]) => <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-      </dl>
-      {!draft && (
-        <div className="note-box">
-          <span>Catatan barang</span>
-          <p>{item.catatanAdminItem || "-"}</p>
-        </div>
-      )}
-
-      {draft && (
-        <div className="item-edit">
-          <div className="form-grid">
-            {([["paguPerItem", "Pagu per Item (Rp)"], ["hargaTayang", "Harga Tayang (Rp)"], ["realisasiPengajuan", "Realisasi Pengajuan"]] as const).map(([k, label]) => (
-              <div className="field" key={k}>
-                <label htmlFor={id(k)}>{label}</label>
-                <input id={id(k)} type="number" min={0} disabled={saving} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
-              </div>
-            ))}
-            <div className="field wide">
-              <label htmlFor={id("catatanAdminItem")}>Catatan barang</label>
-              <textarea id={id("catatanAdminItem")} rows={3} disabled={saving} value={draft.catatanAdminItem} onChange={(e) => setDraft({ ...draft, catatanAdminItem: e.target.value })} />
-            </div>
-          </div>
-          {error && <div className="error-box" role="alert" style={{ marginTop: 16, marginBottom: 0 }}>{error}</div>}
-          <div className="form-actions" style={{ padding: "16px 0 0", border: 0 }}>
-            <button type="button" className="secondary-button" disabled={saving} onClick={() => { setDraft(null); setError(""); }}>Batal</button>
-            <button type="button" className="primary-button" disabled={saving} onClick={() => void save()}>{saving ? "Menyimpan…" : "Simpan"}</button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+const withoutKey = <T,>(o: Record<string, T>, k: string) => Object.fromEntries(Object.entries(o).filter(([key]) => key !== k));
 
 /** Approval akhir: status akhir hanya bisa diisi setelah semua barang Done. */
 function ApprovalTab({
@@ -305,6 +167,13 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
   const [reloadKey, setReloadKey] = useState(0);
   const [result, setResult] = useState<{ key: string; detail: Detail | null; error: string } | null>(null);
   const [tab, setTab] = useState("Overview");
+  const [openItem, setOpenItem] = useState<string | null>(null);
+  const [edits, setEdits] = useState<Record<string, Record<string, string | number>>>({});
+  const [savingId, setSavingId] = useState("");
+  const [itemError, setItemError] = useState("");
+  const { photos, photoBusy, pick, input: photoInput } = useBrandPhotos(`/api/e-procurement/requests/${encodeURIComponent(requestId)}`, tab === "Product Details", notify);
+  const supplier = useSupplierOptions(tab === "Product Details");
+  const { loadVendors } = supplier;
   const key = `${requestId}|${reloadKey}`;
   const loading = result?.key !== key;
   const detail = loading ? null : (result?.detail ?? null);
@@ -333,6 +202,11 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
   }, []);
 
   const items = useMemo(() => detail?.items ?? [], [detail]);
+  // Vendor untuk perusahaan yang sudah tersimpan harus tersedia saat tab dibuka.
+  useEffect(() => {
+    if (tab !== "Product Details") return;
+    for (const it of items) if (it.perusahaanAdminItem) void loadVendors(it.perusahaanAdminItem);
+  }, [tab, items, loadVendors]);
   const groups = useMemo(() => groupBySubKategori(items), [items]);
   const categories = useMemo(() => {
     const statuses = detail?.categoryStatuses ?? {};
@@ -369,15 +243,49 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
   const proposalOnly = detail.source === SALES_PROPOSAL_SOURCE;
   const tabs = proposalOnly
     ? ["Overview", "Usulan Sales"]
-    : ["Overview", "Product Details", "Pricing & Approval", "Approval", "Generate SPH"];
+    : ["Overview", "Product Details", "Approval", "Generate SPH"];
   const progress = categoryProgress(detail.categoryStatuses ?? {});
   const allDone = items.length > 0 && items.every((it) => it.statusBarangAdmin?.toLowerCase() === "done");
-  const photoOf = (it: Item) => {
-    const k = normalizeBrandKey(it.merek ?? "");
-    return { full: detail.brandPhotos?.[k], thumb: detail.brandThumbs?.[k] };
-  };
   const onItemSaved = (saved: Item) =>
     patch((d) => ({ items: d.items?.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)) }));
+
+  /** Simpan koreksi satu barang (harga, qty, catatan, isian teks, status) lewat endpoint approval. */
+  const saveItem = async (it: Item, id: string, extra: Record<string, string | number> = {}) => {
+    const e = { ...edits[id], ...extra };
+    const num = (f: keyof Item) => {
+      const v = e[f] ?? it[f];
+      return v === "" || v == null ? "" : Number(v);
+    };
+    setSavingId(id);
+    setItemError("");
+    try {
+      const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(detail.requestId)}/approval`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          item: {
+            id: it.id,
+            paguPerItem: num("paguPerItem"),
+            hargaTayang: num("hargaTayang"),
+            realisasiPengajuan: num("realisasiPengajuan"),
+            hargaPenawaran: num("hargaPenawaran"),
+            catatanAdminItem: String(e.catatanAdminItem ?? it.catatanAdminItem ?? ""),
+            ...Object.fromEntries(TEXT_FIELDS.filter((f) => e[f] !== undefined).map((f) => [f, String(e[f])])),
+          },
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { data?: { item: Item }; error?: string };
+      if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan perubahan");
+      onItemSaved(json.data.item);
+      setEdits((e) => withoutKey(e, id));
+      notify("Perubahan barang disimpan");
+    } catch (err) {
+      setItemError(err instanceof Error ? err.message : "Gagal menyimpan perubahan");
+    } finally {
+      setSavingId("");
+    }
+  };
 
   const overview: [string, React.ReactNode][] = [
     ["Request Number", detail.requestId],
@@ -396,6 +304,7 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
       actions={proposalOnly ? undefined : <RequestStatusPill status={detail.statusUsulan} />}
     >
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
+      {photoInput}
 
       {tab === "Overview" && (
         <>
@@ -453,45 +362,37 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
       )}
 
       {tab === "Product Details" && (
-        <div className="table-wrap" tabIndex={0}>
-          <table>
-            <thead><tr>{["No.", "Sub Kategori", "Brand", "Specification", "Qty", "Pagu per Item", "Harga Tayang", "Status Barang"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-            <tbody>
-              {items.length === 0 ? (
-                <tr><td colSpan={8}>Belum ada barang.</td></tr>
-              ) : groups.flatMap((g) => g.items).map((it, i) => (
-                <tr key={it.id ?? i}>
-                  <td>{i + 1}</td>
-                  <td>{dash(it.subKategori)}</td>
-                  <td>{dash(it.merek)}</td>
-                  <td style={{ whiteSpace: "normal", minWidth: 280 }}>{dash(it.spesifikasi)}</td>
-                  <td>{dash(it.qty)}</td>
-                  <td>{formatRupiah(it.paguPerItem)}</td>
-                  <td>{formatRupiah(it.hargaTayang)}</td>
-                  <td><ItemPill status={it.statusBarangAdmin} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {tab === "Pricing & Approval" && (
-        <div>
-          {groups.length === 0 ? (
-            <EmptyRow text="Belum ada barang." />
-          ) : groups.map((g) => (
-            <section key={g.subKategori} aria-label={`Sub kategori ${g.subKategori}`}>
-              <div className="group-head">
-                <h3>{g.subKategori}</h3>
-                <span>{g.items.length} barang · {g.totalQty} unit</span>
+        <ProductDetailsTable
+          items={groups.flatMap((g) => g.items) as QmsRequestItem[]}
+          showCategory
+          openItem={openItem}
+          onToggle={(id) => setOpenItem(openItem === id ? null : id)}
+          locked={false}
+          busy={savingId !== ""}
+          value={(id, field, fallback) => edits[id]?.[field] ?? (fallback as string | number | undefined) ?? ""}
+          setField={(id, patch) => setEdits((e) => ({ ...e, [id]: { ...e[id], ...patch } }))}
+          canEdit={() => true}
+          onStatus={(id, st) => {
+            // Disimpan lewat tombol Simpan di form barang, jadi form dibuka agar tombolnya terlihat.
+            setEdits((e) => ({ ...e, [id]: { ...e[id], statusBarangAdmin: st } }));
+            setOpenItem(id);
+          }}
+          companies={supplier.companies}
+          vendors={supplier.vendors}
+          loadVendors={(c) => void supplier.loadVendors(c)}
+          photos={photos}
+          photoBusy={photoBusy}
+          onPickPhoto={pick}
+          footer={(it, id) =>
+            edits[id] ? (
+              <div className="form-actions" style={{ padding: "16px 0 0", border: 0 }}>
+                {itemError && savingId === "" && <span role="alert" style={{ alignSelf: "center", color: "var(--red)", fontSize: 12 }}>{itemError}</span>}
+                <button type="button" className="secondary-button" disabled={savingId !== ""} onClick={() => setEdits((e) => withoutKey(e, id))}>Batal</button>
+                <button type="button" className="primary-button" disabled={savingId !== ""} onClick={() => void saveItem(it, id)}>{savingId === id ? "Menyimpan…" : "Simpan"}</button>
               </div>
-              {g.items.map((it, i) => (
-                <ItemCard key={it.id ?? `${g.subKategori}-${i}`} number={i + 1} requestId={detail.requestId} item={it} photo={photoOf(it)} onSaved={onItemSaved} notify={notify} />
-              ))}
-            </section>
-          ))}
-        </div>
+            ) : null
+          }
+        />
       )}
 
       {tab === "Approval" && (

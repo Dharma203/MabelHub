@@ -10,7 +10,7 @@ import {
 const item = (over: Record<string, unknown> = {}) => ({
   merek: "Videotron P4",
   qty: 2,
-  hargaTayang: 1000,
+  hargaPenawaran: 1000,
   statusBarangAdmin: "Done",
   perusahaanAdminItem: "MABEL SOLUSI MANDIRI",
   ...over,
@@ -20,7 +20,7 @@ describe("groupQuotationItems", () => {
   it("memisahkan per penyedia dan menjumlahkan total", () => {
     const groups = groupQuotationItems([
       item(),
-      item({ qty: 1, hargaTayang: "500" }),
+      item({ qty: 1, hargaPenawaran: "500" }),
       item({ perusahaanAdminItem: "ARDIT SOLUSI NUSANTARA" }),
     ]);
     expect(groups.map((g) => [g.key, g.lines.length, g.total])).toEqual([
@@ -41,7 +41,7 @@ describe("groupQuotationItems", () => {
   });
 
   it("menahan surat bila ada barang tanpa harga", () => {
-    const [group] = groupQuotationItems([item(), item({ merek: "AC", hargaTayang: "" })]);
+    const [group] = groupQuotationItems([item(), item({ merek: "AC", hargaPenawaran: "" })]);
     expect(group.incomplete).toEqual(["AC"]);
     expect(isIssuable(group)).toBe(false);
   });

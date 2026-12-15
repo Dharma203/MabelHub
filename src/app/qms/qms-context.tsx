@@ -15,6 +15,9 @@ type QmsState = {
   reload: () => void;
   notify: (message: string) => void;
   toast: string;
+  /** Notifikasi QMS belum dibaca (badge sidebar & navbar). */
+  unread: number;
+  refreshUnread: () => void;
   /**
    * Panggil API tulis. Sukses: hasil dari server langsung dipasang ke daftar task
    * (tanpa menunggu muat ulang), lalu disinkronkan dengan server. Mengembalikan true bila ok.
@@ -64,13 +67,16 @@ function mergeUpdate(old: QmsRequest, next: QmsRequest): QmsRequest {
 export function QmsProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading: sessionLoading } = useSession();
-  // Portal sales/leader memuat datanya sendiri; antrean task hanya untuk specialist/admin.
-  const fetchTasks = !sessionLoading && !!user && portalOf(user.role) === "specialist";
+  // Portal sales/leader memuat datanya sendiri; antrean task hanya untuk specialist/admin,
+  // kecuali halaman bersama yang membacanya (harga, aktivitas). API membatasi isinya per role.
+  const needsTasks = portalOf(user?.role) === "specialist" || pathname.startsWith("/qms/prices") || pathname.startsWith("/qms/activity");
+  const fetchTasks = !sessionLoading && !!user && needsTasks;
   const [requests, setRequests] = useState<QmsRequest[]>([]);
   const [nowMs, setNowMs] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  const [unread, setUnread] = useState(0);
   const inflight = useRef<AbortController | null>(null);
   const loaded = useRef(false);
 
@@ -99,6 +105,7 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
+    setLoading(true);
     void refresh();
     return () => inflight.current?.abort();
   }, [refresh, fetchTasks, sessionLoading]);
@@ -120,6 +127,23 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("focus", onVisible);
     };
   }, [refresh, fetchTasks]);
+
+  const refreshUnread = useCallback(async () => {
+    try {
+      const res = await fetch("/api/notifications/unread-count?portal=qms", { cache: "no-store", credentials: "include" });
+      const json = (await res.json().catch(() => ({}))) as { unreadCount?: number };
+      if (res.ok) setUnread(json.unreadCount ?? 0);
+    } catch {
+      // badge hanya pelengkap; gagal muat dibiarkan
+    }
+  }, []);
+
+  useEffect(() => {
+    if (sessionLoading || !user) return;
+    void refreshUnread();
+    const timer = setInterval(() => document.visibilityState === "visible" && void refreshUnread(), POLL_MS);
+    return () => clearInterval(timer);
+  }, [refreshUnread, pathname, sessionLoading, user]);
 
   useEffect(() => {
     if (!toast) return;
@@ -168,7 +192,7 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ tasks, nowMs, loading, error, reload, notify, toast, act }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ tasks, nowMs, loading, error, reload, notify, toast, unread, refreshUnread, act }}>{children}</Ctx.Provider>
   );
 }
 

@@ -12,6 +12,9 @@ export function portalOf(role: Role | undefined | null): QmsPortal {
 const SALES_PREFIX = '/qms/sales'
 const LEADER_PREFIX = '/qms/leader'
 
+/** Halaman yang dipakai semua role (Product & Data, Activity). */
+const SHARED_PATHS = ['/qms/catalog', '/qms/prices', '/qms/activity', '/qms/notifications']
+
 const isUnder = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`)
 
@@ -21,13 +24,15 @@ export function canAccessQmsPath(
   pathname: string,
 ): boolean {
   if (!role) return false
+  if (SHARED_PATHS.some((p) => isUnder(pathname, p))) return true
   const inSales = isUnder(pathname, SALES_PREFIX)
   const inLeader = isUnder(pathname, LEADER_PREFIX)
   switch (portalOf(role)) {
     case 'sales':
       return !inLeader && (inSales || pathname === '/qms')
     case 'leader':
-      return !inSales && (inLeader || pathname === '/qms')
+      // Leader juga mengajukan request/usulan lewat halaman Pengajuan milik sales.
+      return inSales || inLeader || pathname === '/qms'
     default:
       return !inSales && !inLeader
   }

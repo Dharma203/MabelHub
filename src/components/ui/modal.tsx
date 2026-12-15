@@ -8,12 +8,15 @@ export function Modal({
   kicker,
   onClose,
   busy,
+  wide,
   children,
 }: {
   title: string;
   kicker?: string;
   onClose: () => void;
   busy?: boolean;
+  /** Untuk isi lebar (mis. keranjang berisi banyak kolom). */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -24,7 +27,7 @@ export function Modal({
 
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="qms-modal-title">
+      <div className={wide ? "modal wide" : "modal"} role="dialog" aria-modal="true" aria-labelledby="qms-modal-title">
         <div className="modal-header">
           <div>
             {kicker && <p className="panel-kicker">{kicker}</p>}

@@ -12,7 +12,7 @@ export default function SalesEprocPage() {
       title="Request E-Procurement"
       detailBase="/qms/sales/eproc"
       empty="Belum ada request e-procurement."
-      actions={<Link className="text-button" href="/qms/sales/eproc/baru">+ Request baru</Link>}
+      actions={<Link className="primary-button" href="/qms/sales/eproc/baru">+ Request baru</Link>}
     />
   );
 }

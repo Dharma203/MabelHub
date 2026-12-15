@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { withViewerClaims } from "@/lib/e-procurement-claims";
+import { categoryStatusFromItems, requestStatusFromClaims, withViewerClaims } from "@/lib/e-procurement-claims";
 
 const doc = {
   requestId: "REQ-1",
@@ -45,5 +45,29 @@ describe("withViewerClaims", () => {
     });
 
     expect(result.categoryStatuses.ELEKTRONIK_OFFICE).toBe("Masuk");
+  });
+});
+
+describe("status kategori mengikuti barang", () => {
+  const done = { statusBarangAdmin: "Done" };
+
+  it("Done bila semua barang selain Cancel sudah Done", () => {
+    expect(categoryStatusFromItems([done, done], "Drafting")).toBe("Done");
+    expect(categoryStatusFromItems([done, { statusBarangAdmin: "Cancel" }], "Drafting")).toBe("Done");
+  });
+
+  it("Cancel bila semua barang Cancel", () => {
+    expect(categoryStatusFromItems([{ statusBarangAdmin: "Cancel" }], "Drafting")).toBe("Cancel");
+  });
+
+  it("belum selesai: status tidak diubah, kecuali kategori tertutup dibuka lagi", () => {
+    expect(categoryStatusFromItems([done, { statusBarangAdmin: "Progress" }], "Drafting")).toBeUndefined();
+    expect(categoryStatusFromItems([done, { statusBarangAdmin: "Progress" }], "Hold")).toBeUndefined();
+    expect(categoryStatusFromItems([done, { statusBarangAdmin: "Progress" }], "Done")).toBe("Drafting");
+  });
+
+  it("status request: semua kategori tertutup dan ada yang Done = Done", () => {
+    expect(requestStatusFromClaims(["MEUBELAIR", "ELEKTRONIK_OFFICE"], (g) => (g === "MEUBELAIR" ? "Done" : "Cancel"))).toBe("Done");
+    expect(requestStatusFromClaims(["MEUBELAIR"], () => "Cancel")).toBe("Cancel");
   });
 });

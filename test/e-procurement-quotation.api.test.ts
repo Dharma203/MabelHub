@@ -21,7 +21,7 @@ jest.mock("@/lib/auth-server", () => ({
 const done = (perusahaanAdminItem: string) => ({
   merek: "Barang",
   qty: 1,
-  hargaTayang: 1000,
+  hargaPenawaran: 1000,
   statusBarangAdmin: "Done",
   perusahaanAdminItem,
 });

@@ -113,7 +113,7 @@ function ProviderCard({
   const reason = !group.company
     ? `Belum ada kop surat untuk penyedia "${group.label}".`
     : group.incomplete.length > 0
-      ? `Isi harga tayang dan jumlah untuk: ${group.incomplete.join(", ")}.`
+      ? `Isi harga penawaran dan jumlah untuk: ${group.incomplete.join(", ")}.`
       : null;
 
   return (
