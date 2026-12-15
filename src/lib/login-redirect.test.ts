@@ -1,4 +1,11 @@
-import { mabelHubPath, postLoginPath } from './login-redirect'
+import { mabelHubPath, mpmsPath, postLoginPath } from './login-redirect'
+
+describe('mpmsPath', () => {
+  it('leader ke Persetujuan, role lain ke dashboard MPMS', () => {
+    expect(mpmsPath('LEADER')).toBe('/mpms/persetujuan')
+    expect(mpmsPath('SUPERADMIN')).toBe('/mpms')
+  })
+})
 
 describe('postLoginPath', () => {
   it('admin specialist dan sales langsung ke dashboard QMS', () => {

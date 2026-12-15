@@ -127,6 +127,7 @@ export function RequestListPanel({
   detailBase,
   empty,
   actions,
+  finalStatus,
 }: {
   tipe: "request" | "usulan";
   kicker: string;
@@ -135,6 +136,8 @@ export function RequestListPanel({
   detailBase?: string;
   empty: string;
   actions?: React.ReactNode;
+  /** Pisahkan "Status Usulan" dan tambahkan kolom "Status Akhir" (halaman approval request). */
+  finalStatus?: boolean;
 }) {
   const state = useRequestRows(tipe);
   const [q, setQ] = useState("");
@@ -155,7 +158,7 @@ export function RequestListPanel({
           rowKey={(r) => r.requestId}
           rowHref={detailBase ? (r) => `${detailBase}/${encodeURIComponent(r.requestId)}` : undefined}
           empty={empty}
-          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", "Tanggal Masuk", "Status"]}
+          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", "Tanggal Masuk", finalStatus ? "Status Usulan" : "Status", ...(finalStatus ? ["Status Akhir"] : [])]}
           row={(r) => [
             detailBase ? (
               <Link key="id" className="mono" href={`${detailBase}/${encodeURIComponent(r.requestId)}`}>{r.requestId}</Link>
@@ -169,6 +172,7 @@ export function RequestListPanel({
             qtyOf(r) || "-",
             fmtDate(r.tanggalSubmit ?? null),
             <RequestStatusPill key="st" status={r.statusUsulan} />,
+            ...(finalStatus ? [r.statusAkhir || "-"] : []),
           ]}
         />
       </LoadState>

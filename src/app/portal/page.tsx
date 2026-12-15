@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PortalScope } from "@/components/layout/portal-scope";
 import { Panel } from "@/components/ui/panel";
 import { useSession } from "@/components/session/SessionProvider";
-import { mabelHubPath } from "@/lib/login-redirect";
+import { mabelHubPath, mpmsPath } from "@/lib/login-redirect";
 
 /** Pilihan portal untuk Leader dan Superadmin setelah login. */
 export default function PortalChoicePage() {
@@ -14,6 +14,7 @@ export default function PortalChoicePage() {
 
   const choices = [
     { href: "/qms", name: "QMS", hint: "Quotation Management System: task, approval, dan pengajuan" },
+    { href: mpmsPath(user?.role), name: "MPMS", hint: "Pengadaan proyek: SPH, costing, PR, dan monitoring" },
     { href: mabelHubPath(user?.role), name: "MabelHub", hint: "Dashboard, tracking, dan modul lainnya" },
   ];
 
