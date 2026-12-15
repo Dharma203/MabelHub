@@ -1,0 +1,47 @@
+.qms .field textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+.qms .panel-header select {
+  border: 1px solid var(--slate-200);
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-size: 12px;
+  background: #fff;
+}
+.qms .primary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.qms .row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.qms td .cell-note {
+  display: block;
+  font-size: 11px;
+  opacity: 0.7;
+  white-space: pre-line;
+}
+.qms .negative {
+  color: #c0392b;
+}
+.qms .panel > .section-note {
+  margin: 0;
+  padding: 12px 20px;
+}
+/* Kartu angka Rupiah di halaman detail: tanpa ikon agar nilai panjang muat. */
+.qms .mpms-money .stat-icon {
+  display: none;
+}
+.qms .mpms-money .stats-grid.six .stat-card strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+/* Aturan ciut portal menyembunyikan span terakhir, yang pada menu berlencana adalah lencananya. */
+@media (min-width: 821px) {
+  .qms.collapsed .nav-item > span:nth-child(2) {
+    display: none;
+  }
+}

@@ -26,6 +26,11 @@ export default function AppLayoutWrapper({
     return <>{children}</>;
   }
 
+  // MPMS juga memakai sidebar sendiri (src/app/mpms).
+  if (pathname === "/mpms" || pathname.startsWith("/mpms/")) {
+    return <>{children}</>;
+  }
+
   return (
     <div className="flex h-[100dvh] bg-blue-50 overflow-hidden relative">
       <Suspense fallback={<div className="w-20 bg-blue-900 h-screen hidden lg:block" />}>

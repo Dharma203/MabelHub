@@ -76,8 +76,18 @@ describe('menu master sidebar', () => {
     }
   })
 
+  it('menu procurement hanya untuk Admin Procurement dan Superadmin', () => {
+    const hrefs = (role: Parameters<typeof getMenuByRole>[0]) =>
+      getMenuByRole(role).flatMap((s) => s.items.map((i) => i.href))
+
+    expect(hrefs('ADMIN_PROCUREMENT')).toEqual(['/mpms'])
+    expect(hrefs('SUPERADMIN')).toContain('/mpms')
+    expect(hrefs('LEADER')).toContain('/mpms/persetujuan')
+    expect(hrefs('LEADER')).not.toContain('/mpms')
+    expect(hrefs('ADMIN_SPECIALIST')).not.toContain('/mpms')
+  })
+
   it('role tanpa akses menu tidak melihat section apa pun', () => {
-    expect(getMenuByRole('ADMIN_PROCUREMENT')).toEqual([])
     expect(getMenuByRole('PURCHASING')).toEqual([])
   })
 })

@@ -26,6 +26,9 @@ const SPECIALIST_API_ALLOW = [
   '/api/supplier',
 ]
 
+// /api/supplier: hanya dibaca; tulis dibatasi assertSuperadmin di route.
+const PROCUREMENT_API_ALLOW = ['/api/mpms', '/api/supplier']
+
 function isPathUnder(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`)
 }
@@ -97,6 +100,10 @@ export async function middleware(req: NextRequest) {
     !(
       session.role === 'ADMIN_SPECIALIST' &&
       SPECIALIST_API_ALLOW.some((p) => isPathUnder(pathname, p))
+    ) &&
+    !(
+      session.role === 'ADMIN_PROCUREMENT' &&
+      PROCUREMENT_API_ALLOW.some((p) => isPathUnder(pathname, p))
     )
   ) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

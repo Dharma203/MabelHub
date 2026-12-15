@@ -4,6 +4,13 @@ import { redirect } from 'next/navigation'
 import LoginForm from '@/components/auth/LoginForm'
 import { postLoginPath } from '@/lib/login-redirect'
 
+function getRedirectPath(role: string) {
+  if (role === 'ADMIN_PROCUREMENT') return '/mpms'
+  return role === 'SUPERADMIN' || role === 'ADMIN' || role === 'ADMIN_SPECIALIST'
+    ? '/dashboard-response'
+    : '/dashboard-request'
+}
+
 export default async function LoginPage() {
   // Session check jalan di server — tidak ada useEffect, tidak ada bounce
   const cookieStore = await cookies()
