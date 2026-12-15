@@ -10,7 +10,7 @@ import type { SpecialistCategory } from "@/lib/roles";
  * Field `takenBy*`, `takenAt`, `draftingStartedAt` di dokumen hanya ringkasan
  * klaim pertama untuk kompatibilitas pembaca lama.
  */
-export type ClaimStatus = "Drafting" | "Hold" | "Cancel";
+export type ClaimStatus = "Drafting" | "Hold" | "Cancel" | "Done";
 
 export type CategoryClaim = {
   userId: string;
@@ -56,7 +56,23 @@ export function requestStatusFromClaims(
   if (states.includes("Drafting")) return "Drafting";
   if (states.includes("Hold")) return "Hold";
   if (states.length === 0 || states.includes("Masuk")) return "Masuk";
-  return "Cancel";
+  return states.includes("Done") ? "Done" : "Cancel";
+}
+
+/**
+ * Status kategori yang mengikuti status barangnya: Done bila semua barang (selain Cancel) Done,
+ * Cancel bila semua Cancel, dan kembali Drafting bila kategori yang tadinya tertutup dibuka lagi.
+ * undefined = status kategori tidak berubah.
+ */
+export function categoryStatusFromItems(
+  items: ReadonlyArray<{ statusBarangAdmin?: string }>,
+  current: CategoryStatus,
+): ClaimStatus | undefined {
+  const states = items.map((i) => (i.statusBarangAdmin ?? "").toLowerCase());
+  const live = states.filter((s) => s !== "cancel");
+  if (states.length > 0 && live.length === 0) return "Cancel";
+  if (live.length > 0 && live.every((s) => s === "done")) return "Done";
+  return current === "Done" || current === "Cancel" ? "Drafting" : undefined;
 }
 
 /** groups = null untuk SUPERADMIN/ADMIN dan role lain: tanpa batasan kategori. */

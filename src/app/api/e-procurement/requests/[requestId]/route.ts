@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
+import { eprocAdminIds, notifyQms, notifyRequestParties } from "@/lib/qms-notifications";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
 import {
@@ -175,6 +176,8 @@ export async function GET(
       items: doc.items ?? [],
       ...photoView(doc),
       infoId: doc.requestId,
+      statusUsulan: doc.statusUsulan ?? "",
+      statusAkhir: doc.statusAkhir ?? "",
       tanggalSubmit: doc.tanggalSubmit,
     },
   });
@@ -488,28 +491,19 @@ export async function PUT(
   // Notifikasi untuk revisi (jika ada perubahan)
   if (historyDetails.length > 0) {
     try {
-      const usersCol = db.collection("users");
-      const notifCol = db.collection("notifications");
-
-      const admins = await usersCol
-        .find({ role: { $in: ["SUPERADMIN", "ADMIN"] } })
-        .toArray();
-
-      if (admins.length > 0) {
-        const title = `Revisi Request E-Procurement (${rid})`;
-        const message = `Ada revisi pada request e-procurement dari ${updated.requestor || "User"}. ${historyDetails.length} perubahan dicatat.`;
-        const actionUrl = `/rekapitulasi-response`;
-
-        const notifs = admins.map((admin) => ({
-          userId: String(admin._id),
-          title,
-          message,
-          actionUrl,
-          isRead: false,
-          createdAt: now,
-        }));
-        await notifCol.insertMany(notifs);
-      }
+      await notifyQms(db, await eprocAdminIds(db), {
+        title: `Revisi Request E-Procurement (${rid})`,
+        message: `Ada revisi pada request e-procurement dari ${updated.requestor || "User"}. ${historyDetails.length} perubahan dicatat.`,
+        link: "/qms/inbox",
+        requestId: rid,
+        kind: "request",
+      });
+      await notifyRequestParties(db, updated, auth.session.userId, {
+        title: `Revisi Request E-Procurement (${rid})`,
+        message: `${historyDetails.length} perubahan dicatat oleh ${auth.session.fullName || "User"}.`,
+        link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,
+        requestId: rid,
+      });
     } catch (err) {
       console.error("Gagal mengirim notifikasi revisi e-proc:", err);
     }

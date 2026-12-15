@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -40,13 +39,12 @@ export default function InboxPage() {
         actions={
           <div className="table-tools">
             <FilterBar q={q} setQ={setQ} category={category} setCategory={setCategory} tasks={inbox} />
-            <Link className="primary-button" href="/e-procurement" style={{ display: "inline-flex", alignItems: "center" }}>+ Request Baru</Link>
           </div>
         }
       >
         <TaskTable
           tasks={rows}
-          cols={["request", "assigned", "requestor", "customer", "category", "items", "deadline", "status"]}
+          cols={["request", "assigned", "requestor", "customer", "category", "items", "deadline", "sla", "status"]}
           onRowClick={openTask}
           empty="Inbox kosong. Tidak ada task baru."
         />

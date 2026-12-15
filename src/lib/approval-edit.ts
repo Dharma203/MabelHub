@@ -8,11 +8,28 @@ const NUMBER_FIELDS = {
   paguPerItem: "Pagu per item",
   hargaTayang: "Harga tayang",
   realisasiPengajuan: "Realisasi pengajuan",
+  hargaPenawaran: "Harga penawaran",
 } as const;
 
 type NumberField = keyof typeof NUMBER_FIELDS;
 
-export type ItemEdit = { id: string; catatanAdminItem: string } & Record<NumberField, number | "">;
+/** Isian teks/pilihan yang boleh dikoreksi leader. Opsional: klien yang tidak mengirimnya tidak menghapus nilainya. */
+const TEXT_FIELDS = {
+  spesifikasi: { label: "Spesifikasi", max: 5000 },
+  perusahaanAdminItem: { label: "Perusahaan", max: 200 },
+  vendorAdminItem: { label: "Vendor", max: 200 },
+  linkInaproc: { label: "Link Inaproc", max: 2000, url: true },
+  linkEcom: { label: "Link E-Commerce", max: 2000, url: true },
+  tayangInaprocAdmin: { label: "Tayang Inaproc", max: 10, options: ["", "Ya", "Tidak"] },
+  statusBarangAdmin: { label: "Status barang", max: 10, options: ["Todo", "Progress", "Hold", "Cancel", "Done"] },
+} as const;
+
+export type TextField = keyof typeof TEXT_FIELDS;
+
+/** `hargaPenawaran` opsional: klien lama (halaman approval non-QMS) tidak mengirimnya dan nilainya tidak boleh terhapus. */
+export type ItemEdit = { id: string; catatanAdminItem: string } & Record<Exclude<NumberField, "hargaPenawaran">, number | ""> & {
+  hargaPenawaran?: number | "";
+} & Partial<Record<TextField, string>>;
 export type OfferEdit = { id: string; harga: number };
 
 export type ApprovalEdit =
@@ -62,6 +79,16 @@ export function parseApprovalEdit(body: unknown): Parsed {
     hargaTayang: "",
     realisasiPengajuan: "",
   };
+  for (const field of Object.keys(TEXT_FIELDS) as TextField[]) {
+    const raw = input[field];
+    if (raw === undefined || raw === null) continue;
+    const rule: { label: string; max: number; url?: boolean; options?: readonly string[] } = TEXT_FIELDS[field];
+    const text = String(raw).trim();
+    if (text.length > rule.max) return fail(`${rule.label} terlalu panjang`);
+    if (rule.options && !rule.options.includes(text)) return fail(`${rule.label} tidak dikenali`);
+    if (rule.url && text && !/^https?:\/\//i.test(text)) return fail(`${rule.label} harus diawali http:// atau https://`);
+    item[field] = text;
+  }
   for (const field of Object.keys(NUMBER_FIELDS) as NumberField[]) {
     const value = input[field];
     if (value === "" || value === null || value === undefined) continue;
@@ -78,8 +105,13 @@ export function parseApprovalEdit(body: unknown): Parsed {
 export function describeItemEdit(before: Record<string, unknown>, edit: ItemEdit): string[] {
   const show = (v: unknown) => (v === "" || v === null || v === undefined ? "-" : Number(v).toLocaleString("id-ID"));
   const changes = (Object.keys(NUMBER_FIELDS) as NumberField[])
-    .filter((field) => show(before[field]) !== show(edit[field]))
+    .filter((field) => edit[field] !== undefined && show(before[field]) !== show(edit[field]))
     .map((field) => `${NUMBER_FIELDS[field]} ${show(before[field])} -> ${show(edit[field])}`);
+  for (const field of Object.keys(TEXT_FIELDS) as TextField[]) {
+    const next = edit[field];
+    if (next === undefined || String(before[field] ?? "").trim() === next) continue;
+    changes.push(field === "spesifikasi" ? "Spesifikasi diubah" : `${TEXT_FIELDS[field].label} ${before[field] || "-"} -> ${next || "-"}`);
+  }
   if (String(before.catatanAdminItem ?? "").trim() !== edit.catatanAdminItem) changes.push("Catatan diubah");
   return changes;
 }

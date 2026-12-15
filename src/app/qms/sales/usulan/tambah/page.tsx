@@ -6,7 +6,7 @@ import { ProposalFormPage } from "@/components/sales-proposal/proposal-form";
 export default function QmsTambahUsulanPage() {
   return (
     <LegacyEmbed>
-      <ProposalFormPage listHref="/qms/sales/usulan" />
+      <ProposalFormPage qms listHref="/qms/sales/usulan" />
     </LegacyEmbed>
   );
 }

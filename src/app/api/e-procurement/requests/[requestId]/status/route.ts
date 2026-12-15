@@ -12,6 +12,7 @@ import {
   type Claims,
 } from "@/lib/e-procurement-claims";
 import { visibleGroups } from "@/lib/e-procurement-backup";
+import { notifyRequestParties } from "@/lib/qms-notifications";
 import { specialistScope } from "@/lib/specialist-scope";
 
 type StatusDoc = {
@@ -20,6 +21,8 @@ type StatusDoc = {
   statusUsulanResolvedAt?: Date | null;
   items?: Array<{ subKategori?: string }>;
   claims?: Claims;
+  createdBy?: { userId?: string };
+  assignedTo?: { userId?: string };
 };
 
 /** Status yang boleh dipilih dari halaman detail. */
@@ -66,6 +69,8 @@ export async function POST(
         statusUsulanResolvedAt: 1,
         items: 1,
         claims: 1,
+        createdBy: 1,
+        assignedTo: 1,
       },
     },
   );
@@ -87,6 +92,13 @@ export async function POST(
   const claims: Claims = existing.claims ?? {};
   const next = target as ClaimStatus;
   const now = new Date();
+  const notifyStatus = () =>
+    notifyRequestParties(db, existing, auth.session.userId, {
+      title: "Status Request Berubah",
+      message: `${rid} diubah ke ${next} oleh ${auth.session.fullName}`,
+      link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,
+      requestId: rid,
+    });
 
   if (groups === null) {
     // ADMIN/SUPERADMIN: statusUsulan dan setiap klaim ikut berubah.
@@ -112,6 +124,7 @@ export async function POST(
     if (!doc) {
       return NextResponse.json({ error: "Request tidak ditemukan" }, { status: 404 });
     }
+    await notifyStatus();
     const viewGroups = visibleGroups(scope, doc);
     return NextResponse.json({
       data: withViewerClaims(await scopeItems(db, doc, viewGroups), { ...viewer, viewGroups }),
@@ -147,6 +160,7 @@ export async function POST(
   }
 
   const doc = await syncRequestStatus(db, updated);
+  await notifyStatus();
   const viewGroups = visibleGroups(scope, doc);
   return NextResponse.json({
     data: withViewerClaims(await scopeItems(db, doc, viewGroups), { ...viewer, viewGroups }),

@@ -2,6 +2,7 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import LoginForm from '@/components/auth/LoginForm'
+import { postLoginPath } from '@/lib/login-redirect'
 
 function getRedirectPath(role: string) {
   if (role === 'ADMIN_PROCUREMENT') return '/mpms'
@@ -15,6 +16,7 @@ export default async function LoginPage() {
   const cookieStore = await cookies()
   const session = cookieStore.get('session')?.value
 
+  let role: string | undefined
   if (session) {
     try {
       const base = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
@@ -23,11 +25,13 @@ export default async function LoginPage() {
         cache: 'no-store',
       })
       const json = await res.json().catch(() => ({}))
-      if (json?.user?.role) redirect(getRedirectPath(json.user.role))
+      role = json?.user?.role
     } catch {
       // Session tidak valid — tampilkan login
     }
   }
+  // redirect() melempar error khusus, jadi harus di luar try/catch.
+  if (role) redirect(postLoginPath(role))
 
   // User tidak login → langsung render form tanpa delay
   return <LoginForm />

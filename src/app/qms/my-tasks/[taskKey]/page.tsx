@@ -2,29 +2,28 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 import { useSupplierOptions } from "@/hooks/use-supplier-options";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
 import {
   buildAdminResponseBody,
-  idr,
   pendingNote,
   PENDING_REASONS,
   remainingLabel,
   submitError,
-  withCurrentOption,
   type ItemEdit,
 } from "@/lib/qms-tasks";
 
 import { useQms } from "../../qms-context";
 import { EmptyRow, Panel } from "@/components/ui/panel";
 import { Tabs } from "@/components/ui/tabs";
+import { ProductDetailsTable } from "../../product-details-table";
+import { useBrandPhotos } from "../../use-brand-photos";
 import { PageState, StatusPill } from "../../qms-ui";
 
-const TABS = ["Overview", "Product Details", "Pricing & Response", "Task History"] as const;
+const TABS = ["Overview", "Product Details", "Task History"] as const;
 type Tab = (typeof TABS)[number];
-const ITEM_STATUSES = ["Todo", "Progress", "Hold", "Cancel", "Done"];
 
 type HistoryRow = { _id?: string; action?: string; by?: string; at?: string };
 
@@ -32,25 +31,32 @@ export default function TaskDetailPage() {
   const params = useParams<{ taskKey: string }>();
   const key = decodeURIComponent(params.taskKey ?? "");
   const { tasks, nowMs, notify, act } = useQms();
-  const task = useMemo(() => tasks.find((t) => t.key === key), [tasks, key]);
+  const task = useMemo(
+    // Tautan dari notifikasi/email hanya membawa nomor request: pakai task pertama request itu.
+    () => tasks.find((t) => t.key === key) ?? tasks.find((t) => t.requestNumber === key),
+    [tasks, key],
+  );
 
   const [tab, setTab] = useState<Tab>("Overview");
+  const [openItem, setOpenItem] = useState<string | null>(null);
   const [edits, setEdits] = useState<Record<string, ItemEdit>>({});
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ reason: string; description: string } | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
 
-  const supplier = useSupplierOptions(tab === "Pricing & Response");
+  const supplier = useSupplierOptions(tab === "Product Details");
   const { loadVendors } = supplier;
   // Vendor untuk perusahaan yang sudah tersimpan harus tersedia saat tab dibuka.
   useEffect(() => {
-    if (tab !== "Pricing & Response") return;
+    if (tab !== "Product Details") return;
     for (const it of task?.items ?? []) if (it.perusahaanAdminItem) void loadVendors(it.perusahaanAdminItem);
   }, [tab, task, loadVendors]);
   const rid = task?.requestNumber;
   const base = rid ? `/api/e-procurement/requests/${encodeURIComponent(rid)}` : "";
   const dirty = Object.keys(edits).length > 0;
+
+  const { photos, photoBusy, pick, input: photoInput } = useBrandPhotos(base, tab === "Product Details", notify);
   const autoOpened = useRef<string | null>(null);
 
   // Task Masuk yang dibuka lewat tautan langsung ikut diklaim: langsung Drafting.
@@ -102,23 +108,12 @@ export default function TaskDetailPage() {
     return act(`${base}/admin-response`, { method: "PUT", body: buildAdminResponseBody(task, merged) }, message);
   };
 
-  const onSaveDraft = () =>
-    run(async () => {
-      const m: Record<string, ItemEdit> = {};
-      for (const it of task.items) {
-        if (!it.id) continue;
-        const cur = edits[it.id]?.statusBarangAdmin ?? it.statusBarangAdmin;
-        // Mulai mengisi = Progress; status yang dipilih admin tidak ditimpa.
-        if (!cur || cur.toLowerCase() === "todo") m[it.id] = { statusBarangAdmin: "Progress" };
-      }
-      return save(undefined, "Draft tersimpan", m);
-    }, () => setEdits({}));
-
   const onSubmit = () => {
     const err = submitError(task.items, edits);
     if (err) return notify(err);
+    // Status barang tidak diubah di sini; pilihan user di tabel dipertahankan.
     void run(
-      () => save({ statusBarangAdmin: "Done" }, "Task disubmit untuk kompilasi"),
+      () => save(undefined, "Task disubmit"),
       () => setEdits({}),
     );
   };
@@ -147,6 +142,7 @@ export default function TaskDetailPage() {
         actions={<StatusPill status={task.status} />}
       >
         <Tabs tabs={TABS} value={tab} onChange={setTab} />
+        {photoInput}
 
         {tab === "Overview" && (
           <div className="panel-body">
@@ -171,87 +167,23 @@ export default function TaskDetailPage() {
         )}
 
         {tab === "Product Details" && (
-          <div className="table-wrap" tabIndex={0}>
-            <table>
-              <thead><tr>{["No.", "Sub Kategori", "Brand", "Specification", "Qty", "Pagu per Item", "Status Barang"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-              <tbody>
-                {task.items.map((it, i) => (
-                  <tr key={it.id ?? i}>
-                    <td>{i + 1}</td>
-                    <td>{it.subKategori || "-"}</td>
-                    <td>{it.merek || "-"}</td>
-                    <td style={{ whiteSpace: "normal", minWidth: 280 }}>{it.spesifikasi || "-"}</td>
-                    <td>{it.qty ?? "-"}</td>
-                    <td>{idr(it.paguPerItem)}</td>
-                    <td>{it.statusBarangAdmin || "Todo"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {tab === "Pricing & Response" && (
-          <div>
-            {task.items.map((it, i) => {
-              const id = it.id ?? String(i);
-              const company = String(value(id, "perusahaanAdminItem", it.perusahaanAdminItem));
-              const vendor = String(value(id, "vendorAdminItem", it.vendorAdminItem));
-              return (
-                <div className="item-card" key={id}>
-                  <h3>{i + 1}. {it.subKategori || "Produk"} · {it.merek || "-"} · {it.qty} unit</h3>
-                  <div className="form-grid">
-                    <div className="field">
-                      <label htmlFor={`st-${id}`}>Status Barang</label>
-                      <select id={`st-${id}`} disabled={open} value={String(value(id, "statusBarangAdmin", it.statusBarangAdmin || "Todo"))} onChange={(e) => setField(id, { statusBarangAdmin: e.target.value })}>
-                        {ITEM_STATUSES.map((s) => <option key={s}>{s}</option>)}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label htmlFor={`hg-${id}`}>Harga Tayang (Rp)</label>
-                      <input id={`hg-${id}`} type="number" min={0} disabled={open} value={value(id, "hargaTayang", it.hargaTayang)} onChange={(e) => setField(id, { hargaTayang: e.target.value === "" ? "" : Number(e.target.value) })} />
-                    </div>
-                    <div className="field">
-                      <label>Pagu per Item (Rp)</label>
-                      <input readOnly value={idr(it.paguPerItem)} aria-label="Pagu per item" />
-                    </div>
-                    <div className="field">
-                      <label htmlFor={`pt-${id}`}>Perusahaan</label>
-                      <select
-                        id={`pt-${id}`}
-                        disabled={open}
-                        value={company}
-                        onChange={(e) => {
-                          // Vendor milik perusahaan lama tidak berlaku lagi.
-                          setField(id, { perusahaanAdminItem: e.target.value, vendorAdminItem: "" });
-                          void supplier.loadVendors(e.target.value);
-                        }}
-                      >
-                        <option value="">Pilih perusahaan</option>
-                        {withCurrentOption(supplier.companies, company).map((c) => <option key={c} value={c}>{c}</option>)}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label htmlFor={`vd-${id}`}>Vendor / Supplier</label>
-                      <select
-                        id={`vd-${id}`}
-                        disabled={open || !company}
-                        value={vendor}
-                        onChange={(e) => setField(id, { vendorAdminItem: e.target.value })}
-                      >
-                        <option value="">{company ? "Pilih vendor" : "Pilih perusahaan dahulu"}</option>
-                        {withCurrentOption(supplier.vendors[company] ?? [], vendor).map((v) => <option key={v} value={v}>{v}</option>)}
-                      </select>
-                    </div>
-                    <div className="field span2">
-                      <label htmlFor={`ct-${id}`}>Catatan</label>
-                      <textarea id={`ct-${id}`} rows={2} disabled={open} value={value(id, "catatanAdminItem", it.catatanAdminItem)} onChange={(e) => setField(id, { catatanAdminItem: e.target.value })} />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <ProductDetailsTable
+            items={task.items}
+            openItem={openItem}
+            onToggle={(id) => setOpenItem(openItem === id ? null : id)}
+            locked={open}
+            busy={busy}
+            value={(id, field, fallback) => value(id, field as keyof ItemEdit, fallback as ItemEdit[keyof ItemEdit])}
+            setField={(id, patch) => setField(id, patch as ItemEdit)}
+            canEdit={(f) => f !== "paguPerItem"}
+            onStatus={(id, st) => setField(id, { statusBarangAdmin: st })}
+            companies={supplier.companies}
+            vendors={supplier.vendors}
+            loadVendors={(c) => void supplier.loadVendors(c)}
+            photos={photos}
+            photoBusy={photoBusy}
+            onPickPhoto={pick}
+          />
         )}
 
         {tab === "Task History" &&
@@ -312,8 +244,7 @@ export default function TaskDetailPage() {
           {task.status === "Drafting" && (
             <>
               <button className="secondary-button" type="button" disabled={busy} onClick={() => setPending({ reason: "", description: "" })}>Hold Task</button>
-              <button className="secondary-button" type="button" disabled={busy} onClick={onSaveDraft}>Save Draft</button>
-              <button className="primary-button" type="button" disabled={busy} onClick={onSubmit}>Submit for Compilation</button>
+              <button className="primary-button" type="button" disabled={busy} onClick={onSubmit}>Submit</button>
             </>
           )}
         </div>

@@ -8,7 +8,7 @@ export type QmsMenuItem = {
   title: string;
   /** Path SVG 24x24 (gaya HRIS). */
   icon: string;
-  badge?: "inbox" | "pending";
+  badge?: "inbox" | "pending" | "notif";
 };
 
 export type QmsMenuGroup = { title: string; items: QmsMenuItem[] };
@@ -28,6 +28,23 @@ const I = {
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 11h4a2 2 0 0 1-4 0Z",
 };
 
+/** Grup yang sama untuk semua portal QMS. */
+const PRODUCT_DATA: QmsMenuGroup = {
+  title: "Product & Data",
+  items: [
+    { label: "Product Catalog", href: "/qms/catalog", title: "Product Catalog", icon: I.catalog },
+    { label: "Price Database", href: "/qms/prices", title: "Price Database", icon: I.price },
+  ],
+};
+
+const ACTIVITY: QmsMenuGroup = {
+  title: "Activity",
+  items: [
+    { label: "Activity History", href: "/qms/activity", title: "Activity History", icon: I.activity },
+    { label: "Notifications", href: "/qms/notifications", title: "Notifications", icon: I.bell, badge: "notif" },
+  ],
+};
+
 const SPECIALIST_MENU: QmsMenuGroup[] = [
   {
     title: "Workspace",
@@ -39,20 +56,8 @@ const SPECIALIST_MENU: QmsMenuGroup[] = [
       { label: "Completed Tasks", href: "/qms/completed", title: "Completed Tasks", icon: I.done },
     ],
   },
-  {
-    title: "Product & Data",
-    items: [
-      { label: "Product Catalog", href: "/qms/catalog", title: "Product Catalog", icon: I.catalog },
-      { label: "Price Database", href: "/qms/prices", title: "Price Database", icon: I.price },
-    ],
-  },
-  {
-    title: "Activity",
-    items: [
-      { label: "Activity History", href: "/qms/activity", title: "Activity History", icon: I.activity },
-      { label: "Notifications", href: "/qms/notifications", title: "Notifications", icon: I.bell },
-    ],
-  },
+  PRODUCT_DATA,
+  ACTIVITY,
 ];
 
 const DASHBOARD: QmsMenuGroup = {
@@ -60,19 +65,24 @@ const DASHBOARD: QmsMenuGroup = {
   items: [{ label: "Dashboard", href: "/qms", title: "Dashboard", icon: I.dashboard }],
 };
 
+const PENGAJUAN: QmsMenuGroup = {
+  title: "Pengajuan",
+  items: [
+    { label: "E-Procurement", href: "/qms/sales/eproc", title: "E-Procurement", icon: I.request },
+    { label: "Usulan Sales", href: "/qms/sales/usulan", title: "Usulan Sales", icon: I.proposal },
+  ],
+};
+
 const SALES_MENU: QmsMenuGroup[] = [
   DASHBOARD,
-  {
-    title: "Pengajuan",
-    items: [
-      { label: "E-Procurement", href: "/qms/sales/eproc", title: "E-Procurement", icon: I.request },
-      { label: "Usulan Sales", href: "/qms/sales/usulan", title: "Usulan Sales", icon: I.proposal },
-    ],
-  },
+  PENGAJUAN,
+  PRODUCT_DATA,
+  ACTIVITY,
 ];
 
 const LEADER_MENU: QmsMenuGroup[] = [
   DASHBOARD,
+  PENGAJUAN,
   {
     title: "Approval",
     items: [
@@ -80,6 +90,8 @@ const LEADER_MENU: QmsMenuGroup[] = [
       { label: "Approval Usulan Sales", href: "/qms/leader/approval-usulan", title: "Approval Usulan Sales", icon: I.proposal },
     ],
   },
+  PRODUCT_DATA,
+  ACTIVITY,
 ];
 
 /** Menu sidebar sesuai role; Login As superadmin ada di footer sidebar sebagai modal. */

@@ -18,10 +18,10 @@ describe('canAccessQmsPath', () => {
     expect(canAccessQmsPath('SALES', '/qms/inbox')).toBe(false)
   })
 
-  it('leader hanya dashboard dan halaman leader', () => {
+  it('leader: dashboard, halaman leader, dan Pengajuan', () => {
     expect(canAccessQmsPath('LEADER', '/qms')).toBe(true)
     expect(canAccessQmsPath('LEADER', '/qms/leader/approval-usulan')).toBe(true)
-    expect(canAccessQmsPath('LEADER', '/qms/sales/eproc')).toBe(false)
+    expect(canAccessQmsPath('LEADER', '/qms/sales/eproc')).toBe(true)
     expect(canAccessQmsPath('LEADER', '/qms/my-tasks')).toBe(false)
   })
 

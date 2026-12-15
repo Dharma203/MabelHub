@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
+import { portalFilter } from "@/lib/qms-notifications";
 import { assertLoggedIn } from "@/lib/auth-server";
 
 export async function GET(req: Request) {
@@ -14,6 +15,7 @@ export async function GET(req: Request) {
 
     const count = await db.collection("notifications").countDocuments({
       userId: auth.session.userId,
+      ...portalFilter(req),
       isRead: false,
     });
 

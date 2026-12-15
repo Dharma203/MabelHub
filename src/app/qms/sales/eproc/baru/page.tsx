@@ -1,13 +1,13 @@
 "use client";
 
-// Form request e-procurement dipakai apa adanya (1800+ baris); hanya bingkainya yang QMS.
-import EProcurementRequestPage from "@/app/e-procurement/page";
+// Form request e-procurement dipakai apa adanya; hanya bingkainya yang QMS.
+import { EProcurementRequestForm } from "@/components/e-procurement/request-form";
 import { LegacyEmbed } from "@/components/ui/legacy-embed";
 
 export default function QmsEProcBaruPage() {
   return (
     <LegacyEmbed>
-      <EProcurementRequestPage />
+      <EProcurementRequestForm embedded />
     </LegacyEmbed>
   );
 }

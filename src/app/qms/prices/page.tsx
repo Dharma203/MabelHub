@@ -10,17 +10,25 @@ import { Panel } from "@/components/ui/panel";
 import { SearchBox } from "@/components/ui/search-box";
 import { PageState } from "../qms-ui";
 
-/** Referensi harga dari item request e-proc yang sudah ada (pagu, harga tayang, perusahaan/vendor). */
+/** Referensi harga dari item request e-proc yang sudah ada (harga, perusahaan/vendor). */
 export default function PricesPage() {
   const { tasks } = useQms();
   const [q, setQ] = useState("");
 
   const rows = useMemo(() => {
+    // Satu baris per item + vendor: ambil dari request terbaru.
+    const latest = new Map<string, { t: (typeof tasks)[number]; it: (typeof tasks)[number]["items"][number]; at: number }>();
+    for (const t of tasks) {
+      const at = t.requestDate ? new Date(t.requestDate).getTime() || 0 : 0;
+      for (const it of t.items) {
+        if (!(Number(it.paguPerItem) > 0)) continue;
+        const key = [it.merek, it.subKategori, it.spesifikasi, it.vendorAdminItem].map((v) => (v ?? "").trim().toLowerCase()).join("|");
+        const cur = latest.get(key);
+        if (!cur || at > cur.at) latest.set(key, { t, it, at });
+      }
+    }
     const needle = q.trim().toLowerCase();
-    return tasks
-      .flatMap((t) => t.items.map((it) => ({ t, it })))
-      .filter(({ it }) => Number(it.paguPerItem) > 0 || Number(it.hargaTayang) > 0)
-      .filter(({ t, it }) => !needle || [it.merek, it.subKategori, t.requestNumber, it.vendorAdminItem].some((v) => (v ?? "").toLowerCase().includes(needle)));
+    return [...latest.values()].filter(({ t, it }) => !needle || [it.merek, it.subKategori, t.categoryLabel, it.perusahaanAdminItem, it.vendorAdminItem].some((v) => (v ?? "").toLowerCase().includes(needle)));
   }, [tasks, q]);
 
   return (
@@ -34,16 +42,14 @@ export default function PricesPage() {
           rows={rows}
           rowKey={({ t, it }) => `${t.key}-${it.id}`}
           empty="Belum ada data harga."
-          head={["Sub Kategori", "Brand", "Category", "Request", "Perusahaan", "Vendor", "Pagu per Item", "Harga Tayang"]}
+          head={["Merek", "Category", "Sub Category", "Perusahaan", "Vendor", "Harga"]}
           row={({ t, it }) => [
-            it.subKategori || "-",
             it.merek || "-",
             t.categoryLabel,
-            <span key="r" className="mono">{t.requestNumber}</span>,
+            it.subKategori || "-",
             it.perusahaanAdminItem || "-",
             it.vendorAdminItem || "-",
             idr(it.paguPerItem),
-            idr(it.hargaTayang),
           ]}
         />
       </Panel>

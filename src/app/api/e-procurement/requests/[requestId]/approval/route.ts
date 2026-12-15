@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { APPROVAL_ROLES, describeItemEdit, parseApprovalEdit } from "@/lib/approval-edit";
 import { assertRole } from "@/lib/auth-server";
 import { canViewRequest } from "@/lib/eproc-access";
+import { notifyRequestParties } from "@/lib/qms-notifications";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { updateOfferPrices } from "@/lib/sales-proposal-store";
 
@@ -52,6 +53,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
           at: now,
           by: auth.session.fullName,
         });
+        await notifyRequestParties(db, doc, auth.session.userId, {
+          title: "Status Akhir Request",
+          message: `${requestId} · status akhir: ${statusAkhir || "-"}`,
+          link: `/qms/sales/eproc/${encodeURIComponent(requestId)}`,
+          requestId,
+        });
       }
       return NextResponse.json({ data: { statusAkhir } });
     }
@@ -63,15 +70,28 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
     const changes = describeItemEdit(current, edit);
     if (changes.length > 0) {
       const now = new Date();
+      // Tanggal proses/selesai dicatat seperti pada admin-response saat status barang berubah.
+      const stamped: Record<string, unknown> = { ...current, ...edit };
+      const status = String(edit.statusBarangAdmin ?? "").toLowerCase();
+      if (status && status !== String(current.statusBarangAdmin ?? "").toLowerCase()) {
+        if (status === "progress" && !current.tanggalProses) stamped.tanggalProses = now;
+        if (status === "done" && !current.tanggalDone) stamped.tanggalDone = now;
+      }
       await col.updateOne(
         { requestId },
-        { $set: { items: items.map((it) => (it.id === edit.id ? { ...it, ...edit } : it)), updatedAt: now } },
+        { $set: { items: items.map((it) => (it.id === edit.id ? stamped : it)), updatedAt: now } },
       );
       await db.collection("eproc_history").insertOne({
         requestId,
         action: `Approval mengubah ${current.merek || "barang"}: ${changes.join("; ")}`,
         at: now,
         by: auth.session.fullName,
+      });
+      await notifyRequestParties(db, doc, auth.session.userId, {
+        title: "Koreksi Approval",
+        message: `${requestId} · ${current.merek || "barang"}: ${changes.join("; ")}`,
+        link: `/qms/sales/eproc/${encodeURIComponent(requestId)}`,
+        requestId,
       });
     }
     return NextResponse.json({ data: { item: edit } });

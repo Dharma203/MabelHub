@@ -72,7 +72,7 @@ export type QuotationItem = {
   subKategori?: string;
   spesifikasi?: string;
   qty?: number | string;
-  hargaTayang?: number | string;
+  hargaPenawaran?: number | string;
   realisasiPengajuan?: number | string;
   statusBarangAdmin?: string;
   perusahaanAdminItem?: string;
@@ -100,7 +100,7 @@ export type QuotationGroup = {
   company: QuotationCompany | null;
   lines: QuotationLine[];
   total: number;
-  /** Barang yang belum punya harga tayang atau jumlah; surat tidak boleh terbit. */
+  /** Barang yang belum punya harga penawaran atau jumlah; surat tidak boleh terbit. */
   incomplete: string[];
 };
 
@@ -128,7 +128,7 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
     const name = String(item.merek || item.subKategori || "Barang tanpa nama").trim();
     const realisasi = item.realisasiPengajuan;
     const qty = Number(realisasi === "" || realisasi == null ? item.qty : realisasi) || 0;
-    const price = Number(item.hargaTayang) || 0;
+    const price = Number(item.hargaPenawaran) || 0;
     if (qty <= 0 || price <= 0) {
       group.incomplete.push(name);
       continue;

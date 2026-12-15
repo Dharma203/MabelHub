@@ -26,6 +26,11 @@ export default function AppLayoutWrapper({
     return <>{children}</>;
   }
 
+  // Pilihan portal setelah login berdiri sendiri, tanpa sidebar.
+  if (pathname === "/portal") {
+    return <>{children}</>;
+  }
+
   // MPMS juga memakai sidebar sendiri (src/app/mpms).
   if (pathname === "/mpms" || pathname.startsWith("/mpms/")) {
     return <>{children}</>;

@@ -4,6 +4,7 @@ import Image from "next/image"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useSession } from "@/components/session/SessionProvider"
+import { postLoginPath } from "@/lib/login-redirect"
 import { safeNextPath } from "@/lib/safe-next"
 
 export default function LoginForm() {
@@ -14,15 +15,7 @@ export default function LoginForm() {
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState("")
 
-  function redirectByRole(role: string) {
-    if (role === "ADMIN_PROCUREMENT") {
-      router.replace("/mpms")
-    } else if (role === "SUPERADMIN" || role === "ADMIN" || role === "ADMIN_SPECIALIST") {
-      router.replace("/dashboard-response")
-    } else {
-      router.replace("/dashboard-request")
-    }
-  }
+  const redirectByRole = (role: string) => router.replace(postLoginPath(role))
 
   async function onLogin() {
     try {

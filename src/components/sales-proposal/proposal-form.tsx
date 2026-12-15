@@ -1,12 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Loader2, ShoppingCart } from "lucide-react";
 
-import { ContentCard } from "@/components/metronic/content-card";
-import { Drawer, DrawerFormRow, DrawerSection } from "@/components/metronic/drawer";
-import { PageHeader } from "@/components/metronic/page-header";
 import { Sortable, SortableItem } from "@/components/reui/sortable";
+import { ActionButton, CartDialog, FormHeader, FormRow, FormSection, FormUiProvider, StickyBar } from "@/components/sales-proposal/form-ui";
 import { CartItem } from "@/components/sales-proposal/cart-item";
 import { CatalogPicker, ManualProductForm, type CatalogProduct } from "@/components/sales-proposal/product-picker";
 import { ProposalPreview } from "@/components/sales-proposal/proposal-preview";
@@ -14,7 +13,6 @@ import { SelectField } from "@/components/sales-proposal/select-field";
 import { TermsPicker } from "@/components/sales-proposal/terms-picker";
 import { useSession } from "@/components/session/SessionProvider";
 import { Toast } from "@/components/Toast";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/date-field";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -156,9 +154,9 @@ function YesNoField({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <DrawerFormRow label={label} htmlFor={id}>
+    <FormRow label={label} htmlFor={id}>
       <SelectField id={id} value={value ? "ya" : "tidak"} onChange={(v) => onChange(v === "ya")} options={YES_NO} />
-    </DrawerFormRow>
+    </FormRow>
   );
 }
 
@@ -174,7 +172,9 @@ function FormSkeleton() {
 }
 
 /** editId diisi pada halaman Ubah; kosong berarti Tambah. */
-function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: string; listHref?: string }) {
+function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string; listHref?: string }) {
+  const router = useRouter();
+  const listHref = explicitList ?? "/usulan-sales";
 
   const [init, setInit] = useState<InitData | null>(null);
   /** null = gagal dimuat. */
@@ -329,6 +329,11 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
         body: JSON.stringify(parsed.value),
       });
       const result = await readJson<{ requestId: string; proposal: SalesProposal }>(res, "Gagal menyimpan usulan");
+      // Portal QMS (listHref eksplisit): setelah tersimpan langsung ke daftar, tanpa pratinjau.
+      if (explicitList) {
+        router.push(explicitList);
+        return;
+      }
       setRequestId(result.requestId);
       setSaved(result.proposal);
       setDraft(draftFrom(result.proposal));
@@ -357,26 +362,26 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
 
   return (
     <div className="flex flex-col gap-6 pb-24">
-      <PageHeader
+      <FormHeader
         title={editId ? "Ubah Usulan Sales" : "Tambah Usulan Sales"}
         description="Susun surat penawaran harga dari request e-procurement atau dari awal."
         backHref={listHref}
         breadcrumbs={[{ label: "Usulan Sales", href: listHref }, { label: editId || "Tambah" }]}
         actions={
           saved ? (
-            <Button type="button" variant="outline" onClick={() => setPreview(true)}>
+            <ActionButton type="button" variant="outline" onClick={() => setPreview(true)}>
               <FileText className="size-4" aria-hidden />
               Lihat PDF
-            </Button>
+            </ActionButton>
           ) : null
         }
       />
 
       {error && !cartOpen ? <ErrorNotice message={error} /> : null}
 
-      <DrawerSection title="1. Nomor Surat & Request (Opsional)">
+      <FormSection title="1. Nomor Surat & Request (Opsional)">
         <div className="grid gap-4 sm:grid-cols-2">
-          <DrawerFormRow label="No. Surat (Manual)" htmlFor="proposal-no-surat">
+          <FormRow label="No. Surat (Manual)" htmlFor="proposal-no-surat">
             <Input
               id="proposal-no-surat"
               placeholder="Kosongkan untuk otomatis"
@@ -384,8 +389,8 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
               onChange={(e) => set({ noSuratManual: e.target.value })}
             />
             {saved ? <p className="text-xs text-muted-foreground">Nomor saat ini: {saved.noSurat}</p> : null}
-          </DrawerFormRow>
-          <DrawerFormRow label="No. Request" htmlFor="proposal-request">
+          </FormRow>
+          <FormRow label="No. Request" htmlFor="proposal-request">
             <MultiSelectFilter
               single
               id="proposal-request"
@@ -406,9 +411,9 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
                 ? "No. Request tidak bisa diganti saat mengubah usulan."
                 : "Pilih request yang sudah punya usulan untuk merevisinya."}
             </p>
-          </DrawerFormRow>
+          </FormRow>
           <div className="sm:col-span-2">
-            <DrawerFormRow label="Catatan" htmlFor="proposal-catatan">
+            <FormRow label="Catatan" htmlFor="proposal-catatan">
               <Textarea
                 id="proposal-catatan"
                 disabled
@@ -416,14 +421,14 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
                 value={note}
                 placeholder="Catatan otomatis dari No Request..."
               />
-            </DrawerFormRow>
+            </FormRow>
           </div>
         </div>
-      </DrawerSection>
+      </FormSection>
 
-      <DrawerSection title="2. Sales, Perusahaan, Segmen & Pemohon">
+      <FormSection title="2. Sales, Perusahaan, Segmen & Pemohon">
         <div className="grid gap-4 sm:grid-cols-2">
-          <DrawerFormRow label="Nama Sales" htmlFor="proposal-sales">
+          <FormRow label="Nama Sales" htmlFor="proposal-sales">
             <SelectField
               id="proposal-sales"
               value={draft.salesUserId || AUTO_SALES}
@@ -436,8 +441,8 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
                 })),
               ]}
             />
-          </DrawerFormRow>
-          <DrawerFormRow label="Perusahaan Penerbit" htmlFor="proposal-perusahaan" required>
+          </FormRow>
+          <FormRow label="Perusahaan Penerbit" htmlFor="proposal-perusahaan" required>
             <SelectField
               id="proposal-perusahaan"
               placeholder="Pilih perusahaan"
@@ -445,8 +450,8 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
               onChange={(key) => changeCompany(key as Draft["perusahaan"])}
               options={QUOTATION_COMPANIES.map((c) => ({ value: c.key, label: c.name }))}
             />
-          </DrawerFormRow>
-          <DrawerFormRow label="Segmen" htmlFor="proposal-segmen" required>
+          </FormRow>
+          <FormRow label="Segmen" htmlFor="proposal-segmen" required>
             <SelectField
               id="proposal-segmen"
               placeholder="Pilih segmen"
@@ -454,27 +459,27 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
               onChange={(segmen) => set({ segmen })}
               options={PROPOSAL_SEGMENTS.map((s) => ({ value: s.key, label: s.key }))}
             />
-          </DrawerFormRow>
-          <DrawerFormRow label="Tanggal Surat" htmlFor="proposal-tanggal" required>
+          </FormRow>
+          <FormRow label="Tanggal Surat" htmlFor="proposal-tanggal" required>
             <DateField
               ariaLabel="Tanggal surat"
               value={draft.tanggalSurat}
               onChange={(tanggalSurat) => set({ tanggalSurat })}
               className="text-sm font-normal"
             />
-          </DrawerFormRow>
+          </FormRow>
           <div className="sm:col-span-2">
-            <DrawerFormRow label="Nama Pemohon (Entity)" htmlFor="proposal-pemohon" required>
+            <FormRow label="Nama Pemohon (Entity)" htmlFor="proposal-pemohon" required>
               <Input
                 id="proposal-pemohon"
                 placeholder="PT Contoh Sejahtera"
                 value={draft.pemohon}
                 onChange={(e) => set({ pemohon: e.target.value })}
               />
-            </DrawerFormRow>
+            </FormRow>
           </div>
           <div className="sm:col-span-2">
-            <DrawerFormRow label="Lokasi" htmlFor="proposal-lokasi">
+            <FormRow label="Lokasi" htmlFor="proposal-lokasi">
               <MultiSelectFilter
                 single
                 id="proposal-lokasi"
@@ -486,21 +491,21 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
                 onChange={([lokasi]) => set({ lokasi: lokasi ?? "" })}
                 options={(locations ?? []).map((l) => ({ value: l.label, label: l.label }))}
               />
-            </DrawerFormRow>
+            </FormRow>
           </div>
         </div>
-      </DrawerSection>
+      </FormSection>
 
-      <DrawerSection title="3. Pengaturan Tampilan & Harga">
+      <FormSection title="3. Pengaturan Tampilan & Harga">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <DrawerFormRow label="Mode Harga" htmlFor="proposal-mode">
+          <FormRow label="Mode Harga" htmlFor="proposal-mode">
             <SelectField
               id="proposal-mode"
               value={draft.modeHarga}
               onChange={(v) => changeMode(v === "partner" ? "partner" : "srp")}
               options={PRICE_MODES}
             />
-          </DrawerFormRow>
+          </FormRow>
           <YesNoField
             id="proposal-tkdn"
             label="Tampilkan TKDN+BMP"
@@ -520,13 +525,13 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
             onChange={(showHargaTayang) => set({ showHargaTayang })}
           />
         </div>
-      </DrawerSection>
+      </FormSection>
 
-      <DrawerSection title="4. Pilih Produk">
+      <FormSection title="4. Pilih Produk">
         <CatalogPicker key={String(saved?.updatedAt ?? "")} mode={draft.modeHarga} onAdd={addCatalogProduct} />
-      </DrawerSection>
+      </FormSection>
 
-      <DrawerSection title="5. Tambah Produk Manual">
+      <FormSection title="5. Tambah Produk Manual">
         <ManualProductForm
           history={init.manualProducts}
           onAdd={(item) => {
@@ -534,40 +539,39 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
             setToast(`${item.nama} masuk keranjang`);
           }}
         />
-      </DrawerSection>
+      </FormSection>
 
-      <DrawerSection title="6. Term & Condition">
+      <FormSection title="6. Term & Condition">
         {/* key: kelompok yang terbuka kembali ke bawaan saat ganti request. */}
         <TermsPicker key={requestId} value={draft.terms} onChange={(terms) => set({ terms })} />
-      </DrawerSection>
+      </FormSection>
 
-      <ContentCard className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 p-4 shadow-lg">
+      <StickyBar>
         <p className="text-sm text-muted-foreground">
           {draft.items.length} produk ·{" "}
           <span className="font-semibold text-foreground tabular-nums">{formatRupiah(total)}</span>
         </p>
-        <Button type="button" onClick={() => setCartOpen(true)}>
+        <ActionButton type="button" onClick={() => setCartOpen(true)}>
           <ShoppingCart className="size-4" aria-hidden />
-          Buka keranjang
-        </Button>
-      </ContentCard>
+          Buka Keranjang
+        </ActionButton>
+      </StickyBar>
 
       {cartOpen ? (
-        <Drawer
+        <CartDialog
           title="Keranjang Penawaran"
           description="Total hanya menghitung Penawaran Produk Utama."
-          className="sm:max-w-5xl"
           onClose={() => setCartOpen(false)}
           footer={
             <>
               {error ? <ErrorNotice message={error} className="w-full" /> : null}
-              <Button type="button" variant="outline" onClick={() => setCartOpen(false)} disabled={saving}>
+              <ActionButton type="button" variant="outline" onClick={() => setCartOpen(false)} disabled={saving}>
                 Tutup
-              </Button>
-              <Button type="button" onClick={() => void save()} disabled={saving || draft.items.length === 0}>
+              </ActionButton>
+              <ActionButton type="button" onClick={() => void save()} disabled={saving || draft.items.length === 0}>
                 {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
                 {saved ? "Simpan Revisi (PDF)" : "Generate Surat (PDF)"}
-              </Button>
+              </ActionButton>
             </>
           }
         >
@@ -620,14 +624,14 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
                 ))}
               </Sortable>
 
-              <DrawerSection title="Total & pengaturan PDF">
+              <FormSection title="Total & pengaturan PDF">
                 <div className="flex flex-col gap-4">
                   <div className="flex items-center justify-between gap-3 text-base font-semibold">
                     <span>Total Penawaran</span>
                     <span className="tabular-nums">{formatRupiah(total)}</span>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <DrawerFormRow label="Lokasi Gambar" htmlFor="proposal-lokasi-gambar">
+                    <FormRow label="Lokasi Gambar" htmlFor="proposal-lokasi-gambar">
                       <SelectField
                         id="proposal-lokasi-gambar"
                         disabled={attachments === 0}
@@ -638,8 +642,8 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
                       {attachments ? null : (
                         <p className="text-xs text-muted-foreground">Belum ada gambar dilampirkan.</p>
                       )}
-                    </DrawerFormRow>
-                    <DrawerFormRow label="Tata Letak PDF (Grid Gambar)" htmlFor="proposal-kolom">
+                    </FormRow>
+                    <FormRow label="Tata Letak PDF (Grid Gambar)" htmlFor="proposal-kolom">
                       <SelectField
                         id="proposal-kolom"
                         disabled={attachments < 2 || draft.lokasiGambar === "inline"}
@@ -650,7 +654,7 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
                       {attachments === 1 ? (
                         <p className="text-xs text-muted-foreground">Satu gambar selalu 1 kolom.</p>
                       ) : null}
-                    </DrawerFormRow>
+                    </FormRow>
                   </div>
                   <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
                     <Checkbox
@@ -660,10 +664,10 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
                     Tampilkan Total Penawaran di PDF
                   </label>
                 </div>
-              </DrawerSection>
+              </FormSection>
             </div>
           )}
-        </Drawer>
+        </CartDialog>
       ) : null}
 
       {preview && saved ? (
@@ -674,19 +678,25 @@ function ProposalForm({ editId = "", listHref = "/usulan-sales" }: { editId?: st
   );
 }
 
-/** `listHref`: tujuan tombol kembali; bawaannya halaman daftar lama. */
-export function ProposalFormPage({ editId, listHref }: { editId?: string; listHref?: string }) {
+/** `listHref`: tujuan tombol kembali; bawaannya halaman daftar lama. Dengan `qms` kerangkanya memakai gaya portal QMS. */
+export function ProposalFormPage({ editId, listHref, qms = false }: { editId?: string; listHref?: string; qms?: boolean }) {
   const { user, loading } = useSession();
 
+  const body = loading ? null : user && !(PROPOSAL_ROLES as readonly string[]).includes(user.role) ? (
+    <EmptyState title="Tidak ada akses" description="Halaman ini untuk Sales, Leader, dan Admin." />
+  ) : (
+    <ProposalForm key={editId ?? ""} editId={editId} listHref={listHref} />
+  );
+
   return (
-    <div className="min-h-screen bg-blue-50">
-      <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6">
-        {loading ? null : user && !(PROPOSAL_ROLES as readonly string[]).includes(user.role) ? (
-          <EmptyState title="Tidak ada akses" description="Halaman ini untuk Sales, Leader, dan Admin." />
-        ) : (
-          <ProposalForm key={editId ?? ""} editId={editId} listHref={listHref} />
-        )}
-      </div>
-    </div>
+    <FormUiProvider value={qms ? "qms" : "legacy"}>
+      {qms ? (
+        body
+      ) : (
+        <div className="min-h-screen bg-blue-50">
+          <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6">{body}</div>
+        </div>
+      )}
+    </FormUiProvider>
   );
 }

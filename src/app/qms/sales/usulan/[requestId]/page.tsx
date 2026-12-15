@@ -9,7 +9,7 @@ export default function QmsUbahUsulanPage() {
   const { requestId } = useParams<{ requestId: string }>();
   return (
     <LegacyEmbed>
-      <ProposalFormPage editId={decodeURIComponent(requestId)} listHref="/qms/sales/usulan" />
+      <ProposalFormPage qms editId={decodeURIComponent(requestId)} listHref="/qms/sales/usulan" />
     </LegacyEmbed>
   );
 }

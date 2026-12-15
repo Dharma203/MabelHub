@@ -11,7 +11,12 @@ export type QmsRequestItem = {
   qty?: number | string;
   paguPerItem?: number | string;
   hargaTayang?: number | string;
+  linkInaproc?: string;
+  linkEcom?: string;
+  realisasiPengajuan?: number | string;
+  hargaPenawaran?: number | string;
   statusBarangAdmin?: string;
+  tayangInaprocAdmin?: string;
   perusahaanAdminItem?: string;
   vendorAdminItem?: string;
   catatanAdminItem?: string;
@@ -25,6 +30,8 @@ export type QmsRequest = {
   pemohon?: string;
   lokasi?: string;
   segmen?: string;
+  /** Bendera di form request = perusahaan semua barang. */
+  bendera?: string;
   catatan?: string;
   deadlineUsulan?: string | null;
   tanggalSubmit?: string | null;
@@ -125,7 +132,10 @@ const num = (v: unknown) => {
 /** Satu request menjadi satu task per kategori; item tanpa kategori masuk "LAINNYA". */
 export function deriveTasks(requests: QmsRequest[], nowMs: number): QmsTask[] {
   const tasks: QmsTask[] = [];
-  for (const req of requests) {
+  for (const source of requests) {
+    const withCompany = (it: QmsRequestItem): QmsRequestItem =>
+      source.bendera && !it.perusahaanAdminItem ? { ...it, perusahaanAdminItem: source.bendera } : it;
+    const req = { ...source, items: source.items?.map(withCompany) };
     const byCategory = new Map<string, QmsRequestItem[]>();
     for (const item of req.items ?? []) {
       const key = item.kategori?.trim() || "LAINNYA";
@@ -199,6 +209,19 @@ export function remainingLabel(deadline: string | null, nowMs: number): string {
   return `${d} hari lagi`;
 }
 
+export const SLA_MS = DAY_MS;
+
+/** Sisa waktu SLA 24 jam sejak task masuk. `overdue` bila sudah lewat; null bila tanggal tak valid. */
+export function slaRemaining(assignedDate: string | null, nowMs: number): { overdue: boolean; label: string } | null {
+  const start = assignedDate ? new Date(assignedDate).getTime() : NaN;
+  if (Number.isNaN(start)) return null;
+  const left = start + SLA_MS - nowMs;
+  const s = Math.floor(Math.abs(left) / 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const label = `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+  return left < 0 ? { overdue: true, label: `Overdue ${label}` } : { overdue: false, label };
+}
+
 const OPEN: readonly TaskStatus[] = ["Masuk", "Drafting", "Hold"];
 
 export function isOpenTask(t: QmsTask): boolean {
@@ -228,7 +251,20 @@ export const idr = (v: unknown) =>
   );
 
 export type ItemEdit = Partial<
-  Pick<QmsRequestItem, "statusBarangAdmin" | "hargaTayang" | "perusahaanAdminItem" | "vendorAdminItem" | "catatanAdminItem">
+  Pick<
+    QmsRequestItem,
+    | "statusBarangAdmin"
+    | "hargaTayang"
+    | "perusahaanAdminItem"
+    | "vendorAdminItem"
+    | "catatanAdminItem"
+    | "spesifikasi"
+    | "tayangInaprocAdmin"
+    | "linkInaproc"
+    | "linkEcom"
+    | "realisasiPengajuan"
+    | "hargaPenawaran"
+  >
 >;
 
 /**
@@ -257,8 +293,12 @@ export function submitError(items: QmsRequestItem[], edits: Record<string, ItemE
   for (const it of items) {
     const e = { ...it, ...(it.id ? edits[it.id] : {}) };
     if (e.statusBarangAdmin?.toLowerCase() === "cancel") continue;
-    if (!(num(e.hargaTayang) > 0)) return `Harga tayang untuk "${it.subKategori || "produk"}" wajib diisi`;
-    if (!(e.perusahaanAdminItem ?? "").trim()) return `Perusahaan untuk "${it.subKategori || "produk"}" wajib diisi`;
+    const name = it.subKategori || "produk";
+    if (!(num(e.hargaTayang) > 0)) return `Harga tayang untuk "${name}" wajib diisi`;
+    if (!(e.perusahaanAdminItem ?? "").trim()) return `Perusahaan untuk "${name}" wajib diisi`;
+    if (!(e.vendorAdminItem ?? "").trim()) return `Vendor / Supplier untuk "${name}" wajib diisi`;
+    if (!(num(e.realisasiPengajuan) > 0)) return `Realisasi Pengajuan (Qty) untuk "${name}" wajib diisi`;
+    if (!(num(e.hargaPenawaran) > 0)) return `Harga Penawaran untuk "${name}" wajib diisi`;
   }
   return null;
 }

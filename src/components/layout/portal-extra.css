@@ -38,7 +38,10 @@
 .qms .kv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px 24px}
 .qms .kv dt{margin:0 0 4px;color:var(--slate-500);font-size:11px;font-weight:600}
 .qms .kv dd{margin:0;color:var(--navy-950);font-size:13px;font-weight:600}
-.qms .field{display:grid;gap:6px}
+.qms .field{display:grid;gap:6px;align-content:start}
+/* Pemilih bawaan form lama (MultiSelectFilter, Select) disamakan dengan input .field */
+.qms .field button[aria-haspopup="true"],.qms .field button[role=combobox]{min-height:38px;height:38px;padding:0 10px;border:1px solid var(--slate-200);border-radius:7px;color:var(--navy-950);background:#fff;box-shadow:none;font-size:12px;font-weight:400}
+.qms .field button[aria-haspopup="true"]:disabled,.qms .field button[role=combobox]:disabled{background:var(--slate-100);color:var(--slate-500);opacity:1}
 .qms .field label{color:var(--slate-500);font-size:11px;font-weight:700}
 .qms .field input,.qms .field select,.qms .field textarea{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--slate-200);border-radius:7px;outline:0;color:var(--navy-950);background:#fff;font-size:12px}
 .qms .field input:focus,.qms .field select:focus,.qms .field textarea:focus{border-color:var(--blue-600)}
@@ -67,6 +70,10 @@
 .qms .cal-event.late{color:#a63d3d;background:#fdeeee}
 .qms .list-row{display:flex;gap:12px;align-items:flex-start;padding:14px 20px;border-top:1px solid var(--slate-100)}
 .qms .list-row:first-child{border-top:0}
+.qms .list-row.unread{background:#eaf3fc}
+.qms button.list-row{background:none;font:inherit;width:100%;text-align:left;color:inherit;cursor:pointer}
+.qms button.list-row:hover{background:var(--slate-100)}
+.qms button.list-row.unread:hover{background:#dcebf9}
 .qms .list-dot{width:9px;height:9px;margin-top:5px;flex:0 0 auto;border-radius:50%;background:var(--blue-600)}
 .qms .list-dot.read{background:var(--slate-200)}
 .qms .list-row strong{display:block;font-size:12px;color:var(--navy-950)}
@@ -160,6 +167,8 @@ body:has(.qms){
 
 /* Halaman lama (Tailwind) yang tampil di dalam shell QMS */
 .qms .legacy-embed{
+  /* .qms memakai --background untuk warna halaman; kontrol shadcn di dalam embed harus putih. */
+  --background: #ffffff;
   font-family: inherit;
   font-size: 12px;
   color: var(--navy-950);
@@ -215,6 +224,7 @@ body:has(.qms){
 /* Modal Login As */
 .qms .modal-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(8,26,51,.5)}
 .qms .modal{width:100%;max-width:520px;max-height:86vh;display:flex;flex-direction:column;border-radius:12px;background:#fff;box-shadow:0 20px 50px rgba(8,26,51,.25)}
+.qms .modal.wide{max-width:1000px}
 .qms .modal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--slate-100)}
 .qms .modal-header h2{margin:3px 0 0;font-size:16px}
 .qms .modal-body{padding:18px 20px 20px;overflow-y:auto}
@@ -312,3 +322,7 @@ body:has(.qms){
 .qms .sph-preview{margin-top:20px;border:1px solid var(--slate-200);border-radius:8px;overflow:hidden}
 .qms .sph-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#fafbfd;border-bottom:1px solid var(--slate-100);font-size:11px;color:var(--slate-500)}
 .qms .sph-preview iframe{display:block;width:100%;height:640px;border:0;background:var(--slate-100)}
+
+/* Ikon lucide di dalam tombol: ukuran tetap kecil di samping teks (aturan svg tombol utama memenuhi 100%) */
+.qms .primary-button:has(svg.lucide),.qms .secondary-button:has(svg.lucide){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.qms :is(.primary-button,.secondary-button) svg.lucide{width:14px;height:14px;flex:none;fill:none}

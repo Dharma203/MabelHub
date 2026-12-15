@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { notifyRequestParties } from "@/lib/qms-notifications";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
 import { withKategori } from "@/lib/category-mapping";
+import { categoryStatus, categoryStatusFromItems } from "@/lib/e-procurement-claims";
 import type { SpecialistCategory } from "@/lib/roles";
 
 async function getParams<T>(ctx: { params: T | Promise<T> }) {
@@ -207,6 +209,14 @@ export async function PUT(
     setPayload.statusUsulanResolvedAt = null;
   }
 
+  // Status tiap kategori yang diklaim mengikuti status barangnya (Done/Cancel, atau kembali Drafting).
+  const taggedItems = await withKategori<any>(db, items);
+  for (const group of scopeGroups ?? Object.keys(existing.claims ?? {})) {
+    const groupItems = taggedItems.filter((it: any) => it.kategori === group);
+    const next = categoryStatusFromItems(groupItems, categoryStatus(existing.claims ?? {}, group as SpecialistCategory));
+    if (groupItems.length > 0 && next) setPayload[`claims.${group}.status`] = next;
+  }
+
   if (scopeGroups === null) {
     const finalStatusAkhir = computedStatus === "Done" ? statusAkhirInput : "";
     const isRilisKontrak = finalStatusAkhir.toUpperCase() === "RILIS KONTRAK";
@@ -253,6 +263,13 @@ export async function PUT(
   const savedItems = Array.isArray(updated.items)
     ? (updated.items as Array<{ subKategori?: string }>)
     : [];
+  await notifyRequestParties(db, updated, auth.session.userId, {
+    title: "Pengerjaan Request Diperbarui",
+    message: `${rid} diperbarui oleh ${auth.session.fullName || "admin"}`,
+    link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,
+    requestId: rid,
+  });
+
   const data = Array.isArray(updated.items)
     ? { ...updated, items: await withKategori(db, savedItems) }
     : updated;
