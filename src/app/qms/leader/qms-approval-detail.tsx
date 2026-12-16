@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useSession } from "@/components/session/SessionProvider";
 import { ProposalSummary } from "@/components/sales-proposal/proposal-summary";
-import { APPROVAL_ROLES, isFinalStatus } from "@/lib/approval-edit";
+import { APPROVAL_ROLES, QMS_FINAL_STATUSES } from "@/lib/approval-edit";
 import {
   categoryLabel,
   categoryProgress,
@@ -15,12 +15,15 @@ import {
 } from "@/lib/e-procurement-approval";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
 import { withCurrentOption, type QmsRequestItem } from "@/lib/qms-tasks";
-import { SALES_PROPOSAL_SOURCE, type SalesProposal } from "@/lib/sales-proposal";
+import { SALES_PROPOSAL_SOURCE, defaultTerms, type SalesProposal } from "@/lib/sales-proposal";
 import { formatSegmen } from "@/lib/segmen";
 
 import { useQms } from "../qms-context";
+import { TermsPicker } from "@/components/sales-proposal/terms-picker";
 import { useSupplierOptions } from "@/hooks/use-supplier-options";
+import { supplierKategoriFor } from "@/lib/supplier";
 import { ProductDetailsTable } from "../product-details-table";
+import { VendorModal } from "../vendor-modal";
 import { useBrandPhotos } from "../use-brand-photos";
 import { SphTab } from "./qms-sph-tab";
 import { RequestStatusPill } from "../qms-portal-ui";
@@ -68,6 +71,7 @@ type Detail = {
   usulanSales?: SalesProposal;
   brandPhotos?: Record<string, string>;
   brandThumbs?: Record<string, string>;
+  termsSph?: string[];
 };
 
 const dash = (v: unknown) => (v === undefined || v === null || v === "" ? "-" : String(v));
@@ -75,6 +79,54 @@ const dash = (v: unknown) => (v === undefined || v === null || v === "" ? "-" : 
 const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "linkInaproc", "linkEcom", "tayangInaprocAdmin", "statusBarangAdmin"];
 
 const withoutKey = <T,>(o: Record<string, T>, k: string) => Object.fromEntries(Object.entries(o).filter(([key]) => key !== k));
+
+/** T&C surat penawaran (SPH) request ini; pilihannya sama dengan Usulan Sales dan tersimpan di request. */
+function TermsTab({ detail, onSaved, notify }: { detail: Detail; onSaved: (terms: string[]) => void; notify: (m: string, tone?: "success" | "error") => void }) {
+  const saved = detail.termsSph ?? defaultTerms();
+  const [terms, setTerms] = useState<string[]>(saved);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const clean = terms.map((t) => t.trim()).filter(Boolean);
+  const dirty = JSON.stringify(clean) !== JSON.stringify(saved);
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(detail.requestId)}/approval`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ terms: clean }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { data?: { terms: string[] }; error?: string };
+      if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan Term & Condition");
+      onSaved(json.data.terms);
+      setTerms(json.data.terms);
+      notify("Term & Condition disimpan");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan Term & Condition");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="panel-body">
+      <h3 className="form-section">Term &amp; Condition Surat Penawaran</h3>
+      <p className="section-note">Dipakai di surat penawaran (tab Generate SPH). Pilihannya sama dengan Usulan Sales.</p>
+      <LegacyEmbed>
+        <TermsPicker value={terms} onChange={setTerms} />
+      </LegacyEmbed>
+      {error && <div className="error-box" role="alert" style={{ marginTop: 16, marginBottom: 0 }}>{error}</div>}
+      <div className="form-actions" style={{ padding: "20px 0 0", border: 0 }}>
+        <button type="button" className="primary-button" disabled={saving || !dirty} onClick={() => void save()}>
+          {saving ? "Menyimpan…" : "Simpan Term & Condition"}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** Approval akhir: status akhir hanya bisa diisi setelah semua barang Done. */
 function ApprovalTab({
@@ -88,26 +140,10 @@ function ApprovalTab({
   onSaved: (statusAkhir: string) => void;
   notify: (m: string) => void;
 }) {
-  const [options, setOptions] = useState<string[]>([]);
   const [value, setValue] = useState(detail.statusAkhir ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const saved = detail.statusAkhir ?? "";
-
-  useEffect(() => {
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const res = await fetch("/api/parameters", { cache: "no-store", credentials: "include", signal: controller.signal });
-        const json = (await res.json().catch(() => ({}))) as { data?: { status_akhir?: string[] } };
-        if (!res.ok) throw new Error();
-        setOptions((json.data?.status_akhir ?? []).filter(isFinalStatus));
-      } catch {
-        if (!controller.signal.aborted) setError("Gagal memuat pilihan status akhir");
-      }
-    })();
-    return () => controller.abort();
-  }, []);
 
   async function save() {
     setSaving(true);
@@ -142,7 +178,7 @@ function ApprovalTab({
           <label htmlFor="final-status">Status akhir</label>
           <select id="final-status" disabled={!allDone || saving} value={value} onChange={(e) => setValue(e.target.value)}>
             <option value="">Belum dipilih</option>
-            {withCurrentOption(options, saved).map((o) => <option key={o} value={o}>{o}</option>)}
+            {withCurrentOption([...QMS_FINAL_STATUSES], saved).map((o) => <option key={o} value={o}>{o}</option>)}
           </select>
           {!allDone && <p className="field-hint">Terkunci. Semua barang harus Done dulu.</p>}
         </div>
@@ -168,6 +204,7 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
   const [result, setResult] = useState<{ key: string; detail: Detail | null; error: string } | null>(null);
   const [tab, setTab] = useState("Overview");
   const [openItem, setOpenItem] = useState<string | null>(null);
+  const [vendorFor, setVendorFor] = useState<{ id: string; company: string; kategori: string } | null>(null);
   const [edits, setEdits] = useState<Record<string, Record<string, string | number>>>({});
   const [savingId, setSavingId] = useState("");
   const [itemError, setItemError] = useState("");
@@ -243,7 +280,7 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
   const proposalOnly = detail.source === SALES_PROPOSAL_SOURCE;
   const tabs = proposalOnly
     ? ["Overview", "Usulan Sales"]
-    : ["Overview", "Product Details", "Approval", "Generate SPH"];
+    : ["Overview", "Product Details", "Term & Condition", "Approval", "Generate SPH"];
   const progress = categoryProgress(detail.categoryStatuses ?? {});
   const allDone = items.length > 0 && items.every((it) => it.statusBarangAdmin?.toLowerCase() === "done");
   const onItemSaved = (saved: Item) =>
@@ -305,6 +342,20 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
     >
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {photoInput}
+      {vendorFor && (
+        <VendorModal
+          companies={supplier.companies}
+          company={vendorFor.company}
+          kategori={vendorFor.kategori}
+          onClose={() => setVendorFor(null)}
+          onSaved={async ({ perusahaan, name }) => {
+            await supplier.reloadVendors(perusahaan);
+            setEdits((e) => ({ ...e, [vendorFor.id]: { ...e[vendorFor.id], perusahaanAdminItem: perusahaan, vendorAdminItem: name } }));
+            setVendorFor(null);
+            notify(`Vendor ${name} ditambahkan`);
+          }}
+        />
+      )}
 
       {tab === "Overview" && (
         <>
@@ -383,6 +434,7 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
           photos={photos}
           photoBusy={photoBusy}
           onPickPhoto={pick}
+          onAddVendor={(id, company, itemCategory) => setVendorFor({ id, company, kategori: supplierKategoriFor(itemCategory) })}
           footer={(it, id) =>
             edits[id] ? (
               <div className="form-actions" style={{ padding: "16px 0 0", border: 0 }}>
@@ -397,6 +449,10 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
 
       {tab === "Approval" && (
         <ApprovalTab detail={detail} allDone={allDone} onSaved={(statusAkhir) => patch(() => ({ statusAkhir }))} notify={notify} />
+      )}
+
+      {tab === "Term & Condition" && (
+        <TermsTab detail={detail} onSaved={(termsSph) => patch(() => ({ termsSph }))} notify={notify} />
       )}
 
       {tab === "Generate SPH" && <SphTab request={detail} notify={notify} />}

@@ -5,6 +5,7 @@ import {
   countByStatus,
   deriveTasks,
   priorityOf,
+  partialItemState,
   remainingLabel,
   slaRemaining,
   submitError,
@@ -107,5 +108,23 @@ describe("slaRemaining", () => {
     expect(slaRemaining("2026-12-13T02:00:00Z", NOW)).toEqual({ overdue: false, label: "02:00:00" });
     expect(slaRemaining("2026-12-12T21:00:00Z", NOW)).toEqual({ overdue: true, label: "Overdue 03:00:00" });
     expect(slaRemaining(null, NOW)).toBeNull();
+  });
+});
+
+describe("partialItemState", () => {
+  it("partial bila realisasi lebih dari 0 tetapi kurang dari pengajuan", () => {
+    expect(partialItemState([{ qty: 10, realisasiPengajuan: 6 }])).toBe("partial");
+    expect(partialItemState([{ qty: 10, realisasiPengajuan: 10 }, { qty: 4, realisasiPengajuan: "1" }])).toBe("partial");
+  });
+
+  it("full bila semua realisasi sama dengan pengajuan", () => {
+    expect(partialItemState([{ qty: 10, realisasiPengajuan: 10 }, { qty: "4", realisasiPengajuan: 4 }])).toBe("full");
+  });
+
+  it("kosong atau 0 bukan partial, dan campuran dengan yang belum terisi tidak dinilai", () => {
+    expect(partialItemState([{ qty: 10 }])).toBeNull();
+    expect(partialItemState([{ qty: 10, realisasiPengajuan: 0 }])).toBeNull();
+    expect(partialItemState([{ qty: 10, realisasiPengajuan: 10 }, { qty: 3 }])).toBeNull();
+    expect(partialItemState([])).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { Fragment } from "react";
 import type { StylesConfig } from "react-select";
 
@@ -28,9 +28,9 @@ const SELECT_STYLES: StylesConfig = {
     "&:hover": { borderColor: st.isFocused ? "#2468a8" : "#e2e8f0" },
   }),
   valueContainer: (b) => ({ ...b, padding: "2px 10px" }),
-  singleValue: (b, st) => ({ ...b, color: st.isDisabled ? "#64748b" : "#081a33" }),
-  input: (b) => ({ ...b, color: "#081a33", margin: 0, padding: 0 }),
-  placeholder: (b) => ({ ...b, color: "#94a3b8" }),
+  singleValue: (b, st) => ({ ...b, color: st.isDisabled ? "#64748b" : "#081a33", fontSize: 12 }),
+  input: (b) => ({ ...b, color: "#081a33", margin: 0, padding: 0, fontSize: 12 }),
+  placeholder: (b) => ({ ...b, color: "#94a3b8", fontSize: 12 }),
   indicatorSeparator: () => ({ display: "none" }),
   dropdownIndicator: (b) => ({ ...b, color: "#64748b", padding: "0 8px" }),
   clearIndicator: (b) => ({ ...b, color: "#64748b", padding: "0 4px" }),
@@ -38,6 +38,7 @@ const SELECT_STYLES: StylesConfig = {
   menuPortal: (b) => ({ ...b, zIndex: 99999 }),
   option: (b, st) => ({
     ...b,
+    fontSize: 12,
     padding: "8px 10px",
     color: st.isSelected ? "#fff" : "#081a33",
     backgroundColor: st.isSelected ? "#2468a8" : st.isFocused ? "#f1f5f9" : "transparent",
@@ -88,6 +89,7 @@ export function ProductDetailsTable({
   photos,
   photoBusy,
   onPickPhoto,
+  onAddVendor,
   footer,
 }: {
   items: QmsRequestItem[];
@@ -109,6 +111,8 @@ export function ProductDetailsTable({
   photoBusy: string;
   /** Tanpa ini foto hanya bisa dilihat. */
   onPickPhoto?: (brand: string, label: string) => void;
+  /** Tanpa ini tombol + (vendor baru) tidak tampil. */
+  onAddVendor?: (id: string, company: string, itemCategory: string) => void;
   footer?: (item: QmsRequestItem, id: string) => React.ReactNode;
 }) {
   const cols = showCategory ? 10 : 9;
@@ -177,6 +181,7 @@ export function ProductDetailsTable({
                           <select
                             id={`pt-${id}`}
                             disabled={off("perusahaanAdminItem")}
+                            style={{ fontSize: 12 }}
                             value={company}
                             onChange={(e) => {
                               // Vendor milik perusahaan lama tidak berlaku lagi.
@@ -190,6 +195,8 @@ export function ProductDetailsTable({
                         </div>
                         <div className="field">
                           <label htmlFor={`vd-${id}`}>Vendor / Supplier</label>
+                          <div style={{ display: "flex", gap: 8 }}>
+                            <div className="rs-wrap" style={{ flex: 1, minWidth: 0 }}>
                           <SearchableSelect
                             instanceId={`vd-${id}`}
                             inputId={`vd-${id}`}
@@ -202,6 +209,21 @@ export function ProductDetailsTable({
                             placeholder={company ? "Cari vendor" : "Pilih perusahaan dahulu"}
                             options={withCurrentOption(vendors[company] ?? [], vendor).map((v) => ({ value: v, label: v }))}
                           />
+                            </div>
+                            {onAddVendor && (
+                              <button
+                                type="button"
+                                className="secondary-button"
+                                aria-label="Tambah vendor baru"
+                                title="Tambah vendor baru"
+                                disabled={off("vendorAdminItem")}
+                                onClick={() => onAddVendor(id, company, it.kategori ?? "")}
+                                style={{ height: 38, padding: "0 10px" }}
+                              >
+                                <Plus aria-hidden />
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <div className="field">
                           <label htmlFor={`ri-${id}`}>Realisasi Pengajuan (Qty)</label>
@@ -220,8 +242,8 @@ export function ProductDetailsTable({
                           <input id={`le-${id}`} type="url" disabled={off("linkEcom")} value={String(value(id, "linkEcom", it.linkEcom))} onChange={(e) => setField(id, { linkEcom: e.target.value })} />
                         </div>
                         <div className="field">
-                          <label htmlFor={`ty-${id}`}>Tayang Inaproc</label>
-                          <select id={`ty-${id}`} disabled={off("tayangInaprocAdmin")} value={String(value(id, "tayangInaprocAdmin", it.tayangInaprocAdmin))} onChange={(e) => setField(id, { tayangInaprocAdmin: e.target.value })}>
+                          <label htmlFor={`ty-${id}`}>Sudah Tayang di Inaproc?</label>
+                          <select id={`ty-${id}`} disabled={off("tayangInaprocAdmin")} style={{ fontSize: 12 }} value={String(value(id, "tayangInaprocAdmin", it.tayangInaprocAdmin))} onChange={(e) => setField(id, { tayangInaprocAdmin: e.target.value })}>
                             <option value="">Belum dipilih</option>
                             {["Ya", "Tidak"].map((o) => <option key={o}>{o}</option>)}
                           </select>

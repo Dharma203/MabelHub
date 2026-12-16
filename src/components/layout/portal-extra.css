@@ -326,3 +326,6 @@ body:has(.qms){
 /* Ikon lucide di dalam tombol: ukuran tetap kecil di samping teks (aturan svg tombol utama memenuhi 100%) */
 .qms .primary-button:has(svg.lucide),.qms .secondary-button:has(svg.lucide){display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .qms :is(.primary-button,.secondary-button) svg.lucide{width:14px;height:14px;flex:none;fill:none}
+
+/* Input di dalam react-select (dropdown searchable) tidak boleh ikut gaya `.field input` (tinggi 38px + padding), kalau tidak kontrolnya membengkak. */
+.qms .field .rs-wrap input{min-height:0;height:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}

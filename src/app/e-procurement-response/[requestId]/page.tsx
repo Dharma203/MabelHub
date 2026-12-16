@@ -48,6 +48,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Textarea } from "@/components/ui/textarea";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
 import { isRecord } from "@/lib/json";
+import { categoryLabel } from "@/lib/roles";
 import { formatSegmen } from "@/lib/segmen";
 import { itemStatusTone, normalizeStatus, statusTone } from "@/lib/e-procurement-status";
 
@@ -320,7 +321,7 @@ export default function EProcurementDetailPage() {
   /** Ambil kategori sebagai PIC backup, atau ambil alih dari pemegang saat ini. */
   async function claimAsBackup(action: BackupAction) {
     if (claiming) return;
-    const label = action.group.replace(/_/g, " ");
+    const label = categoryLabel(action.group);
     if (
       action.type === "takeover" &&
       !window.confirm(`Ambil alih ${label} dari ${action.holder}? Tercatat di riwayat.`)
@@ -593,7 +594,7 @@ export default function EProcurementDetailPage() {
                     >
                       <div className="text-sm">
                         <p className="font-bold text-slate-800">
-                          {action.group.replace(/_/g, " ")}
+                          {categoryLabel(action.group)}
                         </p>
                         <p className="text-xs text-slate-500">
                           {action.holder
@@ -724,9 +725,9 @@ export default function EProcurementDetailPage() {
                           <dt className="text-slate-500">Kategori</dt>
                           <dd
                             className="mt-0.5 truncate font-semibold text-slate-700"
-                            title={it.kategori?.replace(/_/g, " ") || undefined}
+                            title={it.kategori ? categoryLabel(it.kategori) : undefined}
                           >
-                            {it.kategori?.replace(/_/g, " ") || "-"}
+                            {it.kategori ? categoryLabel(it.kategori) : "-"}
                           </dd>
                         </div>
                         <div>

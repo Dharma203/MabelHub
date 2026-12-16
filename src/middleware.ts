@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { jwtVerify } from 'jose'
 
-const PUBLIC_PATHS = ['/', '/api/auth/login']
+// /api/sph-download: tautan PDF SPH di email, keabsahannya dicek lewat tanda tangan di route-nya.
+const PUBLIC_PATHS = ['/', '/api/auth/login', '/api/sph-download']
 
 // Pola untuk mencocokkan file statis di folder public (gambar, ikon, dokumen, dll.)
 const PUBLIC_FILE_PATTERN = /\.(?:png|jpg|jpeg|gif|svg|webp|ico|xlsx|xls|csv)$/i
@@ -11,6 +12,7 @@ const NEW_ROLES = new Set([
   'LEADER_PROJECT',
   'ADMIN_SPECIALIST',
   'ADMIN_PROCUREMENT',
+  'ADMIN_PURCHASING',
   'PURCHASING',
 ])
 

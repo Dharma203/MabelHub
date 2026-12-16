@@ -94,7 +94,7 @@ const body = (extra: object) =>
         statusRing: "RING 1",
         deadline,
       },
-      items: [{ id: "1", merek: "Daikin", kategori: "MAIN_PRODUCT", subKategori: "AC", qty: 1 }],
+      items: [{ id: "1", merek: "Daikin", kategori: "MAIN_PRODUCT_DAN_LAINNYA", subKategori: "AC", qty: 1 }],
       ...extra,
     }),
   });

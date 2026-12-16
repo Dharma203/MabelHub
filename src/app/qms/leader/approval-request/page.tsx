@@ -6,7 +6,7 @@ export default function LeaderApprovalRequestPage() {
   return (
     <RequestListPanel
       tipe="request"
-      finalStatus
+      approvalColumns
       kicker="Approval"
       title="Approval Request E-Procurement"
       detailBase="/qms/leader/approval-request"

@@ -8,6 +8,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   ADMIN_SALES: "Admin Sales",
   ADMIN_SPECIALIST: "Admin Specialist",
   ADMIN_PROCUREMENT: "Admin Procurement",
+  ADMIN_PURCHASING: "Admin Purchasing",
   PURCHASING: "Purchasing",
 };
 
@@ -21,6 +22,7 @@ export const ROLES = [
   'ADMIN_SALES', 
   'ADMIN_SPECIALIST',
   'ADMIN_PROCUREMENT',
+  'ADMIN_PURCHASING',
   'PURCHASING',
 ] as const
 
@@ -37,9 +39,7 @@ export const SPECIALIST_CATEGORIES = [
   "ELEKTRONIK_HOME_USE",
   "ELEKTRONIK_OFFICE",
   "ELEKTRONIK_INSTALASI",
-  "MAIN_PRODUCT",
-  "LAINNYA_MAIN_PRODUCT",
-  "OTHER_PRODUCTS",
+  "MAIN_PRODUCT_DAN_LAINNYA",
 ] as const;
 export type BuiltinCategory = (typeof SPECIALIST_CATEGORIES)[number];
 /** Kategori bawaan, atau kategori tambahan yang dibuat di menu Category. */
@@ -61,9 +61,7 @@ export const CATEGORY_LABELS: Record<BuiltinCategory, string> = {
   ELEKTRONIK_HOME_USE: "Elektronik - Home Use",
   ELEKTRONIK_OFFICE: "Elektronik - Office",
   ELEKTRONIK_INSTALASI: "Elektronik - Instalasi",
-  MAIN_PRODUCT: "Main Product",
-  LAINNYA_MAIN_PRODUCT: "Lainnya & Main Product",
-  OTHER_PRODUCTS: "Other Products",
+  MAIN_PRODUCT_DAN_LAINNYA: "Main Product + Lainnya",
 };
 
 /** Label tampilan; kategori tambahan diturunkan dari kuncinya (ALAT_TULIS -> Alat Tulis). */

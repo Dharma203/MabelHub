@@ -43,3 +43,27 @@ describe("isian teks di edit approval", () => {
     expect(describeItemEdit({ ...base, vendorAdminItem: "A", spesifikasi: "lama" }, r.value.item)).toEqual(["Spesifikasi diubah", "Vendor A -> B"]);
   });
 });
+
+describe("status akhir approval QMS", () => {
+  it("menerima RILIS SPH, REVISI, CANCEL, HOLD dan nilai lama; menolak yang lain", () => {
+    for (const s of ["RILIS SPH", "REVISI", "CANCEL", "HOLD"]) {
+      expect(parseApprovalEdit({ statusAkhir: s }).ok).toBe(true);
+    }
+    expect(parseApprovalEdit({ statusAkhir: "Rilis Kontrak" }).ok).toBe(true);
+    expect(parseApprovalEdit({ statusAkhir: "" }).ok).toBe(true);
+    expect(parseApprovalEdit({ statusAkhir: "SELESAI" }).ok).toBe(false);
+  });
+});
+
+describe("terms surat penawaran", () => {
+  it("dirapikan dan disimpan sebagai daftar", () => {
+    const r = parseApprovalEdit({ terms: [" Harga sudah termasuk PPN ", "", "  "] });
+    expect(r.ok && r.value.kind === "terms" && r.value.terms).toEqual(["Harga sudah termasuk PPN"]);
+  });
+
+  it("daftar kosong diperbolehkan, terlalu panjang ditolak", () => {
+    expect(parseApprovalEdit({ terms: [] }).ok).toBe(true);
+    expect(parseApprovalEdit({ terms: ["x".repeat(501)] }).ok).toBe(false);
+    expect(parseApprovalEdit({ terms: Array.from({ length: 61 }, () => "a") }).ok).toBe(false);
+  });
+});

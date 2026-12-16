@@ -112,6 +112,18 @@ export function taskStatusOf(items: QmsRequestItem[], rawCategoryStatus: unknown
   return toTaskStatus(rawCategoryStatus);
 }
 
+/**
+ * Partial item: "partial" bila ada barang yang realisasinya lebih dari 0 tapi kurang dari yang diajukan;
+ * "full" bila semua barang terisi realisasinya dan sama dengan pengajuan; selain itu null (belum ada realisasi, atau campur).
+ */
+export function partialItemState(
+  items: ReadonlyArray<{ qty?: number | string; realisasiPengajuan?: number | string }>,
+): "partial" | "full" | null {
+  const rows = items.map((it) => ({ qty: num(it.qty), done: it.realisasiPengajuan === "" || it.realisasiPengajuan == null ? 0 : num(it.realisasiPengajuan) }));
+  if (rows.some((r) => r.done > 0 && r.done < r.qty)) return "partial";
+  return rows.length > 0 && rows.every((r) => r.done > 0 && r.done === r.qty) ? "full" : null;
+}
+
 export const taskKey = (requestNumber: string, category: string) => `${requestNumber}::${category}`;
 
 const DAY_MS = 86_400_000;

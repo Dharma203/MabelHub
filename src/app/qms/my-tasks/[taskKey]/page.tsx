@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 import { useSupplierOptions } from "@/hooks/use-supplier-options";
@@ -18,7 +18,9 @@ import {
 import { useQms } from "../../qms-context";
 import { EmptyRow, Panel } from "@/components/ui/panel";
 import { Tabs } from "@/components/ui/tabs";
+import { supplierKategoriFor } from "@/lib/supplier";
 import { ProductDetailsTable } from "../../product-details-table";
+import { VendorModal } from "../../vendor-modal";
 import { useBrandPhotos } from "../../use-brand-photos";
 import { PageState, StatusPill } from "../../qms-ui";
 
@@ -29,6 +31,7 @@ type HistoryRow = { _id?: string; action?: string; by?: string; at?: string };
 
 export default function TaskDetailPage() {
   const params = useParams<{ taskKey: string }>();
+  const router = useRouter();
   const key = decodeURIComponent(params.taskKey ?? "");
   const { tasks, nowMs, notify, act } = useQms();
   const task = useMemo(
@@ -39,6 +42,7 @@ export default function TaskDetailPage() {
 
   const [tab, setTab] = useState<Tab>("Overview");
   const [openItem, setOpenItem] = useState<string | null>(null);
+  const [vendorFor, setVendorFor] = useState<{ id: string; company: string; kategori: string } | null>(null);
   const [edits, setEdits] = useState<Record<string, ItemEdit>>({});
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ reason: string; description: string } | null>(null);
@@ -110,16 +114,19 @@ export default function TaskDetailPage() {
 
   const onSubmit = () => {
     const err = submitError(task.items, edits);
-    if (err) return notify(err);
+    if (err) return notify(err, "error");
     // Status barang tidak diubah di sini; pilihan user di tabel dipertahankan.
     void run(
       () => save(undefined, "Task disubmit"),
-      () => setEdits({}),
+      () => {
+        setEdits({});
+        router.push("/qms/my-tasks");
+      },
     );
   };
 
   const onPending = () => {
-    if (!pending?.reason) return notify("Pilih alasan hold");
+    if (!pending?.reason) return notify("Pilih alasan hold", "error");
     const note = pendingNote(pending.reason, pending.description);
     void run(async () => {
       const saved = await save({ catatanAdminItem: note }, "Alasan hold tersimpan");
@@ -143,6 +150,20 @@ export default function TaskDetailPage() {
       >
         <Tabs tabs={TABS} value={tab} onChange={setTab} />
         {photoInput}
+        {vendorFor && (
+          <VendorModal
+            companies={supplier.companies}
+            company={vendorFor.company}
+            kategori={vendorFor.kategori}
+            onClose={() => setVendorFor(null)}
+            onSaved={async ({ perusahaan, name }) => {
+              await supplier.reloadVendors(perusahaan);
+              setField(vendorFor.id, { perusahaanAdminItem: perusahaan, vendorAdminItem: name });
+              setVendorFor(null);
+              notify(`Vendor ${name} ditambahkan`);
+            }}
+          />
+        )}
 
         {tab === "Overview" && (
           <div className="panel-body">
@@ -183,6 +204,7 @@ export default function TaskDetailPage() {
             photos={photos}
             photoBusy={photoBusy}
             onPickPhoto={pick}
+            onAddVendor={(id, company, itemCategory) => setVendorFor({ id, company, kategori: supplierKategoriFor(itemCategory) })}
           />
         )}
 

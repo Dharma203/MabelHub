@@ -78,7 +78,7 @@ describe("POST take request", () => {
   });
 
   it("request tanpa kategori admin ini: 403", async () => {
-    mockGroups = ["MAIN_PRODUCT"];
+    mockGroups = ["MAIN_PRODUCT_DAN_LAINNYA"];
     expect((await take("R-1")).status).toBe(403);
   });
 

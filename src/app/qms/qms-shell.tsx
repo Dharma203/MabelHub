@@ -31,7 +31,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading: sessionLoading } = useSession();
-  const { tasks, toast, notify, unread } = useQms();
+  const { tasks, toast, toastTone, notify, unread } = useQms();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -60,7 +60,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
       window.location.assign("/qms");
     } catch {
       setLeaving(false);
-      notify("Gagal kembali ke superadmin, coba lagi");
+      notify("Gagal kembali ke superadmin, coba lagi", "error");
     }
   }
 
@@ -73,7 +73,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
       router.replace("/");
     } catch {
       setLoggingOut(false);
-      notify("Gagal logout, coba lagi");
+      notify("Gagal logout, coba lagi", "error");
     }
   }
 
@@ -205,7 +205,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       {loginAsOpen && <LoginAsModal onClose={() => setLoginAsOpen(false)} notify={notify} />}
-      <div className={`toast${toast ? " show" : ""}`} role="status">{toast}</div>
+      <div className={`toast ${toastTone}${toast ? " show" : ""}`} role="status">{toast}</div>
     </PortalScope>
   );
 }

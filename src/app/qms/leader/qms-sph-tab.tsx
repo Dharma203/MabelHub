@@ -10,28 +10,34 @@ import {
   groupQuotationItems,
   isIssuable,
   quotationFileName,
+  requestSalesOf,
   signerFor,
   type QuotationGroup,
   type QuotationItem,
 } from "@/lib/quotation";
 import type { LetterLine } from "@/lib/quotation-pdf";
+import { defaultTerms } from "@/lib/sales-proposal";
 
 import { EmptyRow } from "@/components/ui/panel";
 
 export type SphRequest = {
   requestId: string;
   requestor?: string;
-  createdBy?: { role?: string };
+  createdBy?: { role?: string; userId?: string; fullName?: string };
+  assignedTo?: { role?: string; userId?: string; fullName?: string };
   pemohon?: string;
   lokasi?: string;
   items?: QuotationItem[];
   brandPhotos?: Record<string, string>;
   brandThumbs?: Record<string, string>;
+  /** T&C surat penawaran dari tab Term & Condition; kosong = bawaan usulan sales. */
+  termsSph?: string[];
 };
 
 type Placement = "lampiran" | "inline";
 type Columns = 1 | 2 | 3;
-type Letter = { url: string; fileName: string; number: string; signed: boolean };
+/** `issued` false = pratinjau: nomor surat belum diterbitkan dan email belum dikirim. */
+type Letter = { url: string; blob: Blob; fileName: string; number: string; signed: boolean; issued: boolean };
 type Issued = { key: string; number: string; issuedAt: string };
 
 /** Foto di storage lewat penyaji aplikasi memakai proxy agar PDF tidak terkena CORS; data lama dipakai apa adanya. */
@@ -40,25 +46,30 @@ const pdfPhotoUrl = (url: string) => (url.startsWith("/api/e-procurement/request
 async function buildLetter(
   request: SphRequest,
   group: QuotationGroup,
-  opts: { placement: Placement; columns: Columns; skipPhotos: ReadonlySet<string> },
+  opts: { placement: Placement; columns: Columns; skipPhotos: ReadonlySet<string>; issue: boolean },
 ): Promise<Letter> {
   const company = group.company;
+  const sales = requestSalesOf(request);
   if (!company) throw new Error(`Kop surat ${group.label} belum tersedia`);
 
   // Pustaka PDF dimuat saat dipakai saja agar halaman detail tetap ringan.
   const { buildQuotationPdf } = await import("@/lib/quotation-pdf");
-  const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(request.requestId)}/quotations`, {
-    method: "POST",
-    credentials: "include",
-  });
-  const json = (await res.json().catch(() => ({}))) as { data?: Issued[]; error?: string };
-  if (!res.ok) throw new Error(json.error ?? "Gagal menerbitkan nomor surat");
-  const issued = json.data?.find((d) => d.key === company.key);
-  if (!issued) throw new Error(`Nomor surat ${company.name} tidak diterima. Coba lagi.`);
+  let issued: Issued = { key: company.key, number: "(pratinjau, belum terbit)", issuedAt: new Date().toISOString() };
+  if (opts.issue) {
+    const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(request.requestId)}/quotations`, {
+      method: "POST",
+      credentials: "include",
+    });
+    const json = (await res.json().catch(() => ({}))) as { data?: Issued[]; error?: string };
+    if (!res.ok) throw new Error(json.error ?? "Gagal menerbitkan nomor surat");
+    const found = json.data?.find((d) => d.key === company.key);
+    if (!found) throw new Error(`Nomor surat ${company.name} tidak diterima. Coba lagi.`);
+    issued = found;
+  }
 
   const [kop, signature] = await Promise.all([
     loadPdfImage(encodeURI(company.kopPath)),
-    loadPdfImage(`/api/e-procurement/quotation-signatures/${company.key}`),
+    loadPdfImage(`/api/e-procurement/quotation-signatures/${company.key}?userId=${sales.userId}`),
   ]);
   if (!kop) throw new Error(`Kop surat ${company.name} tidak ditemukan`);
 
@@ -81,19 +92,45 @@ async function buildLetter(
     requestId: request.requestId,
     pemohon: request.pemohon ?? "",
     lokasi: request.lokasi ?? "",
-    signer: signerFor(company, request.requestor ?? "", request.createdBy?.role),
+    signer: signerFor(company, sales.name, sales.role),
     lines,
+    terms: request.termsSph ?? defaultTerms(),
     total: group.total,
     kop,
     signature,
     images: { inline: opts.placement === "inline", columns: opts.columns },
   });
+  const blob = pdf.output("blob");
   return {
-    url: URL.createObjectURL(pdf.output("blob")),
+    url: URL.createObjectURL(blob),
+    blob,
+    issued: opts.issue,
     fileName: quotationFileName(request.pemohon ?? "", request.requestId, company.name),
     number: issued.number,
     signed: signature !== null,
   };
+}
+
+/** Kirim PDF SPH yang baru terbit ke penerima terkait (Leader, Sales, Admin Procurement, Admin Purchasing). */
+async function emailLetter(requestId: string, group: QuotationGroup, letter: Letter): Promise<{ ok: boolean; message: string }> {
+  const form = new FormData();
+  form.append("file", letter.blob, letter.fileName);
+  form.append("number", letter.number);
+  form.append("company", group.key);
+  try {
+    const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(requestId)}/sph-email`, {
+      method: "POST",
+      credentials: "include",
+      body: form,
+    });
+    const json = (await res.json().catch(() => ({}))) as { data?: { sent: number; total: number; skipped?: string }; error?: string };
+    if (!res.ok || !json.data) return { ok: false, message: json.error ?? "Gagal mengirim email" };
+    if (json.data.skipped) return { ok: false, message: json.data.skipped };
+    const { sent, total } = json.data;
+    return sent === total ? { ok: true, message: `Email terkirim ke ${sent} penerima.` } : { ok: false, message: `hanya ${sent} dari ${total} penerima` };
+  } catch {
+    return { ok: false, message: "jaringan bermasalah" };
+  }
 }
 
 function ProviderCard({
@@ -101,12 +138,14 @@ function ProviderCard({
   letter,
   busy,
   error,
+  onPreview,
   onGenerate,
 }: {
   group: QuotationGroup;
   letter?: Letter;
   busy: boolean;
   error?: string;
+  onPreview: () => void;
   onGenerate: () => void;
 }) {
   const issuable = isIssuable(group);
@@ -120,14 +159,20 @@ function ProviderCard({
     <div className="item-card">
       <div className="item-card-head">
         <h3>{group.label}</h3>
-        <button type="button" className="primary-button" disabled={!issuable || busy} onClick={onGenerate}>
-          {busy ? "Menyusun PDF…" : letter ? "Generate Ulang" : "Generate PDF"}
-        </button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" className="secondary-button" disabled={!issuable || busy} onClick={onPreview}>
+            Preview SPH
+          </button>
+          <button type="button" className="primary-button" disabled={!issuable || busy} onClick={onGenerate}>
+            {busy ? "Memproses…" : "Generate SPH"}
+          </button>
+        </div>
       </div>
       <dl className="kv-grid">
         <div className="kv"><dt>Barang</dt><dd>{group.lines.length}</dd></div>
         <div className="kv"><dt>Total Penawaran</dt><dd>{formatRupiah(group.total)}</dd></div>
         {letter && <div className="kv"><dt>Nomor Surat</dt><dd>{letter.number}</dd></div>}
+        {letter && !letter.issued && <div className="kv"><dt>Status</dt><dd>Pratinjau (belum diterbitkan, email belum dikirim)</dd></div>}
       </dl>
       {reason && <p className="field-hint" style={{ marginTop: 12 }}>{reason}</p>}
       {error && <div className="error-box" role="alert" style={{ marginTop: 16, marginBottom: 0 }}>{error}</div>}
@@ -146,7 +191,7 @@ function ProviderCard({
 }
 
 /** Tab Generate SPH: surat penawaran per penyedia dari barang Done, dengan pengaturan gambar seperti Usulan Sales. */
-export function SphTab({ request, notify }: { request: SphRequest; notify: (m: string) => void }) {
+export function SphTab({ request, notify }: { request: SphRequest; notify: (m: string, tone?: "success" | "error") => void }) {
   const groups = useMemo(() => groupQuotationItems(request.items ?? []), [request.items]);
   const [placement, setPlacement] = useState<Placement>("lampiran");
   const [columns, setColumns] = useState<Columns>(1);
@@ -185,7 +230,8 @@ export function SphTab({ request, notify }: { request: SphRequest; notify: (m: s
     });
   }
 
-  async function generate(group: QuotationGroup) {
+  /** `issue` false = pratinjau saja; true = terbitkan nomor surat lalu kirim PDF lewat email. */
+  async function generate(group: QuotationGroup, issue: boolean) {
     setBusyKey(group.key);
     setErrors((e) => ({ ...e, [group.key]: "" }));
     try {
@@ -193,12 +239,17 @@ export function SphTab({ request, notify }: { request: SphRequest; notify: (m: s
         placement,
         columns: selected < 2 ? 1 : columns,
         skipPhotos,
+        issue,
       });
       const old = letters[group.key];
       if (old) URL.revokeObjectURL(old.url);
       urls.current.push(letter.url);
       setLetters((l) => ({ ...l, [group.key]: letter }));
-      notify(`Surat penawaran ${group.label} siap`);
+      if (!issue) return notify(`Pratinjau surat ${group.label} siap`);
+
+      const sent = await emailLetter(request.requestId, group, letter);
+      if (sent.ok) notify(`SPH ${group.label} terbit. ${sent.message}`);
+      else notify(`SPH ${group.label} terbit, tetapi email gagal: ${sent.message}`, "error");
     } catch (e) {
       setErrors((er) => ({ ...er, [group.key]: e instanceof Error ? e.message : "Gagal membuat PDF" }));
     } finally {
@@ -269,7 +320,8 @@ export function SphTab({ request, notify }: { request: SphRequest; notify: (m: s
             letter={letters[g.key]}
             busy={busyKey === g.key}
             error={errors[g.key]}
-            onGenerate={() => void generate(g)}
+            onPreview={() => void generate(g, false)}
+            onGenerate={() => void generate(g, true)}
           />
         ))}
       </div>

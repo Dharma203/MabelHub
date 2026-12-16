@@ -23,6 +23,7 @@ const COLUMNS: TemplateColumn[] = [
     width: 30,
     samples: ["MABEL SOLUSI MANDIRI", "ARDIT SOLUSI NUSANTARA"],
   },
+  { key: "kategori", header: "Kategori", width: 18, samples: ["ELEKTRONIK", "MEUBELAIR"] },
   { key: "tahun", header: "Tahun *", width: 12, samples: ["2025", "2024"] },
   { key: "sumber", header: "Sumber", width: 18, samples: ["Website", "Referensi"] },
   {
@@ -54,6 +55,7 @@ const ALIASES: Record<keyof SupplierFields, string[]> = {
   name: ["vendor", "namavendor", "supplier", "namasupplier", "nama"],
   tahun: ["tahun", "year"],
   sumber: ["sumber", "source"],
+  kategori: ["kategori", "category"],
   pic_name: ["pic", "namapic", "picname"],
   no_telepon: ["notelepon", "telepon", "nohp", "nomorhp", "phone"],
   alamat: ["alamat", "address"],

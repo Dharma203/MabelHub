@@ -11,6 +11,9 @@ const NUMBER_FIELDS = {
   hargaPenawaran: "Harga penawaran",
 } as const;
 
+const MAX_TERMS = 60;
+const MAX_TERM_LENGTH = 500;
+
 type NumberField = keyof typeof NUMBER_FIELDS;
 
 /** Isian teks/pilihan yang boleh dikoreksi leader. Opsional: klien yang tidak mengirimnya tidak menghapus nilainya. */
@@ -35,10 +38,15 @@ export type OfferEdit = { id: string; harga: number };
 export type ApprovalEdit =
   | { kind: "item"; item: ItemEdit }
   | { kind: "offers"; offers: OfferEdit[] }
+  | { kind: "terms"; terms: string[] }
   | { kind: "final"; statusAkhir: string };
 
-/** Nilai parameter status_akhir yang bisa dipilih di card Approval. */
+/** Pilihan Status Akhir di halaman approval QMS. */
+export const QMS_FINAL_STATUSES = ["RILIS SPH", "REVISI", "CANCEL", "HOLD"] as const;
+
+/** Nilai status akhir yang diterima: pilihan QMS, atau nilai parameter status_akhir lama (card Approval non-QMS). */
 export const isFinalStatus = (value: string) =>
+  (QMS_FINAL_STATUSES as readonly string[]).includes(value) ||
   ["rilis kontrak", "barang terkirim ke user", "terbit bast"].some((s) => value.toLowerCase().includes(s));
 
 type Parsed = { ok: true; value: ApprovalEdit } | { ok: false; error: string };
@@ -47,7 +55,7 @@ const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" ? (v as Record<string, unknown>) : {};
 const fail = (error: string) => ({ ok: false as const, error });
 
-/** Body berisi `item` (barang request), `offers` (harga penawaran usulan sales), atau `statusAkhir`. */
+/** Body berisi `item` (barang request), `offers` (harga penawaran usulan sales), `terms` (T&C surat penawaran), atau `statusAkhir`. */
 export function parseApprovalEdit(body: unknown): Parsed {
   const raw = record(body);
 
@@ -55,6 +63,13 @@ export function parseApprovalEdit(body: unknown): Parsed {
     const statusAkhir = raw.statusAkhir.trim();
     if (statusAkhir && !isFinalStatus(statusAkhir)) return fail("Status akhir tidak dikenali");
     return { ok: true, value: { kind: "final", statusAkhir } };
+  }
+
+  if (Array.isArray(raw.terms)) {
+    const terms = raw.terms.map((t) => String(t ?? "").trim()).filter(Boolean);
+    if (terms.length > MAX_TERMS) return fail(`Term & Condition maksimal ${MAX_TERMS} butir`);
+    if (terms.some((t) => t.length > MAX_TERM_LENGTH)) return fail(`Satu butir Term & Condition maksimal ${MAX_TERM_LENGTH} karakter`);
+    return { ok: true, value: { kind: "terms", terms } };
   }
 
   if (Array.isArray(raw.offers)) {

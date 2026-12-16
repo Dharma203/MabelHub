@@ -11,8 +11,6 @@ export type QuotationCompany = {
   code: string;
   name: string;
   kopPath: string;
-  /** null: nama diambil dari requestor. */
-  signer: Signer | null;
   /** Gambar di folder public; surat tanpa footer/watermark bila tidak diisi. */
   footerPath?: string;
   watermarkPath?: string;
@@ -27,28 +25,24 @@ export const QUOTATION_COMPANIES: readonly QuotationCompany[] = [
     code: "MBL",
     name: "Mabel Solusi Mandiri",
     kopPath: "/images/kop/Mabel Solusi Mandiri.png",
-    signer: { name: "Arie Muhamad Fajar", title: "Account Manager" },
   },
   {
     key: "ardit",
     code: "ARD",
     name: "Ardit Solusi Nusantara",
     kopPath: "/images/kop/Kop Ardit.png",
-    signer: null,
   },
   {
     key: "mekar",
     code: "MKM",
     name: "Mekar Kreasi Mandiri",
     kopPath: "/images/kop/Mekar Kreasi Mandiri.png",
-    signer: null,
   },
   {
     key: "bahtera",
     code: "BAN",
     name: "Bahtera Arta Niaga",
     kopPath: "/images/kop/Bahtera Arta Niaga.png",
-    signer: null,
   },
 ];
 
@@ -156,14 +150,28 @@ export function toTitleCase(text: string): string {
     .join(" ");
 }
 
-/** Penanda tangan dari requestor; jabatannya mengikuti role-nya. */
+/** Penanda tangan selalu requestor (tidak ada penanda tangan tetap per perusahaan); jabatannya mengikuti role-nya. */
 export function signerFor(company: QuotationCompany, requestor: string, role?: string): Signer {
-  return (
-    company.signer ?? {
-      name: toTitleCase(requestor) || company.name,
-      title: toTitleCase(role ?? "") || DEFAULT_SIGNER_TITLE,
-    }
-  );
+  return {
+    name: toTitleCase(requestor) || company.name,
+    title: toTitleCase(role ?? "") || DEFAULT_SIGNER_TITLE,
+  };
+}
+
+type RequestActor = { userId?: string; fullName?: string; role?: string };
+
+/**
+ * Penanda tangan SPH e-proc = requestor. Nama memakai kolom `requestor` (cadangan: nama akun); jabatan dan TTD
+ * (Manajemen TTD) dari akun pemilik request: penerima tugas, atau pembuat bila tidak ada.
+ * Leader yang membuat untuk dirinya sendiri berarti Leader itu yang menandatangani.
+ */
+export function requestSalesOf(request: { requestor?: string; createdBy?: RequestActor; assignedTo?: RequestActor }) {
+  const owner = request.assignedTo?.userId ? request.assignedTo : request.createdBy;
+  return {
+    userId: owner?.userId ?? "",
+    name: request.requestor || owner?.fullName || "",
+    role: owner?.role,
+  };
 }
 
 const ROMAN_MONTHS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
