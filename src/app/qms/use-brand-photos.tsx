@@ -15,7 +15,7 @@ type PhotoResponse = { brandPhotos?: Record<string, string>; brandThumbs?: Recor
  * Foto per merek untuk satu request (`base` = /api/e-procurement/requests/<id>): dimuat saat `enabled`,
  * dan `pick` membuka pemilih file lalu mengganti foto merek itu. Render `input` sekali di halaman.
  */
-export function useBrandPhotos(base: string, enabled: boolean, notify: (m: string) => void) {
+export function useBrandPhotos(base: string, enabled: boolean, notify: (m: string, tone?: "success" | "error") => void) {
   const [photos, setPhotos] = useState<BrandPhotos>({ full: {}, thumb: {} });
   const [photoBusy, setPhotoBusy] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -41,12 +41,12 @@ export function useBrandPhotos(base: string, enabled: boolean, notify: (m: strin
     e.target.value = "";
     const t = target.current;
     if (!file || !t) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return notify("Foto harus berformat JPG, PNG, atau WebP");
-    if (file.size > MAX_SOURCE_PHOTO_BYTES) return notify("Ukuran foto maksimal 15 MB");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return notify("Foto harus berformat JPG, PNG, atau WebP", "error");
+    if (file.size > MAX_SOURCE_PHOTO_BYTES) return notify("Ukuran foto maksimal 15 MB", "error");
     setPhotoBusy(t.brand);
     try {
       const prepared = await preparePhoto(file);
-      if (prepared.foto.size > MAX_BRAND_PHOTO_BYTES) return notify("Foto masih lebih dari 2 MB setelah diperkecil. Pilih foto lain");
+      if (prepared.foto.size > MAX_BRAND_PHOTO_BYTES) return notify("Foto masih lebih dari 2 MB setelah diperkecil. Pilih foto lain", "error");
       const upload = await uploadPhoto(prepared);
       const res = await fetch(`${base}/brand-photos`, {
         method: "PUT",
@@ -59,7 +59,7 @@ export function useBrandPhotos(base: string, enabled: boolean, notify: (m: strin
       setPhotos({ full: json.brandPhotos ?? {}, thumb: json.brandThumbs ?? {} });
       notify(`Foto ${t.label} diganti`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Gagal mengganti foto");
+      notify(err instanceof Error ? err.message : "Gagal mengganti foto", "error");
     } finally {
       setPhotoBusy("");
     }

@@ -1,4 +1,5 @@
 /** Menyusun PDF Surat Penawaran Harga (A4, satuan mm). Dipanggil di browser. */
+import { pdfText, stripInvisible } from "@/lib/pdf-text";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -151,31 +152,11 @@ const TEMPLATE_STYLE: typeof DEFAULT_STYLE = {
   attachmentTitleY: 12,
 };
 
-/** Font bawaan PDF hanya mengenal Latin-1; simbol dari datasheet diganti padanan teksnya. */
-const SYMBOLS: Record<string, string> = {
-  "≤": "<=",
-  "≥": ">=",
-  "≠": "!=",
-  "≈": "~",
-  "→": "->",
-  "←": "<-",
-  "↔": "<->",
-  "−": "-",
-  "Ω": "Ohm",
-  "μ": "µ",
-  "π": "pi",
-};
-
-export function pdfText(value: string): string {
-  return stripInvisible(value).replace(/[≤≥≠≈→←↔−Ωμπ]/g, (symbol) => SYMBOLS[symbol]);
-}
-
-function stripInvisible(value: string): string {
-  return value.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, "");
-}
 
 const imageFormat = (dataUrl: string) =>
   dataUrl.startsWith("data:image/png") ? "PNG" : dataUrl.startsWith("data:image/webp") ? "WEBP" : "JPEG";
+
+export { pdfText };
 
 export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -436,18 +417,27 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
     y += style.termsHeadingGap;
     font("normal", 8.5, style.termsColor);
     const columnWidth = CONTENT_WIDTH / 2;
-    for (let i = 0; i < terms.length; i += 2) {
-      const cells: string[][] = terms.slice(i, i + 2).map((term) => doc.splitTextToSize(clean(term), columnWidth - 8));
-      const height = Math.max(...cells.map((c) => c.length)) * style.termsLine + style.termsRowGap;
-      ensureSpace(height);
-      font("normal", 8.5, style.termsColor);
-      cells.forEach((text, column) => {
-        const x = MARGIN + column * columnWidth;
-        doc.text("•", x + style.termsIndent, y);
-        doc.text(text, x + style.termsIndent + 3, y);
-      });
-      y += height;
-    }
+    // Tiap kolom mengalir sendiri: butir yang membungkus di satu kolom tidak mendorong kolom lainnya.
+    // shortcut: seluruh blok T&C ditaruh utuh di satu halaman (tidak dipecah antar halaman), cukup untuk daftar T&C normal.
+    const columns = [0, 1].map((column) =>
+      terms
+        .filter((_, i) => i % 2 === column)
+        .map((term) => doc.splitTextToSize(clean(term), columnWidth - 8) as string[]),
+    );
+    const heightOf = (cells: string[][]) => cells.reduce((sum, c) => sum + c.length * style.termsLine + style.termsRowGap, 0);
+    const blockHeight = Math.max(...columns.map(heightOf));
+    ensureSpace(blockHeight);
+    font("normal", 8.5, style.termsColor);
+    columns.forEach((cells, column) => {
+      const x = MARGIN + column * columnWidth;
+      let cy = y;
+      for (const text of cells) {
+        doc.text("•", x + style.termsIndent, cy);
+        doc.text(text, x + style.termsIndent + 3, cy);
+        cy += text.length * style.termsLine + style.termsRowGap;
+      }
+    });
+    y += blockHeight;
   }
 
   y += style.closingGap;

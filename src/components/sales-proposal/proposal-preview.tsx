@@ -33,7 +33,7 @@ async function buildPdf(requestId: string, proposal: SalesProposal) {
     import("@/lib/quotation-pdf"),
     loadPdfFonts(),
     loadPdfImage(encodeURI(company.kopPath)),
-    loadPdfImage(`/api/e-procurement/quotation-signatures/${company.key}`),
+    loadPdfImage(`/api/e-procurement/quotation-signatures/${company.key}?userId=${proposal.sales.userId}`),
     optional(company.footerPath),
     optional(company.watermarkPath),
   ]);

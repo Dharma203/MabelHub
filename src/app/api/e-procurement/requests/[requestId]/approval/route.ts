@@ -29,6 +29,18 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
       return NextResponse.json({ error: "Request ini di luar akses Anda" }, { status: 403 });
     }
 
+    if (parsed.value.kind === "terms") {
+      const now = new Date();
+      await col.updateOne({ requestId }, { $set: { termsSph: parsed.value.terms, updatedAt: now } });
+      await db.collection("eproc_history").insertOne({
+        requestId,
+        action: `Term & Condition surat penawaran diperbarui (${parsed.value.terms.length} butir)`,
+        at: now,
+        by: auth.session.fullName,
+      });
+      return NextResponse.json({ data: { terms: parsed.value.terms } });
+    }
+
     if (parsed.value.kind === "offers") {
       const result = await updateOfferPrices(db, auth.session, requestId, parsed.value.offers);
       if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });

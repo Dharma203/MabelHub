@@ -5,6 +5,7 @@ import {
   isIssuable,
   quotationFileName,
   signerFor,
+  requestSalesOf,
 } from "./quotation";
 
 const item = (over: Record<string, unknown> = {}) => ({
@@ -68,7 +69,7 @@ describe("format surat", () => {
     );
   });
 
-  it("memakai requestor bila penyedia belum punya penanda tangan", () => {
+  it("memakai requestor sebagai penanda tangan", () => {
     const ardit = findQuotationCompany("ARDIT SOLUSI NUSANTARA")!;
     expect(signerFor(ardit, "Sari")).toEqual({ name: "Sari", title: "Account Manager" });
   });
@@ -79,8 +80,29 @@ describe("format surat", () => {
     expect(signerFor(ardit, "sari", "SALES")).toEqual({ name: "Sari", title: "Sales" });
   });
 
-  it("penanda tangan tetap perusahaan tidak berubah oleh role", () => {
+  it("semua penyedia, termasuk Mabel Solusi Mandiri, memakai requestor (tidak ada penanda tangan tetap)", () => {
     const mabel = findQuotationCompany("Mabel Solusi Mandiri")!;
-    expect(signerFor(mabel, "BUDI", "SALES")).toEqual({ name: "Arie Muhamad Fajar", title: "Account Manager" });
+    expect(signerFor(mabel, "Muhamad Fatah Rozaq", "SALES")).toEqual({ name: "Muhamad Fatah Rozaq", title: "Sales" });
+  });
+});
+
+describe("requestSalesOf", () => {
+  it("penanda tangan adalah requestor; TTD dan jabatan dari penerima tugas", () => {
+    const sales = requestSalesOf({
+      requestor: "Ramadan",
+      createdBy: { userId: "su", fullName: "Superadmin", role: "SUPERADMIN" },
+      assignedTo: { userId: "rama", fullName: "Rama Akun", role: "SALES" },
+    });
+    expect(sales).toEqual({ userId: "rama", name: "Ramadan", role: "SALES" });
+  });
+
+  it("Leader yang membuat untuk dirinya sendiri menjadi penanda tangan", () => {
+    const leader = { userId: "arie", fullName: "Arie Fajar", role: "LEADER" };
+    expect(requestSalesOf({ requestor: "Arie Fajar", createdBy: leader, assignedTo: leader })).toEqual({ userId: "arie", name: "Arie Fajar", role: "LEADER" });
+  });
+
+  it("tanpa penerima tugas memakai pembuat; tanpa requestor memakai nama akun", () => {
+    expect(requestSalesOf({ createdBy: { userId: "beffry", fullName: "Beffry", role: "SALES" } })).toEqual({ userId: "beffry", name: "Beffry", role: "SALES" });
+    expect(requestSalesOf({ requestor: "Nama Lama" })).toEqual({ userId: "", name: "Nama Lama", role: undefined });
   });
 });

@@ -64,6 +64,16 @@ type ProductItem = {
   linkEcom: string
 }
 
+/** Angka dengan pemisah ribuan (1.500.000); kosong tetap kosong. */
+function formatThousands(value: number | ''): string {
+  return value === '' ? '' : Number(value).toLocaleString('id-ID')
+}
+
+function parseThousands(text: string): number | '' {
+  const digits = text.replace(/\D/g, '')
+  return digits === '' ? '' : Number(digits)
+}
+
 function cn(...s: Array<string | false | null | undefined>) {
   return s.filter(Boolean).join(' ')
 }
@@ -916,22 +926,20 @@ export function EProcurementRequestForm({
 
     for (let i = 0; i < items.length; i++) {
       const it = items[i]
-      if (it.qty > 0) {
-        if (
-          !String(it.merek).trim() ||
-          !String(it.subKategori).trim() ||
-          !it.qty ||
-          !String(it.spesifikasi).trim() ||
-          it.paguPerItem === '' ||
-          it.hargaTayang === '' ||
-          !String(it.linkInaproc).trim() ||
-          !String(it.linkEcom).trim()
-        ) {
-          alert(
-            `Data produk ke-${i + 1} belum lengkap. Harap isi semua kolom (Merek, SubKategori, Qty, Spesifikasi, Pagu, Harga, Link Inaproc, Link Ecom).`,
-          )
-          return
-        }
+      if (
+        !String(it.merek).trim() ||
+        !String(it.subKategori).trim() ||
+        !it.qty ||
+        !String(it.spesifikasi).trim() ||
+        it.paguPerItem === '' ||
+        it.hargaTayang === '' ||
+        !String(it.linkInaproc).trim() ||
+        !String(it.linkEcom).trim()
+      ) {
+        alert(
+          `Data produk ke-${i + 1} belum lengkap. Harap isi semua kolom (Merek, SubKategori, Qty, Spesifikasi, Pagu, Harga, Link Inaproc, Link Ecom).`,
+        )
+        return
       }
     }
 
@@ -1518,31 +1526,23 @@ export function EProcurementRequestForm({
                 className='relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5'
               >
                 <div
-                  className={`absolute inset-y-0 left-0 w-2 ${it.qty === 0 ? 'bg-red-500' : 'bg-blue-600'}`}
+                  className={`absolute inset-y-0 left-0 w-2 bg-blue-600`}
                 />
 
                 <div
-                  className={`absolute left-5 top-5 grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white ${it.qty === 0 ? 'bg-red-500' : 'bg-blue-600'}`}
+                  className={`absolute left-5 top-5 grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white bg-blue-600`}
                 >
                   {idx + 1}
                 </div>
 
-                {it.qty > 0 && (
-                  <button
-                    onClick={() => removeItem(it.id)}
-                    className='absolute right-6 top-4 rounded-full px-3 py-2 ring-1 ring-gray-300 bg-white text-black font-extrabold hover:bg-gray-100'
-                    aria-label='Remove item'
-                    title='Remove item'
-                  >
-                    X
-                  </button>
-                )}
-
-                {it.qty === 0 && (
-                  <div className='absolute right-6 top-4 rounded-md px-3 py-1 bg-red-100 text-red-700 text-xs font-bold ring-1 ring-red-200'>
-                    DIHAPUS
-                  </div>
-                )}
+                <button
+                  onClick={() => removeItem(it.id)}
+                  className='absolute right-6 top-4 rounded-full px-3 py-2 ring-1 ring-gray-300 bg-white text-black font-extrabold hover:bg-gray-100'
+                  aria-label='Remove item'
+                  title='Remove item'
+                >
+                  X
+                </button>
 
                 <div className='mb-6 p-8 pl-20'>
                   <div className='grid grid-cols-1 gap-5 md:grid-cols-12'>
@@ -1551,7 +1551,6 @@ export function EProcurementRequestForm({
                         MEREK PRODUK
                       </label>
                       <input
-                        disabled={it.qty === 0}
                         required
                         value={it.merek}
                         onChange={(e) =>
@@ -1566,7 +1565,6 @@ export function EProcurementRequestForm({
                         KATEGORI
                       </label>
                       <select
-                        disabled={it.qty === 0}
                         required
                         value={it.kategori}
                         onChange={(e) => {
@@ -1600,7 +1598,6 @@ export function EProcurementRequestForm({
                         type='number'
                         min={0}
                         required
-                        disabled={it.qty === 0}
                         value={it.qty}
                         onChange={(e) => {
                           const val = Number(e.target.value)
@@ -1615,8 +1612,7 @@ export function EProcurementRequestForm({
                         SUB-KATEGORI
                       </label>
                       <SearchableSelect
-                        isDisabled={it.qty === 0}
-                        required
+                                                required
                         value={it.subKategori}
                         onChange={(val: string) =>
                           updateItem(it.id, 'subKategori', val)
@@ -1648,7 +1644,6 @@ export function EProcurementRequestForm({
                       <input
                         type='file'
                         accept='image/jpeg,image/png,image/webp'
-                        disabled={it.qty === 0}
                         onChange={(e) => handleBrandPhoto(e, it.merek)}
                         className='mt-2 block h-12 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1 file:font-semibold file:text-blue-700'
                       />
@@ -1689,7 +1684,6 @@ export function EProcurementRequestForm({
                     </label>
                     <textarea
                       required
-                      disabled={it.qty === 0}
                       value={it.spesifikasi}
                       onChange={(e) =>
                         updateItem(it.id, 'spesifikasi', e.target.value)
@@ -1706,15 +1700,10 @@ export function EProcurementRequestForm({
                       </label>
                       <input
                         required
-                        disabled={it.qty === 0}
-                        type='number'
-                        value={it.paguPerItem}
+                        inputMode='numeric'
+                        value={formatThousands(it.paguPerItem)}
                         onChange={(e) =>
-                          updateItem(
-                            it.id,
-                            'paguPerItem',
-                            Number(e.target.value),
-                          )
+                          updateItem(it.id, 'paguPerItem', parseThousands(e.target.value))
                         }
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
@@ -1726,16 +1715,10 @@ export function EProcurementRequestForm({
                       </label>
                       <input
                         required
-                        disabled={it.qty === 0}
-                        type='number'
-                        min={0}
-                        value={it.hargaTayang}
+                        inputMode='numeric'
+                        value={formatThousands(it.hargaTayang)}
                         onChange={(e) =>
-                          updateItem(
-                            it.id,
-                            'hargaTayang',
-                            Number(e.target.value),
-                          )
+                          updateItem(it.id, 'hargaTayang', parseThousands(e.target.value))
                         }
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
@@ -1747,7 +1730,6 @@ export function EProcurementRequestForm({
                       </label>
                       <input
                         required
-                        disabled={it.qty === 0}
                         value={it.linkInaproc}
                         onChange={(e) =>
                           updateItem(it.id, 'linkInaproc', e.target.value)
@@ -1762,7 +1744,6 @@ export function EProcurementRequestForm({
                       </label>
                       <input
                         required
-                        disabled={it.qty === 0}
                         value={it.linkEcom}
                         onChange={(e) =>
                           updateItem(it.id, 'linkEcom', e.target.value)

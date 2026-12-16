@@ -13,7 +13,7 @@
   },
   {
     "subKategori": "PC AIO (ALL IN ONE)",
-    "group": "MAIN_PRODUCT"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "SERVER",
@@ -113,7 +113,7 @@
   },
   {
     "subKategori": "UPS (UNINTERRUPTIBLE POWER SUPPLY)",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "POWER BANK",
@@ -181,43 +181,43 @@
   },
   {
     "subKategori": "GENSET (GENERATOR SET)",
-    "group": "MAIN_PRODUCT"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "PANEL ATS (AUTOMATIC TRANSFER SWITCH)",
-    "group": "MAIN_PRODUCT"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "STABILIZER",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "INVERTER",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "SOLAR PANEL",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "BATTERY",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "TRANSFORMER",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "ELECTRICAL PANEL",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "CIRCUIT BREAKER",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "ELECTRIC METER",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "AIR CONDITIONER",
@@ -245,23 +245,23 @@
   },
   {
     "subKategori": "LED LAMP",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "VIDEOTRON",
-    "group": "MAIN_PRODUCT"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "VIDEOWALL",
-    "group": "MAIN_PRODUCT"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "LED DISPLAY PANEL",
-    "group": "MAIN_PRODUCT"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "INTERACTIVE FLAT PANEL",
-    "group": "MAIN_PRODUCT"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "SPEAKER PORTABLE",
@@ -417,10 +417,10 @@
   },
   {
     "subKategori": "GLASSBOARD",
-    "group": "OTHER_PRODUCTS"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   },
   {
     "subKategori": "SMART CLASSROOM",
-    "group": "MAIN_PRODUCT"
+    "group": "MAIN_PRODUCT_DAN_LAINNYA"
   }
 ]

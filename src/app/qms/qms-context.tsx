@@ -13,8 +13,10 @@ type QmsState = {
   loading: boolean;
   error: string;
   reload: () => void;
-  notify: (message: string) => void;
+  /** Hijau untuk berhasil (bawaan), merah untuk gagal/validasi. */
+  notify: (message: string, tone?: ToastTone) => void;
   toast: string;
+  toastTone: ToastTone;
   /** Notifikasi QMS belum dibaca (badge sidebar & navbar). */
   unread: number;
   refreshUnread: () => void;
@@ -24,6 +26,8 @@ type QmsState = {
    */
   act: (url: string, init: { method: string; body?: unknown }, success: string) => Promise<boolean>;
 };
+
+export type ToastTone = "success" | "error";
 
 const Ctx = createContext<QmsState | null>(null);
 
@@ -75,7 +79,12 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
   const [nowMs, setNowMs] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
+  const [toast, setToastText] = useState("");
+  const [toastTone, setToastTone] = useState<ToastTone>("success");
+  const setToast = useCallback((message: string, tone: ToastTone = "success") => {
+    setToastTone(tone);
+    setToastText(message);
+  }, []);
   const [unread, setUnread] = useState(0);
   const inflight = useRef<AbortController | null>(null);
   const loaded = useRef(false);
@@ -147,7 +156,7 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(""), 2600);
+    const t = setTimeout(() => setToastText(""), 2600);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -157,7 +166,7 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
     loaded.current = false;
     void refresh();
   }, [refresh]);
-  const notify = useCallback((m: string) => setToast(m), []);
+  const notify = useCallback((m: string, tone: ToastTone = "success") => setToast(m, tone), [setToast]);
 
   const act = useCallback<QmsState["act"]>(
     async (url, init, success) => {
@@ -170,7 +179,7 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
         });
         const json = (await res.json().catch(() => ({}))) as { error?: string; data?: QmsRequest };
         if (!res.ok) {
-          setToast(json.error ?? "Aksi gagal");
+          setToast(json.error ?? "Aksi gagal", "error");
           return false;
         }
         const updated = json.data;
@@ -184,7 +193,7 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
         void refresh();
         return true;
       } catch {
-        setToast("Jaringan bermasalah, coba lagi");
+        setToast("Jaringan bermasalah, coba lagi", "error");
         return false;
       }
     },
@@ -192,7 +201,7 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ tasks, nowMs, loading, error, reload, notify, toast, unread, refreshUnread, act }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ tasks, nowMs, loading, error, reload, notify, toast, toastTone, unread, refreshUnread, act }}>{children}</Ctx.Provider>
   );
 }
 

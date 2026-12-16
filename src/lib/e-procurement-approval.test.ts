@@ -9,14 +9,14 @@ import {
 describe("orderedCategories", () => {
   it("mengurutkan kategori mengikuti daftar kategori baku", () => {
     const statuses = {
-      OTHER_PRODUCTS: "Masuk",
+      MAIN_PRODUCT_DAN_LAINNYA: "Masuk",
       MEUBELAIR: "Done",
       ELEKTRONIK_OFFICE: "Drafting",
     };
     expect(orderedCategories(statuses)).toEqual([
       "MEUBELAIR",
       "ELEKTRONIK_OFFICE",
-      "OTHER_PRODUCTS",
+      "MAIN_PRODUCT_DAN_LAINNYA",
     ]);
   });
 });
@@ -27,8 +27,8 @@ describe("categoryProgress", () => {
       categoryProgress({
         MEUBELAIR: "Done",
         ELEKTRONIK_OFFICE: "Cancel",
-        MAIN_PRODUCT: "Drafting",
-        OTHER_PRODUCTS: "Masuk",
+        MAIN_PRODUCT_DAN_LAINNYA: "Drafting",
+        ELEKTRONIK_HOME_USE: "Masuk",
       }),
     ).toEqual({ total: 4, closed: 2, percent: 50 });
   });

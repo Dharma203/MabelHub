@@ -2,7 +2,7 @@ import type { Db } from "mongodb";
 import { withKategori } from "@/lib/category-mapping";
 import { visibleGroups, type SpecialistScope } from "@/lib/e-procurement-backup";
 import { CLOSED_STATUSES, isClosed, normalizeStatus } from "@/lib/e-procurement-status";
-import type { SpecialistCategory } from "@/lib/roles";
+import { categoryLabel, type SpecialistCategory } from "@/lib/roles";
 
 /**
  * Klaim per kategori (group) pada satu request: satu Admin Specialist per kategori,
@@ -426,7 +426,7 @@ export async function takeOverCategory(
   );
   if (!doc) return fail(409, "Klaim baru saja berubah, muat ulang halaman");
 
-  const label = action.group.replace(/_/g, " ");
+  const label = categoryLabel(action.group);
   await db.collection("eproc_history").insertOne({
     requestId: rid,
     action: old

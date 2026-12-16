@@ -108,10 +108,10 @@ export const PROPOSAL_TERM_GROUPS: readonly TermGroup[] = [
   {
     category: "Pembayaran",
     terms: [
-      on("Pembayaran 100% di muka sebelum pengiriman"),
-      on("Pembayaran 50% DP, 50% sebelum pengiriman"),
-      on("Pembayaran 30% DP, 70% sebelum pengiriman"),
-      on("Pembayaran 50% DP, 40% sebelum pengiriman, 10% setelah instalasi selesai"),
+      off("Pembayaran 100% di muka sebelum pengiriman"),
+      off("Pembayaran 50% DP, 50% sebelum pengiriman"),
+      off("Pembayaran 30% DP, 70% sebelum pengiriman"),
+      off("Pembayaran 50% DP, 40% sebelum pengiriman, 10% setelah instalasi selesai"),
     ],
   },
   {
@@ -125,9 +125,9 @@ export const PROPOSAL_TERM_GROUPS: readonly TermGroup[] = [
   {
     category: "Instalasi",
     terms: [
-      on("Harga belum termasuk instalasi"),
-      on("Harga sudah termasuk instalasi"),
-      on("Harga sudah termasuk instalasi standar"),
+      off("Harga belum termasuk instalasi"),
+      off("Harga sudah termasuk instalasi"),
+      off("Harga sudah termasuk instalasi standar"),
     ],
   },
   {
@@ -140,17 +140,17 @@ export const PROPOSAL_TERM_GROUPS: readonly TermGroup[] = [
   {
     category: "Garansi",
     terms: [
-      on("Garansi produk 1 Tahun"),
-      on("Garansi produk 2 Tahun"),
-      on("Garansi mengikuti ketentuan pabrikan"),
+      off("Garansi produk 1 Tahun"),
+      off("Garansi produk 2 Tahun"),
+      off("Garansi mengikuti ketentuan pabrikan"),
     ],
   },
   {
     category: "Maintenance",
     terms: [
-      on("Free maintenance 1 Tahun"),
-      on("Free maintenance 2 Tahun"),
-      on("Free maintenance sesuai paket penawaran"),
+      off("Free maintenance 1 Tahun"),
+      off("Free maintenance 2 Tahun"),
+      off("Free maintenance sesuai paket penawaran"),
     ],
   },
   {

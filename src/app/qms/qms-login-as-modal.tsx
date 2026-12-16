@@ -7,7 +7,7 @@ import { SearchBox } from "@/components/ui/search-box";
 import type { ImpersonationCandidate } from "@/lib/impersonation";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 
-type Props = { onClose: () => void; notify: (message: string) => void };
+type Props = { onClose: () => void; notify: (message: string, tone?: "success" | "error") => void };
 
 /** Dua langkah: pilih role, lalu pilih akun. Berhasil = muat ulang penuh ke portal akun itu. */
 export function LoginAsModal({ onClose, notify }: Props) {
@@ -67,7 +67,7 @@ export function LoginAsModal({ onClose, notify }: Props) {
       window.location.assign("/qms");
     } catch (e) {
       setBusyId("");
-      notify(e instanceof Error ? e.message : "Login As gagal");
+      notify(e instanceof Error ? e.message : "Login As gagal", "error");
     }
   }
 

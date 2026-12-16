@@ -525,7 +525,7 @@ function ItemCard({
       </div>
 
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-[11px] sm:grid-cols-4 lg:grid-cols-5">
-        <ItemField label="Kategori" value={item.kategori?.replace(/_/g, " ")} />
+        <ItemField label="Kategori" value={item.kategori ? categoryLabel(item.kategori) : undefined} />
         <ItemField label="Spesifikasi" value={item.spesifikasi} />
         <ItemField
           label="Foto Produk"

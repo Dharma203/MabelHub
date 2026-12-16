@@ -120,7 +120,7 @@ export default function MyTasksPage() {
         {view === "table" && (
           <TaskTable
             tasks={rows}
-            cols={["request", "customer", "category", "items", "progress", "assigned", "start", "deadline", "sla", "status"]}
+            cols={["request", "customer", "category", "items", "progress", "partial", "assigned", "start", "deadline", "sla", "status"]}
             empty="Belum ada task yang sedang dikerjakan."
           />
         )}

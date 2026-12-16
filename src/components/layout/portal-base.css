@@ -694,6 +694,8 @@
   pointer-events: none;
   transition: .22s ease;
 }
+.qms .toast.success{background:#15803d}
+.qms .toast.error{background:#b91c1c}
 .qms .toast.show{
   opacity: 1;
   transform: translateY(0);

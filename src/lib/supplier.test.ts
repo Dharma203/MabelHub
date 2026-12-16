@@ -3,6 +3,7 @@ import {
   normalizeSupplierInput,
   parseIsTop,
   parseSupplierListQuery,
+  supplierKategoriFor,
 } from "./supplier";
 
 const query = (search: string) =>
@@ -67,6 +68,7 @@ describe("normalizeSupplierInput", () => {
       name: "PT Maju Jaya",
       tahun: "2025",
       sumber: null,
+      kategori: null,
       pic_name: "Budi",
       no_telepon: null,
       alamat: null,
@@ -94,5 +96,29 @@ describe("normalizeSupplierInput", () => {
       "Vendor wajib diisi",
       "Tahun wajib diisi",
     ]);
+  });
+});
+
+describe("kategori supplier", () => {
+  const base = { perusahaan: "MABEL", name: "PT A", tahun: "2025" };
+
+  it("menerima pilihan yang dikenal (huruf besar-kecil bebas) dan boleh kosong", () => {
+    expect(normalizeSupplierInput({ ...base, kategori: "main product" }).fields.kategori).toBe("MAIN PRODUCT");
+    expect(normalizeSupplierInput(base).fields.kategori).toBeNull();
+    expect(normalizeSupplierInput({ ...base, kategori: "ELEKTRONIK" }).errors).toEqual([]);
+  });
+
+  it("menolak kategori di luar pilihan", () => {
+    expect(normalizeSupplierInput({ ...base, kategori: "BUKU" }).errors).toContain("Kategori tidak dikenali");
+  });
+});
+
+describe("supplierKategoriFor", () => {
+  it("memetakan kategori barang ke kategori vendor", () => {
+    expect(supplierKategoriFor("ELEKTRONIK_OFFICE")).toBe("ELEKTRONIK");
+    expect(supplierKategoriFor("MEUBELAIR")).toBe("MEUBELAIR");
+    expect(supplierKategoriFor("MAIN_PRODUCT_DAN_LAINNYA")).toBe("MAIN PRODUCT");
+    expect(supplierKategoriFor("LAINNYA")).toBe("LAINNYA");
+    expect(supplierKategoriFor("")).toBe("");
   });
 });

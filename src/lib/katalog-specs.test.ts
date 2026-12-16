@@ -12,17 +12,16 @@ describe('katalog-specs registry dari category-mappings', () => {
       'ELEKTRONIK_OFFICE',
       'ELEKTRONIK_INSTALASI',
     ])
-    expect(backupFamily('OTHER_PRODUCTS')).toEqual(['OTHER_PRODUCTS'])
+    expect(backupFamily('MAIN_PRODUCT_DAN_LAINNYA')).toEqual(['MAIN_PRODUCT_DAN_LAINNYA'])
   })
 
-  it('memiliki 6 grup terpakai dan total 106 sub-kategori', () => {
+  it('memiliki 5 grup terpakai dan total 106 sub-kategori', () => {
     expect(PRODUCT_SPEC_REGISTRY.map((g) => g.name)).toEqual([
       'Elektronik - Home Use',
       'Elektronik - Office',
       'Elektronik - Instalasi',
       'Meubelair',
-      'Main Product',
-      'Other Products',
+      'Main Product + Lainnya',
     ])
 
     const totalSub = PRODUCT_SPEC_REGISTRY.reduce(

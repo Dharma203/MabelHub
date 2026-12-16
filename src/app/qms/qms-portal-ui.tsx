@@ -15,6 +15,8 @@ import { formatRupiah } from "@/lib/format-rupiah";
 import { summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
 import { proposalTotal, type SalesProposal } from "@/lib/sales-proposal";
 
+import { ItemDoneBar, PartialItemMark } from "./qms-ui";
+
 
 export type RequestRow = {
   requestId: string;
@@ -26,7 +28,7 @@ export type RequestRow = {
   deadlineUsulan?: string | null;
   statusUsulan?: string | null;
   statusAkhir?: string | null;
-  items?: { qty?: number | string }[];
+  items?: { qty?: number | string; statusBarangAdmin?: string; realisasiPengajuan?: number | string }[];
   usulanSales?: SalesProposal;
 };
 
@@ -127,7 +129,7 @@ export function RequestListPanel({
   detailBase,
   empty,
   actions,
-  finalStatus,
+  approvalColumns,
 }: {
   tipe: "request" | "usulan";
   kicker: string;
@@ -136,8 +138,8 @@ export function RequestListPanel({
   detailBase?: string;
   empty: string;
   actions?: React.ReactNode;
-  /** Pisahkan "Status Usulan" dan tambahkan kolom "Status Akhir" (halaman approval request). */
-  finalStatus?: boolean;
+  /** Halaman approval request: "Status Usulan", "Status Akhir", dan "Partial Item". */
+  approvalColumns?: boolean;
 }) {
   const state = useRequestRows(tipe);
   const [q, setQ] = useState("");
@@ -158,7 +160,7 @@ export function RequestListPanel({
           rowKey={(r) => r.requestId}
           rowHref={detailBase ? (r) => `${detailBase}/${encodeURIComponent(r.requestId)}` : undefined}
           empty={empty}
-          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", "Tanggal Masuk", finalStatus ? "Status Usulan" : "Status", ...(finalStatus ? ["Status Akhir"] : [])]}
+          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), ...(approvalColumns ? ["Partial Item"] : []), "Tanggal Masuk", approvalColumns ? "Status Usulan" : "Status", ...(approvalColumns ? ["Status Akhir"] : [])]}
           row={(r) => [
             detailBase ? (
               <Link key="id" className="mono" href={`${detailBase}/${encodeURIComponent(r.requestId)}`}>{r.requestId}</Link>
@@ -170,9 +172,11 @@ export function RequestListPanel({
             r.lokasi || "-",
             itemCountOf(r),
             qtyOf(r) || "-",
+            ...(tipe === "request" ? [<ItemDoneBar key="done" items={r.items ?? []} />] : []),
+            ...(approvalColumns ? [<PartialItemMark key="partial" items={r.items ?? []} />] : []),
             fmtDate(r.tanggalSubmit ?? null),
             <RequestStatusPill key="st" status={r.statusUsulan} />,
-            ...(finalStatus ? [r.statusAkhir || "-"] : []),
+            ...(approvalColumns ? [r.statusAkhir || "-"] : []),
           ]}
         />
       </LoadState>

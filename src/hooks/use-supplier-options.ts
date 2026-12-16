@@ -47,5 +47,11 @@ export function useSupplierOptions(enabled = true) {
     }
   }, []);
 
-  return { companies, vendors, loadVendors };
+  /** Muat ulang vendor satu perusahaan (mis. setelah menambah vendor baru). */
+  const reloadVendors = useCallback(async (company: string) => {
+    requested.current.delete(company.trim());
+    await loadVendors(company);
+  }, [loadVendors]);
+
+  return { companies, vendors, loadVendors, reloadVendors };
 }

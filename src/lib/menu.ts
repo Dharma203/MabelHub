@@ -373,6 +373,12 @@ export const MENU_SECTIONS: MenuSection[] = [
         roles: ['SUPERADMIN'],
       },
       {
+        label: 'Manajemen TTD',
+        href: '/manajemen-ttd',
+        icon: 'FileSignature',
+        roles: ['SUPERADMIN'],
+      },
+      {
         label: 'Mapping Admin Spesialisasi',
         href: '/mapping-admin-spesialisasi',
         icon: 'UserCog',

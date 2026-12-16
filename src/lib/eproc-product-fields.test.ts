@@ -19,9 +19,9 @@ describe("e-procurement product fields", () => {
         [
           { subKategori: "Laptop", group: "ELEKTRONIK_HOME_USE" },
           { subKategori: "Printer", group: "ELEKTRONIK_OFFICE" },
-          { subKategori: "PC AIO", group: "MAIN_PRODUCT" },
+          { subKategori: "PC AIO", group: "MAIN_PRODUCT_DAN_LAINNYA" },
         ],
-        "MAIN_PRODUCT",
+        "MAIN_PRODUCT_DAN_LAINNYA",
       ),
     ).toEqual(["PC AIO"]);
   });
@@ -50,7 +50,7 @@ describe("e-procurement product fields", () => {
   });
 
   it("requires category per active product and one KLPD per request", () => {
-    expect(validateProductFields([{ qty: 1, kategori: "MAIN_PRODUCT" }], "")).toBe(
+    expect(validateProductFields([{ qty: 1, kategori: "MAIN_PRODUCT_DAN_LAINNYA" }], "")).toBe(
       "KLPD wajib diisi.",
     );
     expect(validateProductFields([{ qty: 1, kategori: "" }], "Kementerian X")).toContain(
