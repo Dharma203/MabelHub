@@ -10,10 +10,11 @@ import {
   applyDecision,
   approvalView,
   normalizeProcurement,
+  sphItemInputs,
   type Procurement,
   type SphDoc,
+  type SphSourceItems,
 } from "@/lib/procurement";
-import { groupQuotationItems, type QuotationItem } from "@/lib/quotation";
 import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 
 type Session = { userId: string; role: string };
@@ -28,7 +29,7 @@ async function canApprove(db: Db, session: Session, sphNumber: string | null) {
   return !!request && canViewRequest(db, session, request);
 }
 
-type SphRequest = { requestId: string; klpd?: string; pemohon?: string; items?: QuotationItem[] };
+type SphRequest = SphSourceItems & { requestId: string; klpd?: string; pemohon?: string };
 
 /** Semua SPH terbit dalam jangkauan approver, beserta barang yang akan disetujui. */
 async function sphQueue(db: Db, session: Session) {
@@ -42,14 +43,14 @@ async function sphQueue(db: Db, session: Session) {
   for (const quotation of quotations) {
     const request = byId.get(quotation.requestId);
     if (!request || !(await canViewRequest(db, session, request))) continue;
-    const group = groupQuotationItems(request.items ?? []).find((g) => g.key === quotation.perusahaan);
+    const items = sphItemInputs(quotation.perusahaan, request);
     rows.push({
       number: quotation.number,
       requestId: quotation.requestId,
       instansi: request.klpd || request.pemohon || "-",
       issuedAt: quotation.issuedAt,
-      items: (group?.lines ?? []).map((l) => ({ nama: l.name, qty: l.qty, harga: l.price })),
-      total: group?.total ?? 0,
+      items: items.map((i) => ({ nama: i.nama, qty: i.qty, harga: i.hargaJual })),
+      total: items.reduce((sum, i) => sum + i.qty * i.hargaJual, 0),
       disetujui: quotation.persetujuanLeader ?? null,
     });
   }

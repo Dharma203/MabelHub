@@ -12,11 +12,11 @@ export default function KontrakPage() {
     <WorkspaceState>
       {({ data, history }) => (
         <>
-          <Panel kicker="Kontrak" title="Proyek Deal">
+          <Panel kicker="Kontrak" title="Proyek Deal & Kontrak">
             <ProjectTable
-              rows={data.filter((d) => d.status === "DEAL")}
+              rows={data.filter((d) => d.status === "DEAL" || d.kontrak || d.items.some((i) => i.hargaKontrak !== null))}
               tab="kontrak"
-              empty="Belum ada proyek berstatus Deal."
+              empty="Belum ada proyek Deal atau berkontrak."
               head={["Nomor kontrak", "Tanggal", "Nilai kontrak"]}
               cells={(p) => [
                 p.kontrak?.nomor ?? "Belum diisi",

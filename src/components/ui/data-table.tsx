@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 
 import { EmptyRow } from "./panel";
 
@@ -77,6 +77,7 @@ export function DataTable<T>({
   empty,
   onRowClick,
   rowHref,
+  expand,
 }: {
   rows: T[];
   head: string[];
@@ -86,28 +87,45 @@ export function DataTable<T>({
   onRowClick?: (r: T) => void;
   /** Seluruh baris membuka alamat ini; klik pada tautan/tombol di dalam baris tetap bekerja sendiri. */
   rowHref?: (r: T) => string;
+  /** Isi detail di bawah baris; bila diisi, tiap baris mendapat tombol buka/tutup. */
+  expand?: (r: T) => React.ReactNode;
 }) {
+  const [expanded, setExpanded] = useState<string | null>(null);
   const router = useRouter();
   const pg = usePagination(rows);
-  const open = onRowClick ?? (rowHref ? (r: T) => router.push(rowHref(r)) : undefined);
+  const toggle = (r: T) => setExpanded((k) => (k === rowKey(r) ? null : rowKey(r)));
+  const open = onRowClick ?? (rowHref ? (r: T) => router.push(rowHref(r)) : expand ? toggle : undefined);
   if (rows.length === 0) return <EmptyRow text={empty} />;
   const offset = (pg.page - 1) * pg.pageSize;
   return (
     <>
       <div className="table-wrap" tabIndex={0} aria-label="Tabel data, geser untuk melihat kolom lain">
         <table>
-          <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <thead><tr>{expand && <th><span className="sr-only">Detail</span></th>}{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
             {pg.slice.map((r, i) => (
+              <Fragment key={rowKey(r)}>
               <tr
-                key={rowKey(r)}
                 className={open ? "clickable" : undefined}
                 tabIndex={open ? 0 : undefined}
                 onClick={open ? (e) => !isInteractive(e.target) && open(r) : undefined}
                 onKeyDown={open ? (e) => e.key === "Enter" && e.target === e.currentTarget && open(r) : undefined}
               >
+                {expand && (
+                  <td>
+                    <button type="button" className="icon-button" aria-expanded={expanded === rowKey(r)} aria-label={expanded === rowKey(r) ? "Tutup detail" : "Lihat detail"} onClick={() => toggle(r)}>
+                      <span aria-hidden="true">{expanded === rowKey(r) ? "▾" : "▸"}</span>
+                    </button>
+                  </td>
+                )}
                 {row(r, offset + i).map((c, j) => <td key={j}>{c}</td>)}
               </tr>
+              {expand && expanded === rowKey(r) && (
+                <tr>
+                  <td colSpan={head.length + 1}>{expand(r)}</td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>

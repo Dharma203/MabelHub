@@ -4,10 +4,12 @@
  * Hak tulis per field:
  * - Referensi (nama, spesifikasi, qty, satuan, supplier, harga beli) milik Admin Spesialis.
  *   Tidak ada aksi di sini yang mengubahnya; Procurement hanya memvalidasi (`review`, `award`).
- * - Komersial (Deal Price ke supplier, biaya lain, kontrak, PR) milik Procurement.
+ * - Komersial (harga beli referensi Procurement, Deal Price ke supplier, biaya lain, kontrak, PR) milik Procurement.
  * - Harga khusus dan PR hanya bisa diajukan; keputusannya milik Leader (`applyDecision`).
  */
+import { groupQuotationItems, type QuotationItem } from "@/lib/quotation";
 import type { QuotationDoc } from "@/lib/quotation-store";
+import type { SalesProposal } from "@/lib/sales-proposal";
 import { grossMarginPct } from "@/lib/sph/model";
 
 export const PROCUREMENT_COLLECTION = "procurements";
@@ -74,6 +76,8 @@ export type ProcurementItem = {
    * versi awal, yang berarti harga jual, supaya nilai lama tidak terbaca sebagai harga beli.
    */
   supplierDealPrice: number | null;
+  /** Harga beli referensi yang diisi Procurement; bila kosong, tampilan memakai harga supplier terpilih. */
+  hargaBeliReferensi: number | null;
   hargaKontrak: number | null;
 };
 
@@ -191,6 +195,7 @@ export function normalizeProcurement(doc: Procurement): Procurement {
       awardedSupplierId: item.awardedSupplierId ?? null,
       review: item.review ?? null,
       supplierDealPrice: item.supplierDealPrice ?? null,
+      hargaBeliReferensi: item.hargaBeliReferensi ?? null,
       hargaKontrak: item.hargaKontrak ?? null,
     })),
   };
@@ -261,6 +266,7 @@ export function newItem(itemId: string, input: ItemInput): ProcurementItem {
     awardedSupplierId: null,
     review: null,
     supplierDealPrice: null,
+    hargaBeliReferensi: null,
     hargaKontrak: null,
   };
 }
@@ -285,6 +291,37 @@ export function parseItemInput(raw: Record<string, unknown>): ItemInput | null {
     satuan: text(raw.satuan, 30) || "unit",
     hargaJual: amount(raw.hargaJual) || null,
   };
+}
+
+export type SphSourceItems = {
+  items?: QuotationItem[];
+  usulanSales?: Pick<SalesProposal, "perusahaan" | "items">;
+};
+
+/**
+ * Barang yang tercetak di satu SPH. SPH Admin mengambilnya dari `items` request, sedangkan
+ * SPH Usulan Sales (`sales:<perusahaan>`) dari `usulanSales`; opsi alternatif tidak ikut.
+ */
+export function sphItemInputs(
+  perusahaan: string,
+  source: SphSourceItems | null,
+): (ItemInput & { hargaJual: number })[] {
+  const proposal = source?.usulanSales;
+  const lines = perusahaan.startsWith("sales:")
+    ? (proposal && perusahaan === `sales:${proposal.perusahaan}` ? proposal.items : [])
+        .filter((i) => i.opsi !== "alternatif")
+        .map((i) => ({ nama: i.nama, spesifikasi: i.spesifikasi, qty: i.qty, satuan: i.uom, hargaJual: i.harga }))
+    : (groupQuotationItems(source?.items ?? []).find((g) => g.key === perusahaan)?.lines ?? []).map((l) => ({
+        nama: l.name,
+        spesifikasi: l.spec,
+        qty: l.qty,
+        satuan: "",
+        hargaJual: l.price,
+      }));
+  return lines.slice(0, MAX_ITEMS).flatMap((line) => {
+    const item = parseItemInput(line);
+    return item?.hargaJual ? [{ ...item, hargaJual: item.hargaJual }] : [];
+  });
 }
 
 /** Alasan PR tidak boleh dibuat, atau null bila boleh. */
@@ -317,6 +354,8 @@ export type ActionContext = {
   /** Diisi server untuk `createPr`. */
   sphReleased?: boolean;
   prNumber?: string;
+  /** Diisi server untuk `syncItems`. */
+  sphItems?: ItemInput[];
 };
 
 export type ActionResult =
@@ -417,9 +456,15 @@ export function applyAction(source: Procurement, body: Record<string, unknown>, 
     return done();
   }
 
-  // Kontrak dan perubahan harganya berjalan setelah Deal.
+  if (action === "syncItems") {
+    if (doc.items.length > 0) return fail(409, "Proyek ini sudah punya barang");
+    if (!ctx.sphItems?.length) return fail(409, "SPH ini tidak punya barang berharga yang bisa diambil");
+    doc.items = ctx.sphItems.map((input) => newItem(ctx.newId(), input));
+    return done();
+  }
+
+  // Kontrak tidak menunggu status Deal; hanya proyek Batal yang terkunci.
   if (action === "setKontrak" || action === "setHargaKontrak") {
-    if (doc.status !== "DEAL") return fail(409, "Kontrak hanya bisa diisi setelah status Deal");
     if (action === "setKontrak") {
       const nomor = text(body.nomor, 100);
       const tanggal = text(body.tanggal, 10);
@@ -477,6 +522,18 @@ export function applyAction(source: Procurement, body: Record<string, unknown>, 
       if (item.supplierDealPrice !== null && !note) return fail(400, "Alasan perubahan wajib diisi");
       log({ itemName: item.nama, kind: "DEAL_PRICE", from: item.supplierDealPrice, to: value, note });
       item.supplierDealPrice = value;
+    }
+    return done();
+  }
+
+  if (action === "setHargaBeli") {
+    const value = amount(body.hargaBeli);
+    if (!value) return fail(400, "Harga beli referensi harus lebih dari 0");
+    if (value !== item.hargaBeliReferensi) {
+      const note = text(body.note);
+      if (item.hargaBeliReferensi !== null && !note) return fail(400, "Alasan perubahan wajib diisi");
+      log({ itemName: item.nama, kind: "HARGA_BELI", from: item.hargaBeliReferensi, to: value, note });
+      item.hargaBeliReferensi = value;
     }
     return done();
   }

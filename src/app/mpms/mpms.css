@@ -45,3 +45,48 @@
     display: none;
   }
 }
+.qms .price-cell-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.qms .price-value {
+  padding: 4px 6px;
+  border: 1px dashed var(--slate-200);
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: text;
+}
+.qms .price-value:disabled {
+  border-color: transparent;
+  cursor: default;
+}
+.qms .price-cell-view .link-button:disabled {
+  display: none;
+}
+.qms .price-cell-form {
+  display: grid;
+  gap: 6px;
+  min-width: 160px;
+}
+.qms .price-cell-form input {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--slate-200);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 12px;
+}
+.qms .price-cell-error {
+  font-size: 11px;
+  color: #c0392b;
+}
+.qms td .cell-note.spec-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 420px;
+}

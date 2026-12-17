@@ -67,7 +67,7 @@ const seed = (extra: Record<string, unknown> = {}) =>
         requestId: "REQ-2",
         klpd: "Pemkot",
         items: [
-          { merek: "Kursi", qty: 3, hargaTayang: 200, statusBarangAdmin: "Done", perusahaanAdminItem: "Mabel Solusi Mandiri" },
+          { merek: "Kursi", qty: 3, hargaPenawaran: 200, statusBarangAdmin: "Done", perusahaanAdminItem: "Mabel Solusi Mandiri" },
         ],
       },
     ],
@@ -144,7 +144,6 @@ describe("harga khusus", () => {
 describe("deal, costing, dan kontrak", () => {
   it("menghitung margin, mengunci harga saat Deal, lalu membuka harga kontrak", async () => {
     expect((await patch({ action: "setStatus", status: "DEAL" })).status).toBe(409);
-    expect((await patch({ action: "setHargaKontrak", itemId: "i1", hargaKontrak: 1 })).status).toBe(409);
     await patch({ action: "setDealPrice", itemId: "i1", dealPrice: 1000 });
     const res = await patch({ action: "setBiayaLain", biayaLain: 200 });
     expect((await res.json()).data.costing).toMatchObject({ totalJual: 3000, totalDeal: 2000, margin: 800, marginPct: 26.67 });
@@ -340,5 +339,88 @@ describe("persetujuan SPH oleh Leader", () => {
     const queue = await (await GET_APPROVALS(new Request("http://localhost/api/mpms/approvals"))).json();
     expect(queue.sph).toEqual([expect.objectContaining({ number: NEW_SPH, total: 600, disetujui: null })]);
     expect((await approve(NEW_SPH)).status).toBe(200);
+  });
+});
+
+describe("SPH dari Usulan Sales", () => {
+  const NUMBER = "00003/SPH/MBL/XII/2026";
+  const line = { spesifikasi: "i5", uom: "Set", opsi: "utama" };
+
+  beforeEach(() => {
+    fake.data.eproc_quotations.push({ requestId: "REQ-3", perusahaan: "sales:mabel", number: NUMBER, issuedAt: new Date("2026-12-04"), persetujuanLeader: APPROVED });
+    fake.data.eproc_requests.push({
+      requestId: "REQ-3",
+      pemohon: "PT Contoh",
+      items: [],
+      usulanSales: {
+        perusahaan: "mabel",
+        items: [
+          { ...line, nama: "Laptop", qty: 2, harga: 8000 },
+          { ...line, nama: "Laptop cadangan", qty: 2, harga: 7000, opsi: "alternatif" },
+        ],
+      },
+    });
+  });
+
+  const laptop = { nama: "Laptop", spesifikasi: "i5", qty: 2, satuan: "Set", hargaJual: 8000 };
+
+  it("Proses mengambil barang penawaran utama", async () => {
+    expect((await create({ sphNumber: NUMBER })).status).toBe(201);
+    const created = fake.data.procurements[1];
+    expect(created.items).toHaveLength(1);
+    expect(created.items[0]).toMatchObject(laptop);
+  });
+
+  it("antrean Leader menampilkan barang dan totalnya", async () => {
+    role = "SUPERADMIN";
+    const queue = await (await GET_APPROVALS(new Request("http://localhost/api/mpms/approvals"))).json();
+    expect(queue.sph.find((s: { number: string }) => s.number === NUMBER)).toMatchObject({
+      items: [{ nama: "Laptop", qty: 2, harga: 8000 }],
+      total: 16000,
+    });
+  });
+
+  it("proyek yang terlanjur kosong bisa mengambil barangnya sekali", async () => {
+    fake.data.procurements[0].sphNumber = NUMBER;
+    fake.data.procurements[0].items = [];
+    expect((await patch({ action: "syncItems" })).status).toBe(200);
+    expect(stored().items).toHaveLength(1);
+    expect(stored().items[0]).toMatchObject(laptop);
+    expect((await patch({ action: "syncItems" })).status).toBe(409);
+  });
+
+  it("proyek yang sudah punya barang tidak tertimpa", async () => {
+    fake.data.procurements[0].sphNumber = NUMBER;
+    expect((await patch({ action: "syncItems" })).status).toBe(409);
+    expect(stored().items).toEqual([item]);
+  });
+});
+
+describe("isian harga langsung", () => {
+  it("kontrak dan harga kontrak bisa diisi sebelum Deal", async () => {
+    expect((await patch({ action: "setKontrak", nomor: "K-01" })).status).toBe(200);
+    expect((await patch({ action: "setHargaKontrak", itemId: "i1", hargaKontrak: 1450 })).status).toBe(200);
+    expect(stored()).toMatchObject({ status: "NEGOSIASI", kontrak: { nomor: "K-01" }, items: [{ hargaKontrak: 1450 }] });
+  });
+
+  it("kontrak terkunci saat proyek Batal", async () => {
+    fake = seed({ status: "BATAL" });
+    expect((await patch({ action: "setKontrak", nomor: "K-01" })).status).toBe(409);
+    expect((await patch({ action: "setHargaKontrak", itemId: "i1", hargaKontrak: 1450 })).status).toBe(409);
+  });
+
+  it("harga beli referensi: isian pertama bebas, koreksi butuh alasan", async () => {
+    const set = (hargaBeli: number, note = "") => patch({ action: "setHargaBeli", itemId: "i1", hargaBeli, note });
+    expect((await set(0)).status).toBe(400);
+    expect((await set(900)).status).toBe(200);
+    expect((await set(950)).status).toBe(400);
+    expect((await set(950, "Salah input")).status).toBe(200);
+    expect(stored().items[0]).toMatchObject({ hargaBeliReferensi: 950, offers: item.offers });
+    expect(stored().history.at(-1)).toMatchObject({ kind: "HARGA_BELI", from: 900, to: 950, note: "Salah input" });
+  });
+
+  it("harga beli referensi terkunci saat Deal", async () => {
+    fake = seed({ status: "DEAL" });
+    expect((await patch({ action: "setHargaBeli", itemId: "i1", hargaBeli: 900 })).status).toBe(409);
   });
 });

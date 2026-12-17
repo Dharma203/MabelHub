@@ -55,4 +55,5 @@ export const APPROVAL_MENU: (typeof MPMS_MENU)[number] = {
 };
 
 export const titleFor = (pathname: string) =>
-  [...MPMS_MENU, APPROVAL_MENU].flatMap((g) => g.items).find((i) => i.href === pathname)?.label ?? "Detail Proyek";
+  [...MPMS_MENU, APPROVAL_MENU].flatMap((g) => g.items).find((i) => i.href === pathname)?.label ??
+  (pathname.startsWith(`${APPROVAL_MENU.items[0].href}/`) ? "Detail Request" : "Detail Proyek");

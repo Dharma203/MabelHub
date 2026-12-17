@@ -14,7 +14,7 @@ import { fmtDate, fmtDateTime } from "@/lib/format-date";
 import { formatRupiah } from "@/lib/format-rupiah";
 import { PR_LABELS, REQUEST_LABELS } from "@/lib/procurement";
 
-import { PR_TONES, REQUEST_TONES, api, canApprove, percent, send, type Approvals } from "../shared";
+import { APPROVAL_PATH, PR_TONES, REQUEST_TONES, api, canApprove, percent, send, type Approvals } from "../shared";
 
 type View = "menunggu" | "diputuskan";
 type Decision = {
@@ -102,7 +102,7 @@ export default function PersetujuanPage() {
           row={(r) => [
             <span key="n" className="mono">
               {r.number}
-              <Link className="cell-note link-button" href={`/approval-eprocurement/${encodeURIComponent(r.requestId)}`}>Lihat request</Link>
+              <Link className="cell-note link-button" href={`${APPROVAL_PATH}/${encodeURIComponent(r.requestId)}`}>Lihat request</Link>
             </span>,
             r.instansi,
             <span key="b">

@@ -6,7 +6,6 @@ import { assertRole } from "@/lib/auth-server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import {
   ACTIVITY_LIMIT,
-  MAX_ITEMS,
   PROCUREMENT_COLLECTION,
   PROCUREMENT_ROLES,
   computeCosting,
@@ -14,16 +13,16 @@ import {
   isSphReleased,
   newItem,
   normalizeProcurement,
-  parseItemInput,
   parseMinMargin,
   type Procurement,
+  sphItemInputs,
   type SphDoc,
+  type SphSourceItems,
 } from "@/lib/procurement";
-import { groupQuotationItems, type QuotationItem } from "@/lib/quotation";
 import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 import { isDuplicateKeyError } from "@/lib/supplier";
 
-type SphSource = { requestId: string; klpd?: string; pemohon?: string; items?: QuotationItem[] };
+type SphSource = SphSourceItems & { requestId: string; klpd?: string; pemohon?: string };
 
 async function ensureIndexes(db: Db) {
   const col = db.collection(PROCUREMENT_COLLECTION);
@@ -117,11 +116,7 @@ export async function POST(req: Request) {
     if (!isSphReleased(quotation)) {
       return NextResponse.json({ error: "SPH belum disetujui Leader" }, { status: 409 });
     }
-    const group = groupQuotationItems(source.items ?? []).find((g) => g.key === quotation.perusahaan);
-    const inputs = (group?.lines ?? []).slice(0, MAX_ITEMS).flatMap((line) => {
-      const item = parseItemInput({ nama: line.name, spesifikasi: line.spec, qty: line.qty, hargaJual: line.price });
-      return item ? [item] : [];
-    });
+    const inputs = sphItemInputs(quotation.perusahaan, source);
     const instansi = source.klpd || source.pemohon || "";
 
     const counter = await db
