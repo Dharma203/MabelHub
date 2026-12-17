@@ -67,3 +67,27 @@ describe("terms surat penawaran", () => {
     expect(parseApprovalEdit({ terms: Array.from({ length: 61 }, () => "a") }).ok).toBe(false);
   });
 });
+
+describe("edit usulan sales di approval", () => {
+  const kind = (body: unknown) => {
+    const r = parseApprovalEdit(body);
+    return r.ok ? r.value : r.error;
+  };
+
+  it("menerima status barang, mode harga, dan opsi tampilan tanpa harga", () => {
+    expect(
+      kind({ offers: [], settings: { modeHarga: "partner", showLink: false }, statuses: [{ id: "a", statusStok: "Indent", indentHari: 7 }] }),
+    ).toEqual({
+      kind: "offers",
+      offers: [],
+      settings: { modeHarga: "partner", showLink: false },
+      statuses: [{ id: "a", statusStok: "Indent", indentHari: 7 }],
+    });
+  });
+
+  it("menolak indent tanpa hari, status asing, dan body kosong", () => {
+    expect(kind({ offers: [], statuses: [{ id: "a", statusStok: "Indent", indentHari: "" }] })).toMatch(/indent/i);
+    expect(kind({ offers: [], statuses: [{ id: "a", statusStok: "Entah" }] })).toMatch(/status/i);
+    expect(kind({ offers: [] })).toBe("Tidak ada perubahan");
+  });
+});

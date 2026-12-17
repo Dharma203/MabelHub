@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useSession } from "@/components/session/SessionProvider";
 import { ProposalSummary } from "@/components/sales-proposal/proposal-summary";
-import { APPROVAL_ROLES, QMS_FINAL_STATUSES } from "@/lib/approval-edit";
+import { APPROVAL_ROLES, PROPOSAL_STATUS_BY_FINAL, QMS_FINAL_STATUSES } from "@/lib/approval-edit";
 import {
   categoryLabel,
   categoryProgress,
@@ -15,7 +15,7 @@ import {
 } from "@/lib/e-procurement-approval";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
 import { withCurrentOption, type QmsRequestItem } from "@/lib/qms-tasks";
-import { SALES_PROPOSAL_SOURCE, defaultTerms, type SalesProposal } from "@/lib/sales-proposal";
+import { SALES_PROPOSAL_SOURCE, defaultTerms, proposalQuotationItems, type SalesProposal } from "@/lib/sales-proposal";
 import { formatSegmen } from "@/lib/segmen";
 
 import { useQms } from "../qms-context";
@@ -81,8 +81,7 @@ const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "l
 const withoutKey = <T,>(o: Record<string, T>, k: string) => Object.fromEntries(Object.entries(o).filter(([key]) => key !== k));
 
 /** T&C surat penawaran (SPH) request ini; pilihannya sama dengan Usulan Sales dan tersimpan di request. */
-function TermsTab({ detail, onSaved, notify }: { detail: Detail; onSaved: (terms: string[]) => void; notify: (m: string, tone?: "success" | "error") => void }) {
-  const saved = detail.termsSph ?? defaultTerms();
+function TermsTab({ detail, saved, onSaved, notify }: { detail: Detail; saved: string[]; onSaved: (terms: string[]) => void; notify: (m: string, tone?: "success" | "error") => void }) {
   const [terms, setTerms] = useState<string[]>(saved);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -279,10 +278,15 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
 
   const proposalOnly = detail.source === SALES_PROPOSAL_SOURCE;
   const tabs = proposalOnly
-    ? ["Overview", "Usulan Sales"]
+    ? ["Overview", "Usulan Sales", "Term & Condition", "Approval", "Generate SPH"]
     : ["Overview", "Product Details", "Term & Condition", "Approval", "Generate SPH"];
+  // Usulan sales murni: barang dan T&C surat penawaran berasal dari usulannya.
+  const sphTerms = (proposalOnly ? detail.usulanSales?.terms : detail.termsSph) ?? defaultTerms();
+  const sphRequest = proposalOnly && detail.usulanSales
+    ? { ...detail, items: proposalQuotationItems(detail.usulanSales), termsSph: sphTerms }
+    : detail;
   const progress = categoryProgress(detail.categoryStatuses ?? {});
-  const allDone = items.length > 0 && items.every((it) => it.statusBarangAdmin?.toLowerCase() === "done");
+  const allDone = proposalOnly || items.length > 0 && items.every((it) => it.statusBarangAdmin?.toLowerCase() === "done");
   const onItemSaved = (saved: Item) =>
     patch((d) => ({ items: d.items?.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)) }));
 
@@ -338,7 +342,7 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
   return (
     <Panel
       title={detail.requestId}
-      actions={proposalOnly ? undefined : <RequestStatusPill status={detail.statusUsulan} />}
+      actions={<RequestStatusPill status={detail.statusUsulan} />}
     >
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {photoInput}
@@ -448,14 +452,23 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
       )}
 
       {tab === "Approval" && (
-        <ApprovalTab detail={detail} allDone={allDone} onSaved={(statusAkhir) => patch(() => ({ statusAkhir }))} notify={notify} />
+        <ApprovalTab detail={detail} allDone={allDone} onSaved={(statusAkhir) =>
+            patch(() => ({ statusAkhir, ...(proposalOnly ? { statusUsulan: PROPOSAL_STATUS_BY_FINAL[statusAkhir] ?? null } : {}) }))
+          } notify={notify} />
       )}
 
       {tab === "Term & Condition" && (
-        <TermsTab detail={detail} onSaved={(termsSph) => patch(() => ({ termsSph }))} notify={notify} />
+        <TermsTab
+          detail={detail}
+          saved={sphTerms}
+          onSaved={(terms) =>
+            patch((d) => (proposalOnly && d.usulanSales ? { usulanSales: { ...d.usulanSales, terms } } : { termsSph: terms }))
+          }
+          notify={notify}
+        />
       )}
 
-      {tab === "Generate SPH" && <SphTab request={detail} notify={notify} />}
+      {tab === "Generate SPH" && <SphTab request={sphRequest} notify={notify} />}
 
       <div className="form-actions">
         <Link className="secondary-button" href={listHref}>Kembali ke {listLabel}</Link>

@@ -84,7 +84,7 @@ function useAllPages<T>(buildUrl: (page: number) => string, key: string): Loaded
 /** Request (`tipe=request`) atau usulan sales (`tipe=usulan`) yang terlihat oleh pengguna ini. */
 export function useRequestRows(tipe: "request" | "usulan") {
   return useAllPages<RequestRow>(
-    (page) => `/api/e-procurement/requests?${new URLSearchParams({ paginated: "1", tipe, page: String(page), pageSize: String(PAGE_SIZE) })}`,
+    (page) => `/api/e-procurement/requests?${new URLSearchParams({ paginated: "1", tipe, ...(tipe === "usulan" ? { includeProposals: "1" } : {}), page: String(page), pageSize: String(PAGE_SIZE) })}`,
     `requests:${tipe}`,
   );
 }
@@ -106,6 +106,7 @@ const PILL: Record<string, BadgeTone> = {
   Hold: "pending",
   Done: "completed",
   Cancel: "cancelled",
+  Revisi: "progress",
 };
 
 export function RequestStatusPill({ status }: { status?: string | null }) {

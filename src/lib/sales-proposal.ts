@@ -4,7 +4,7 @@
  */
 import { MAX_PAGE_SIZE, MAX_SEARCH_LENGTH, escapeRegex } from "@/lib/contract-query";
 import { catalogPhotoUrl } from "@/lib/katalog-photos";
-import { QUOTATION_COMPANIES, type QuotationCompany, type QuotationLine } from "@/lib/quotation";
+import { QUOTATION_COMPANIES, type QuotationCompany, type QuotationItem, type QuotationLine } from "@/lib/quotation";
 import type { Role } from "@/lib/roles";
 
 export const PROPOSAL_ROLES: readonly Role[] = ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "LEADER", "SALES"];
@@ -167,6 +167,11 @@ export const PROPOSAL_TERM_GROUPS: readonly TermGroup[] = [
 export function defaultTerms(): string[] {
   return PROPOSAL_TERM_GROUPS.flatMap((g) => g.terms.filter((t) => t.isDefault).map((t) => t.text));
 }
+
+export const PRICE_MODES = [
+  { value: "srp", label: "SRP" },
+  { value: "partner", label: "Harga Partner" },
+];
 
 export type PriceMode = "srp" | "partner";
 export type ImagePlacement = "lampiran" | "inline" | "";
@@ -531,6 +536,7 @@ type RequestItem = {
   hargaTayang?: number | string;
   linkInaproc?: string;
   linkEcom?: string;
+  tayangInaprocAdmin?: string;
   statusBarangAdmin?: string;
 };
 
@@ -538,15 +544,45 @@ type RequestItem = {
 export function prefillFromRequest(items: readonly RequestItem[]): ProposalItem[] {
   return items
     .filter((it) => Number(it.qty) > 0 && text(it.statusBarangAdmin).toLowerCase() !== "cancel")
-    .map((it, index) => ({
-      ...emptyItem(`req-${it.id || index + 1}`),
-      ...(it.id ? { sourceItemId: it.id } : {}),
-      nama: text(it.merek) || text(it.subKategori),
-      spesifikasi: text(it.spesifikasi),
-      qty: Number(it.qty),
-      harga: Number(it.hargaTayang) || 0,
-      link: text(it.linkInaproc) || text(it.linkEcom),
-    }));
+    .map((it, index) => {
+      const tayang = text(it.tayangInaprocAdmin).toLowerCase() === "ya";
+      return {
+        ...emptyItem(`req-${it.id || index + 1}`),
+        ...(it.id ? { sourceItemId: it.id } : {}),
+        nama: text(it.merek) || text(it.subKategori),
+        spesifikasi: text(it.spesifikasi),
+        qty: Number(it.qty),
+        harga: Number(it.hargaTayang) || 0,
+        // Link Inaproc dan harga tayang hanya dipakai bila barang sudah tayang di Inaproc.
+        link: (tayang && text(it.linkInaproc)) || text(it.linkEcom),
+        hargaTayang: tayang && Number(it.hargaTayang) > 0 ? Number(it.hargaTayang) : "",
+      };
+    });
+}
+
+/** Barang usulan sebagai bahan surat penawaran (SPH): hanya penawaran utama, penyedianya perusahaan penerbit. */
+export function proposalQuotationItems(proposal: SalesProposal): QuotationItem[] {
+  return proposal.items
+    .filter((it) => it.opsi === "utama")
+    .map((it) => {
+      const { unit, status, tkdn, link, listPrice } = toQuotationLine(it, proposal);
+      return {
+        merek: it.nama,
+        spesifikasi: it.spesifikasi,
+        qty: it.qty,
+        hargaPenawaran: it.harga,
+        statusBarangAdmin: "Done",
+        perusahaanAdminItem: proposal.perusahaan,
+        extra: { unit, status, tkdn, link, listPrice },
+      };
+    });
+}
+
+/** Bahan SPH sebuah request: usulan sales murni memakai barang usulannya, selebihnya items request. */
+export function quotationItemsOf(request: object): QuotationItem[] {
+  const doc = request as { source?: unknown; usulanSales?: SalesProposal | null; items?: unknown };
+  if (doc.source === SALES_PROPOSAL_SOURCE && doc.usulanSales) return proposalQuotationItems(doc.usulanSales);
+  return Array.isArray(doc.items) ? doc.items : [];
 }
 
 /** Hanya penawaran utama yang dijumlahkan; alternatif sekadar pilihan. */
@@ -589,6 +625,15 @@ export function describeRevision(before: SalesProposal, after: SalesProposal): s
     if (before[key] !== after[key]) changes.push(`${label}: ${before[key] || "-"} -> ${after[key] || "-"}`);
   }
 
+  for (const [label, key] of [
+    ["Mode harga", "modeHarga"],
+    ["Tampilkan TKDN+BMP", "showTkdn"],
+    ["Tampilkan link produk", "showLink"],
+    ["Tampilkan harga tayang", "showHargaTayang"],
+  ] as const) {
+    if (before[key] !== after[key]) changes.push(`${label}: ${before[key]} -> ${after[key]}`);
+  }
+
   const previous = new Map(before.items.map((it) => [it.id, it]));
   for (const item of after.items) {
     const old = previous.get(item.id);
@@ -599,6 +644,7 @@ export function describeRevision(before: SalesProposal, after: SalesProposal): s
     }
     if (old.qty !== item.qty) changes.push(`${item.nama}: qty ${old.qty} -> ${item.qty}`);
     if (old.harga !== item.harga) changes.push(`${item.nama}: harga ${rupiah(old.harga)} -> ${rupiah(item.harga)}`);
+    if (stockLabel(old) !== stockLabel(item)) changes.push(`${item.nama}: status ${stockLabel(old)} -> ${stockLabel(item)}`);
   }
   for (const removed of previous.values()) changes.push(`Hapus ${removed.nama}`);
   return changes;

@@ -2,6 +2,7 @@ import { ObjectId, type Db } from "mongodb";
 
 import { notifyQms, teamLeaderIds } from "@/lib/qms-notifications";
 import { clampPage, totalPagesOf } from "@/lib/contract-query";
+import type { ApprovalEdit } from "@/lib/approval-edit";
 import { canViewRequest, ownerFilter } from "@/lib/eproc-access";
 import { QUOTATION_COMPANIES, formatLetterNumber } from "@/lib/quotation";
 import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
@@ -421,24 +422,32 @@ export async function updateOfferPrices(
   db: Db,
   session: Session,
   requestId: string,
-  offers: ReadonlyArray<{ id: string; harga: number }>,
+  edit: Pick<Extract<ApprovalEdit, { kind: "offers" }>, "offers" | "settings" | "statuses">,
 ): Promise<Failure | { ok: true; proposal: SalesProposal }> {
+  const { offers, settings, statuses } = edit;
   const col = db.collection<RequestDoc>(REQUESTS);
   const previous = (await col.findOne({ requestId }))?.usulanSales;
   if (!previous) return fail(404, "Usulan sales tidak ditemukan");
 
   const prices = new Map(offers.map((o) => [o.id, o.harga]));
   if (offers.some((o) => !previous.items.some((it) => it.id === o.id))) return fail(404, "Barang tidak ditemukan");
-  const items = previous.items.map((it) => ({ ...it, harga: prices.get(it.id) ?? it.harga }));
+  const stock = new Map(statuses.map((st) => [st.id, st]));
+  if (statuses.some((st) => !previous.items.some((it) => it.id === st.id))) return fail(404, "Barang tidak ditemukan");
+  const items = previous.items.map((it) => ({
+    ...it,
+    harga: prices.get(it.id) ?? it.harga,
+    ...(stock.has(it.id) ? { statusStok: stock.get(it.id)!.statusStok, indentHari: stock.get(it.id)!.indentHari } : {}),
+  }));
 
+  const next = { ...previous, ...settings, items };
+  if (describeRevision(previous, next).length === 0) return { ok: true, proposal: previous };
   const changed = items.filter((it, i) => it.harga !== previous.items[i].harga);
-  if (changed.length === 0) return { ok: true, proposal: previous };
   const catalog = await findCatalogPrices(db, changed);
   const priceError = belowPartnerPrice(changed, new Map(Array.from(catalog, ([id, p]) => [id, p.partner])));
   if (priceError) return fail(400, priceError);
 
   const now = new Date();
-  const proposal: SalesProposal = { ...previous, items, revisi: previous.revisi + 1, updatedAt: now };
+  const proposal: SalesProposal = { ...next, revisi: previous.revisi + 1, updatedAt: now };
   await col.updateOne({ requestId }, { $set: { usulanSales: proposal, updatedAt: now } });
   await db.collection("eproc_history").insertOne({
     requestId,

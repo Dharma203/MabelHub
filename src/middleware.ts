@@ -26,6 +26,7 @@ const SPECIALIST_API_ALLOW = [
   '/api/uploads/e-procurement',
   '/api/parameters',
   '/api/supplier',
+  '/api/katalog-produk',
 ]
 
 // /api/supplier: hanya dibaca; tulis dibatasi assertSuperadmin di route.

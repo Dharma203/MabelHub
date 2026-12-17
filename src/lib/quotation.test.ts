@@ -54,6 +54,22 @@ describe("groupQuotationItems", () => {
   });
 });
 
+describe("link dan harga tayang Inaproc", () => {
+  const base = { merek: "Switch", qty: 1, hargaPenawaran: 100, statusBarangAdmin: "Done", perusahaanAdminItem: "Ardit", linkInaproc: "https://katalog.inaproc.id/x", hargaTayang: 90 };
+
+  it("muncul bila tayang Inaproc = Ya", () => {
+    const [line] = groupQuotationItems([{ ...base, tayangInaprocAdmin: "Ya" }])[0].lines;
+    expect(line.link).toBe("https://katalog.inaproc.id/x");
+    expect(line.listPrice).toBe(90);
+  });
+
+  it("tidak muncul bila bukan Ya", () => {
+    const [line] = groupQuotationItems([{ ...base, tayangInaprocAdmin: "Tidak" }])[0].lines;
+    expect(line.link).toBeUndefined();
+    expect(line.listPrice).toBeUndefined();
+  });
+});
+
 describe("format surat", () => {
   it("membuat nomor dengan bulan romawi menurut WIB", () => {
     expect(formatLetterNumber(1, "MBL", new Date("2026-12-04T03:00:00Z"))).toBe("00001/SPH/MBL/XII/2026");

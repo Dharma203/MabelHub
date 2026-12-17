@@ -454,6 +454,7 @@ function TambahProdukContent() {
   const [excelParseError, setExcelParseError] = useState<string | null>(null);
 
   const [importingBatch, setImportingBatch] = useState(false);
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null);
 
   const [importSuccessResult, setImportSuccessResult] = useState<{ count: number } | null>(null);
 
@@ -1452,48 +1453,49 @@ function TambahProdukContent() {
 
 
 
+  const IMPORT_BATCH_SIZE = 25;
+
   const handleBulkImport = async () => {
-
     if (!parsedResult || parsedResult.validItems.length === 0) return;
-
+    const items = parsedResult.validItems;
     setImportingBatch(true);
-
     setExcelParseError(null);
+    setImportProgress({ done: 0, total: items.length });
 
+    let imported = 0;
+    let fotoGagal = 0;
     try {
-
-      const res = await fetch("/api/katalog-produk/import", {
-
-        method: "POST",
-
-        headers: { "Content-Type": "application/json" },
-
-        body: JSON.stringify({ items: parsedResult.validItems }),
-
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-
-        throw new Error(data.error || "Gagal mengimpor produk.");
-
+      // Kirim per batch kecil: tiap batch mengunduh & mengunggah foto ke S3, jadi prosesnya lama.
+      for (let i = 0; i < items.length; i += IMPORT_BATCH_SIZE) {
+        const batch = items.slice(i, i + IMPORT_BATCH_SIZE);
+        const res = await fetch("/api/katalog-produk/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: batch }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            `${data.error || "Gagal mengimpor produk."}${
+              imported > 0 ? ` (${imported} produk pertama sudah berhasil masuk; lanjutkan mulai baris ${batch[0]?.rowNumber ?? i + 2})` : ""
+            }`,
+          );
+        }
+        imported += data.count || batch.length;
+        fotoGagal += data.fotoGagal || 0;
+        setImportProgress({ done: imported, total: items.length });
       }
-
-      setImportSuccessResult({ count: data.count || parsedResult.validItems.length });
-
+      setImportSuccessResult({ count: imported });
+      if (fotoGagal > 0) {
+        setExcelParseError(`${fotoGagal} foto produk gagal diunduh dan memakai gambar sementara.`);
+      }
     } catch (err: any) {
-
       console.error("Gagal bulk import:", err);
-
       setExcelParseError(err?.message || "Terjadi kesalahan saat mengimpor produk.");
-
     } finally {
-
       setImportingBatch(false);
-
+      setImportProgress(null);
     }
-
   };
 
 
@@ -6117,7 +6119,7 @@ function TambahProdukContent() {
 
                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
 
-                        <span>Mengimpor {parsedResult.validItems.length} Produk...</span>
+                        <span>Mengimpor {importProgress ? `${importProgress.done}/${importProgress.total}` : parsedResult.validItems.length} Produk...</span>
 
                       </>
 
