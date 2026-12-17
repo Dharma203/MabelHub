@@ -6,6 +6,7 @@ import { canViewRequest } from "@/lib/eproc-access";
 import { isMailConfigured, sendMail } from "@/lib/mailer";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { requestPartyIds } from "@/lib/qms-notifications";
+import { quotationItemsOf } from "@/lib/sales-proposal";
 import { groupQuotationItems } from "@/lib/quotation";
 import { newSphKey, sphDownloadUrl } from "@/lib/sph-download";
 import { buildSphEmail } from "@/lib/sph-email";
@@ -55,7 +56,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ request
   if (recipients.length === 0) return NextResponse.json({ data: { sent: 0, total: 0, skipped: "Tidak ada penerima dengan email" } });
 
   // Isi email dihitung dari data request di server, bukan dari kiriman klien.
-  const group = groupQuotationItems(Array.isArray(doc.items) ? doc.items : []).find((g) => g.key === companyKey);
+  const group = groupQuotationItems(quotationItemsOf(doc)).find((g) => g.key === companyKey);
   if (!group) return fail("Penyedia tidak ditemukan di request ini", 404);
 
   const pdf = Buffer.from(await file.arrayBuffer());

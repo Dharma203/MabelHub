@@ -79,3 +79,6 @@ GOOGLE_SHEET_SETUP.md
 
 .jest_cache/
 coverage/
+# hasil scraper inaproc
+/scripts/.cache/
+/scripts/output/

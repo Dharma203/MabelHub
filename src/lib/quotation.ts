@@ -70,6 +70,11 @@ export type QuotationItem = {
   realisasiPengajuan?: number | string;
   statusBarangAdmin?: string;
   perusahaanAdminItem?: string;
+  hargaTayang?: number | string;
+  linkInaproc?: string;
+  tayangInaprocAdmin?: string;
+  /** Isian siap pakai (usulan sales); menimpa turunan dari Inaproc. */
+  extra?: Partial<QuotationLine>;
 };
 
 export type QuotationLine = {
@@ -128,7 +133,20 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
       continue;
     }
 
-    group.lines.push({ name, spec: String(item.spesifikasi ?? "").trim(), qty, price, subtotal: qty * price });
+    // Barang yang sudah tayang di Inaproc menampilkan link dan harga tayangnya di surat.
+    const tayang = String(item.tayangInaprocAdmin ?? "").trim().toLowerCase() === "ya";
+    const link = tayang ? String(item.linkInaproc ?? "").trim() : "";
+    const listPrice = tayang ? Number(item.hargaTayang) || 0 : 0;
+    group.lines.push({
+      name,
+      spec: String(item.spesifikasi ?? "").trim(),
+      qty,
+      price,
+      subtotal: qty * price,
+      ...(link ? { link } : {}),
+      ...(listPrice > 0 ? { listPrice } : {}),
+      ...item.extra,
+    });
     group.total += qty * price;
   }
 

@@ -1,5 +1,6 @@
 /** Akses dan perubahan di halaman approval e-procurement. */
 import type { Role } from "@/lib/roles";
+import { STOCK_STATUSES, type PriceMode, type StockStatus } from "@/lib/sales-proposal";
 
 /** Leader hanya menjangkau request miliknya dan timnya (canViewRequest / ownerFilter). */
 export const APPROVAL_ROLES: Role[] = ["SUPERADMIN", "ADMIN", "LEADER"];
@@ -34,15 +35,26 @@ export type ItemEdit = { id: string; catatanAdminItem: string } & Record<Exclude
   hargaPenawaran?: number | "";
 } & Partial<Record<TextField, string>>;
 export type OfferEdit = { id: string; harga: number };
+/** Pengaturan tampilan usulan yang boleh diubah approver; yang tidak dikirim tetap. */
+export type ProposalSettingsEdit = Partial<{ modeHarga: PriceMode; showTkdn: boolean; showLink: boolean; showHargaTayang: boolean }>;
+export type StockEdit = { id: string; statusStok: StockStatus; indentHari: number | "" };
 
 export type ApprovalEdit =
   | { kind: "item"; item: ItemEdit }
-  | { kind: "offers"; offers: OfferEdit[] }
+  | { kind: "offers"; offers: OfferEdit[]; settings: ProposalSettingsEdit; statuses: StockEdit[] }
   | { kind: "terms"; terms: string[] }
   | { kind: "final"; statusAkhir: string };
 
 /** Pilihan Status Akhir di halaman approval QMS. */
 export const QMS_FINAL_STATUSES = ["RILIS SPH", "REVISI", "CANCEL", "HOLD"] as const;
+
+/** Usulan sales tidak lewat Admin Specialist, jadi status usulannya mengikuti status akhir dari Leader. */
+export const PROPOSAL_STATUS_BY_FINAL: Record<string, string> = {
+  "RILIS SPH": "Done",
+  REVISI: "Revisi",
+  CANCEL: "Cancel",
+  HOLD: "Hold",
+};
 
 /** Nilai status akhir yang diterima: pilihan QMS, atau nilai parameter status_akhir lama (card Approval non-QMS). */
 export const isFinalStatus = (value: string) =>
@@ -81,8 +93,29 @@ export function parseApprovalEdit(body: unknown): Parsed {
       if (!Number.isFinite(value) || value <= 0) return fail("Harga penawaran harus lebih dari 0");
       offers.push({ id: String(id), harga: value });
     }
-    if (offers.length === 0) return fail("Tidak ada perubahan");
-    return { ok: true, value: { kind: "offers", offers } };
+
+    const rawSettings = record(raw.settings);
+    const settings: ProposalSettingsEdit = {};
+    if (rawSettings.modeHarga !== undefined) {
+      if (rawSettings.modeHarga !== "srp" && rawSettings.modeHarga !== "partner") return fail("Mode harga tidak dikenali");
+      settings.modeHarga = rawSettings.modeHarga;
+    }
+    for (const key of ["showTkdn", "showLink", "showHargaTayang"] as const) {
+      if (rawSettings[key] !== undefined) settings[key] = rawSettings[key] === true;
+    }
+
+    const statuses: StockEdit[] = [];
+    for (const entry of Array.isArray(raw.statuses) ? raw.statuses : []) {
+      const { id, statusStok, indentHari } = record(entry);
+      if (!id) return fail("Barang tidak dikenali");
+      if (!(STOCK_STATUSES as readonly string[]).includes(String(statusStok))) return fail("Status barang tidak dikenali");
+      const days = Number(indentHari);
+      if (statusStok === "Indent" && !(days > 0)) return fail("Lama indent (hari) wajib diisi");
+      statuses.push({ id: String(id), statusStok: statusStok as StockStatus, indentHari: statusStok === "Indent" ? days : "" });
+    }
+
+    if (offers.length + statuses.length + Object.keys(settings).length === 0) return fail("Tidak ada perubahan");
+    return { ok: true, value: { kind: "offers", offers, settings, statuses } };
   }
 
   const input = record(raw.item);

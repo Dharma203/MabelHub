@@ -5,6 +5,7 @@ import type { Db } from "mongodb";
 import { assertRole } from "@/lib/auth-server";
 import { canViewRequest } from "@/lib/eproc-access";
 import clientPromise, { getDbName } from "@/lib/mongodb";
+import { quotationItemsOf } from "@/lib/sales-proposal";
 import { formatLetterNumber, groupQuotationItems, isIssuable, type QuotationCompany } from "@/lib/quotation";
 import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
 
@@ -36,7 +37,7 @@ export async function POST(
       return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
     }
 
-    const groups = groupQuotationItems(Array.isArray(doc.items) ? doc.items : []).filter(isIssuable);
+    const groups = groupQuotationItems(quotationItemsOf(doc)).filter(isIssuable);
     if (groups.length === 0) {
       return NextResponse.json(
         { error: "Belum ada barang Done yang lengkap untuk dibuatkan surat penawaran" },

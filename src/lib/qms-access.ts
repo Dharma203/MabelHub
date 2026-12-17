@@ -24,6 +24,7 @@ export function canAccessQmsPath(
   pathname: string,
 ): boolean {
   if (!role) return false
+  if (role === 'SUPERADMIN') return true
   if (SHARED_PATHS.some((p) => isUnder(pathname, p))) return true
   const inSales = isUnder(pathname, SALES_PREFIX)
   const inLeader = isUnder(pathname, LEADER_PREFIX)

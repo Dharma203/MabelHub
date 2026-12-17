@@ -175,6 +175,8 @@ function FormSkeleton() {
 function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string; listHref?: string }) {
   const router = useRouter();
   const listHref = explicitList ?? "/usulan-sales";
+  const { user: me } = useSession();
+  const ownSalesId = me?.role === "SALES" ? me.userId : "";
 
   const [init, setInit] = useState<InitData | null>(null);
   /** null = gagal dimuat. */
@@ -431,7 +433,8 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
           <FormRow label="Nama Sales" htmlFor="proposal-sales">
             <SelectField
               id="proposal-sales"
-              value={draft.salesUserId || AUTO_SALES}
+              value={ownSalesId || draft.salesUserId || AUTO_SALES}
+              disabled={!!ownSalesId}
               onChange={(id) => set({ salesUserId: id === AUTO_SALES ? "" : id })}
               options={[
                 { value: AUTO_SALES, label: "Otomatis (pemilik request, atau saya)" },

@@ -10,6 +10,8 @@ import { canAccessQmsPath, portalOf } from "@/lib/qms-access";
 import { countByStatus } from "@/lib/qms-tasks";
 
 import { useQms } from "./qms-context";
+import { PortalChoices } from "../portal/portal-choices";
+import { Modal } from "@/components/ui/modal";
 import { LoginAsModal } from "./qms-login-as-modal";
 import { getQmsMenu, titleFor } from "./qms-menu";
 
@@ -37,6 +39,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [loginAsOpen, setLoginAsOpen] = useState(false);
+  const [portalOpen, setPortalOpen] = useState(false);
   const role = user?.role;
   const menu = useMemo(() => getQmsMenu(role), [role]);
   const allowed = !sessionLoading && !!user && canAccessQmsPath(role, pathname);
@@ -96,7 +99,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
             <div className="brand-mark" aria-hidden="true">Q</div>
             <div>
               <strong>QMS ONE</strong>
-              <span>{SUBTITLE[portalOf(role)]}</span>
+              <span>{role === "SUPERADMIN" ? "Superadmin Workspace" : SUBTITLE[portalOf(role)]}</span>
             </div>
           </div>
           <nav className="nav-menu" aria-label="Menu QMS">
@@ -141,12 +144,20 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
                 <span>Login As</span>
               </button>
             )}
-            <Link className="nav-item" href={portalOf(role) === "specialist" ? "/dashboard-response" : "/dashboard-request"} title="Kembali ke MabelHub">
-              <span className="nav-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z" /></svg>
-              </span>
-              <span>Kembali ke MabelHub</span>
-            </Link>
+            {(role === "LEADER" || role === "SUPERADMIN") && (
+              <button
+                type="button"
+                className="nav-item"
+                style={{ width: "100%", border: 0, background: "transparent", cursor: "pointer" }}
+                title="Portal"
+                onClick={() => setPortalOpen(true)}
+              >
+                <span className="nav-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z" /></svg>
+                </span>
+                <span>Portal</span>
+              </button>
+            )}
             <button
               type="button"
               className="nav-item"
@@ -204,6 +215,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
           <div className="dashboard">{allowed ? children : <div className="loading">Memuat…</div>}</div>
         </main>
       </div>
+      {portalOpen && <Modal title="Pilih Portal" kicker={user?.fullName ? `Halo, ${user.fullName}` : undefined} onClose={() => setPortalOpen(false)}><PortalChoices /></Modal>}
       {loginAsOpen && <LoginAsModal onClose={() => setLoginAsOpen(false)} notify={notify} />}
       <div className={`toast ${toastTone}${toast ? " show" : ""}`} role="status">{toast}</div>
     </PortalScope>

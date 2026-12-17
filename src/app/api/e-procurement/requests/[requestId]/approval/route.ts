@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 
-import { APPROVAL_ROLES, describeItemEdit, parseApprovalEdit } from "@/lib/approval-edit";
+import { APPROVAL_ROLES, PROPOSAL_STATUS_BY_FINAL, describeItemEdit, parseApprovalEdit } from "@/lib/approval-edit";
 import { assertRole } from "@/lib/auth-server";
 import { canViewRequest } from "@/lib/eproc-access";
 import { notifyRequestParties } from "@/lib/qms-notifications";
 import clientPromise, { getDbName } from "@/lib/mongodb";
+import { SALES_PROPOSAL_SOURCE } from "@/lib/sales-proposal";
 import { updateOfferPrices } from "@/lib/sales-proposal-store";
 
 export const runtime = "nodejs";
@@ -29,9 +30,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
       return NextResponse.json({ error: "Request ini di luar akses Anda" }, { status: 403 });
     }
 
+    // Usulan sales murni tidak punya barang request; T&C-nya satu dengan T&C usulan, dan statusnya tidak bergantung barang.
+    const proposalOnly = doc.source === SALES_PROPOSAL_SOURCE && !!doc.usulanSales;
+
     if (parsed.value.kind === "terms") {
       const now = new Date();
-      await col.updateOne({ requestId }, { $set: { termsSph: parsed.value.terms, updatedAt: now } });
+      await col.updateOne(
+        { requestId },
+        { $set: { ...(proposalOnly ? { "usulanSales.terms": parsed.value.terms } : { termsSph: parsed.value.terms }), updatedAt: now } },
+      );
       await db.collection("eproc_history").insertOne({
         requestId,
         action: `Term & Condition surat penawaran diperbarui (${parsed.value.terms.length} butir)`,
@@ -42,7 +49,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
     }
 
     if (parsed.value.kind === "offers") {
-      const result = await updateOfferPrices(db, auth.session, requestId, parsed.value.offers);
+      const result = await updateOfferPrices(db, auth.session, requestId, parsed.value);
       if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
       return NextResponse.json({ data: { usulanSales: result.proposal } });
     }
@@ -52,23 +59,28 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
     if (parsed.value.kind === "final") {
       const { statusAkhir } = parsed.value;
       const allDone =
+        proposalOnly ||
         items.length > 0 && items.every((it) => String(it.statusBarangAdmin ?? "").toLowerCase() === "done");
       if (statusAkhir && !allDone) {
         return NextResponse.json({ error: "Semua barang harus Done dulu" }, { status: 409 });
       }
       if (statusAkhir !== String(doc.statusAkhir ?? "")) {
         const now = new Date();
-        await col.updateOne({ requestId }, { $set: { statusAkhir, updatedAt: now } });
+        const statusUsulan = proposalOnly ? (PROPOSAL_STATUS_BY_FINAL[statusAkhir] ?? null) : undefined;
+        await col.updateOne(
+          { requestId },
+          { $set: { statusAkhir, ...(statusUsulan !== undefined ? { statusUsulan } : {}), updatedAt: now } },
+        );
         await db.collection("eproc_history").insertOne({
           requestId,
-          action: `Status akhir: ${doc.statusAkhir || "-"} -> ${statusAkhir || "-"}`,
+          action: `Status akhir: ${doc.statusAkhir || "-"} -> ${statusAkhir || "-"}${statusUsulan ? `; status usulan: ${statusUsulan}` : ""}`,
           at: now,
           by: auth.session.fullName,
         });
         await notifyRequestParties(db, doc, auth.session.userId, {
           title: "Status Akhir Request",
           message: `${requestId} · status akhir: ${statusAkhir || "-"}`,
-          link: `/qms/sales/eproc/${encodeURIComponent(requestId)}`,
+          link: `/qms/sales/${proposalOnly ? "usulan" : "eproc"}/${encodeURIComponent(requestId)}`,
           requestId,
         });
       }

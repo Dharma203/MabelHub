@@ -80,22 +80,21 @@ const SALES_MENU: QmsMenuGroup[] = [
   ACTIVITY,
 ];
 
-const LEADER_MENU: QmsMenuGroup[] = [
-  DASHBOARD,
-  PENGAJUAN,
-  {
-    title: "Approval",
-    items: [
-      { label: "Approval Request", href: "/qms/leader/approval-request", title: "Approval Request", icon: I.approval },
-      { label: "Approval Usulan Sales", href: "/qms/leader/approval-usulan", title: "Approval Usulan Sales", icon: I.proposal },
-    ],
-  },
-  PRODUCT_DATA,
-  ACTIVITY,
-];
+const APPROVAL: QmsMenuGroup = {
+  title: "Approval",
+  items: [
+    { label: "Approval Request", href: "/qms/leader/approval-request", title: "Approval Request", icon: I.approval },
+    { label: "Approval Usulan Sales", href: "/qms/leader/approval-usulan", title: "Approval Usulan Sales", icon: I.proposal },
+  ],
+};
+
+const LEADER_MENU: QmsMenuGroup[] = [DASHBOARD, PENGAJUAN, APPROVAL, PRODUCT_DATA, ACTIVITY];
+
+const SUPERADMIN_MENU: QmsMenuGroup[] = [SPECIALIST_MENU[0], PENGAJUAN, APPROVAL, PRODUCT_DATA, ACTIVITY];
 
 /** Menu sidebar sesuai role; Login As superadmin ada di footer sidebar sebagai modal. */
 export function getQmsMenu(role: Role | undefined | null): QmsMenuGroup[] {
+  if (role === "SUPERADMIN") return SUPERADMIN_MENU;
   switch (portalOf(role)) {
     case "sales":
       return SALES_MENU;

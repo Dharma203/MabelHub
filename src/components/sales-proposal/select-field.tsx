@@ -4,6 +4,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 export type SelectOption = { value: string; label: string };
 
+/** Di QMS daftar pilihan harus tetap di dalam `.qms` supaya font dan warnanya ikut gaya portal. */
+const qmsContainer = () =>
+  typeof document === "undefined"
+    ? null
+    : document.querySelector<HTMLElement>(".qms .legacy-embed") ?? document.querySelector<HTMLElement>(".qms");
+
 /** Dropdown baku halaman usulan. `value` kosong menampilkan placeholder. */
 export function SelectField({
   value,
@@ -32,7 +38,7 @@ export function SelectField({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       {/* Di atas drawer keranjang (z-60). */}
-      <SelectContent className="z-[70]">
+      <SelectContent className="z-[70]" container={qmsContainer()}>
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}
