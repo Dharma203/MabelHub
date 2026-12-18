@@ -7,6 +7,7 @@ import { EPROC_STATUSES, normalizeStatus } from "@/lib/e-procurement-status";
 import { fmtDate } from "@/lib/format-date";
 import { overdueCount, pendingApproval, summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
 
+import { SphChart } from "./sph-chart";
 import { LoadState, RequestStatusPill, useRequestRows, type RequestRow } from "./qms-portal-ui";
 import { EmptyRow, Panel } from "@/components/ui/panel";
 import { ViewSwitch } from "@/components/ui/view-switch";
@@ -21,10 +22,10 @@ const KIND: Record<Kind, { label: string; detailBase: string; listHref: string; 
     empty: "Tidak ada request yang menunggu.",
   },
   usulan: {
-    label: "Usulan Sales",
+    label: "SPH Mandiri",
     detailBase: "/qms/leader/approval-usulan",
     listHref: "/qms/leader/approval-usulan",
-    empty: "Tidak ada usulan sales yang menunggu.",
+    empty: "Tidak ada SPH Mandiri yang menunggu.",
   },
 };
 
@@ -116,7 +117,7 @@ export function LeaderDashboard() {
       <Panel title="Ringkasan Approval">
         <div className="figure-band">
           <Figure label="Request menunggu" value={data.pending.request} note={`dari ${data.reqSummary.total} request`} />
-          <Figure label="Usulan sales menunggu" value={data.pending.usulan} note={`dari ${data.usuSummary.total} usulan`} />
+          <Figure label="SPH Mandiri menunggu" value={data.pending.usulan} note={`dari ${data.usuSummary.total} SPH`} />
           <Figure label="Lewat deadline" value={data.overdue} note="masih berjalan" alert />
           <Figure label="Selesai" value={data.done} note={`${data.cancelled} dibatalkan`} />
         </div>
@@ -156,10 +157,12 @@ export function LeaderDashboard() {
         <Panel title="Komposisi Status">
           <div className="panel-body status-stack">
             <StatusBars title="Request" summary={data.reqSummary} />
-            <StatusBars title="Usulan Sales" summary={data.usuSummary} />
+            <StatusBars title="SPH Mandiri" summary={data.usuSummary} />
           </div>
         </Panel>
       </div>
+
+      <SphChart />
     </LoadState>
   );
 }

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "@/components/session/SessionProvider";
 import { ProposalPreview } from "@/components/sales-proposal/proposal-preview";
 import { ProposalSummary } from "@/components/sales-proposal/proposal-summary";
+import { TermsPicker } from "@/components/sales-proposal/terms-picker";
 import { APPROVAL_ROLES, PROPOSAL_STATUS_BY_FINAL, QMS_FINAL_STATUSES } from "@/lib/approval-edit";
 import {
   categoryLabel,
@@ -91,6 +92,53 @@ const dash = (v: unknown) => (v === undefined || v === null || v === "" ? "-" : 
 const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "linkInaproc", "linkEcom", "tayangInaprocAdmin", "statusBarangAdmin", "statusApprovalItem"];
 
 const withoutKey = <T,>(o: Record<string, T>, k: string) => Object.fromEntries(Object.entries(o).filter(([key]) => key !== k));
+
+/** T&C surat penawaran (SPH) request ini; pilihannya sama dengan SPH Mandiri dan tersimpan di request. */
+function TermsTab({ detail, saved, onSaved, notify }: { detail: Detail; saved: string[]; onSaved: (terms: string[]) => void; notify: (m: string, tone?: "success" | "error") => void }) {
+  const [terms, setTerms] = useState<string[]>(saved);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const clean = terms.map((t) => t.trim()).filter(Boolean);
+  const dirty = JSON.stringify(clean) !== JSON.stringify(saved);
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(detail.requestId)}/approval`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ terms: clean }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { data?: { terms: string[] }; error?: string };
+      if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan Term & Condition");
+      onSaved(json.data.terms);
+      setTerms(json.data.terms);
+      notify("Term & Condition disimpan");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan Term & Condition");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="panel-body">
+      <h3 className="form-section">Term &amp; Condition Surat Penawaran</h3>
+      <p className="section-note">Dipakai di surat penawaran (tab Generate SPH). Pilihannya sama dengan SPH Mandiri.</p>
+      <LegacyEmbed>
+        <TermsPicker value={terms} onChange={setTerms} />
+      </LegacyEmbed>
+      {error && <div className="error-box" role="alert" style={{ marginTop: 16, marginBottom: 0 }}>{error}</div>}
+      <div className="form-actions" style={{ padding: "20px 0 0", border: 0 }}>
+        <button type="button" className="primary-button" disabled={saving || !dirty} onClick={() => void save()}>
+          {saving ? "Menyimpan…" : "Simpan Term & Condition"}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** Approval akhir: Leader bisa mengisi status akhir kapan saja, tanpa menunggu barang Done. */
 function ApprovalTab({
@@ -243,11 +291,11 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
 
   const proposalOnly = detail.source === SALES_PROPOSAL_SOURCE;
   const tabs = viewOnly
-    ? proposalOnly ? ["Overview", "Usulan Sales"] : ["Overview", "Product Details"]
+    ? proposalOnly ? ["Overview", "SPH Mandiri"] : ["Overview", "Product Details"]
     : proposalOnly
-    ? ["Overview", "Usulan Sales", "Approval", "Generate SPH"]
-    : ["Overview", "Product Details", "Approval", "Generate SPH"];
-  // Usulan sales murni: barang dan T&C surat penawaran berasal dari usulannya.
+    ? ["Overview", "SPH Mandiri", "Term & Condition", "Approval", "Generate SPH"]
+    : ["Overview", "Product Details", "Term & Condition", "Approval", "Generate SPH"];
+  // SPH Mandiri murni: barang dan T&C surat penawaran berasal dari usulannya.
   const sphTerms = (proposalOnly ? detail.usulanSales?.terms : detail.termsSph) ?? defaultTerms();
   const sphRequest = proposalOnly && detail.usulanSales
     ? { ...detail, items: proposalQuotationItems(detail.usulanSales), termsSph: sphTerms }
@@ -308,7 +356,7 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
     ["Pemohon", dash(detail.pemohon)],
     ["Segmen", formatSegmen(detail.segmen)],
     ["Lokasi", dash(detail.lokasi)],
-    ["Tipe", proposalOnly ? "Usulan Sales" : "Request E-Procurement"],
+    ["Tipe", proposalOnly ? "SPH Mandiri" : "Form Quotation"],
   ];
 
   return (
@@ -380,10 +428,11 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
         </>
       )}
 
-      {tab === "Usulan Sales" && detail.usulanSales && (
+      {tab === "SPH Mandiri" && detail.usulanSales && (
         <div className="panel-body">
           <LegacyEmbed>
             <ProposalSummary
+              title="SPH Mandiri"
               requestId={detail.requestId}
               proposal={detail.usulanSales}
               hidePreview={viewOnly}
@@ -440,6 +489,17 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
               </div>
             ) : null
           }
+        />
+      )}
+
+      {tab === "Term & Condition" && (
+        <TermsTab
+          detail={detail}
+          saved={sphTerms}
+          onSaved={(terms) =>
+            patch((d) => (proposalOnly && d.usulanSales ? { usulanSales: { ...d.usulanSales, terms } } : { termsSph: terms }))
+          }
+          notify={notify}
         />
       )}
 

@@ -47,11 +47,13 @@ type Edit = { harga: Record<string, number | "">; stat: Record<string, Stock> };
  * approval): harga, status barang, mode harga, dan opsi tampilan bisa diubah lewat tombol Ubah.
  */
 export function ProposalSummary({
+  title = "Usulan Sales",
   requestId,
   proposal,
   onSaved,
   hidePreview = false,
 }: {
+  title?: string;
   requestId: string;
   proposal: SalesProposal;
   onSaved?: (proposal: SalesProposal) => void;
@@ -118,7 +120,7 @@ export function ProposalSummary({
   return (
     <ContentCard>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
-        <h2 className="text-sm font-extrabold tracking-tight text-slate-900">Usulan Sales</h2>
+        <h2 className="text-sm font-extrabold tracking-tight text-slate-900">{title}</h2>
         <div className="flex flex-wrap gap-2">
           {hidePreview ? null : <Button
             type="button"

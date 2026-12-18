@@ -49,7 +49,7 @@ describe("Leader Sales: hanya lihat, kecuali E-Procurement dan Usulan Sales", ()
     const all = MENU_SECTIONS.flatMap((s) => s.items).length;
     expect(getMenuByRole("LEADER_SALES").flatMap((s) => s.items)).toHaveLength(all);
     const hrefs = getQmsMenu("LEADER_SALES").flatMap((g) => g.items.map((i) => i.href));
-    expect(hrefs).toEqual(["/qms", "/qms/sales/eproc", "/qms/catalog", "/qms/activity", "/qms/notifications", "/qms/sales/usulan"]);
+    expect(hrefs).toEqual(["/qms", "/qms/sales/eproc", "/qms/catalog", "/qms/notifications", "/qms/sales/usulan"]);
   });
 
   it("Leader Specialist tetap memakai hak Leader lama", () => {

@@ -43,6 +43,7 @@ type RequestDoc = {
   pemohon?: string;
   lokasi?: string;
   statusRing?: string;
+  segmen?: string;
   catatan?: string;
   items?: Parameters<typeof prefillFromRequest>[0][number][];
   createdBy?: { userId?: string };
@@ -233,7 +234,7 @@ export async function getProposalDetail(db: Db, session: Session, requestId: str
         pemohon: doc.pemohon ?? "",
         lokasi: doc.lokasi ?? "",
         catatan: doc.catatan ?? "",
-        segmen: PROPOSAL_SEGMENTS.find((s) => s.ring && s.ring === doc.statusRing)?.key ?? "",
+        segmen: PROPOSAL_SEGMENTS.find((s) => (s.ring && s.ring === doc.statusRing) || s.key === doc.segmen)?.key ?? "",
         salesUserId: doc.assignedTo?.userId ?? doc.createdBy?.userId ?? "",
       },
       proposal,
@@ -295,7 +296,7 @@ async function notifyProposal(db: Db, session: Session, requestId: string, propo
   if (recipients.size === 0) return;
 
   const id = encodeURIComponent(requestId);
-  const title = `${proposal.revisi > 0 ? "Revisi" : "Baru"}: Usulan Sales ${proposal.pemohon}`;
+  const title = `${proposal.revisi > 0 ? "Revisi" : "Baru"}: SPH Mandiri ${proposal.pemohon}`;
   const message = `${proposal.sales.fullName} · ${requestId} · No. Surat ${proposal.noSurat}`;
   await notifyQms(db, [proposal.sales.userId].filter((u) => recipients.has(u)), { title, message, link: `/qms/sales/usulan/${id}`, requestId, kind: "proposal" });
   await notifyQms(db, [...recipients].filter((u) => u !== proposal.sales.userId), { title, message, link: `/qms/leader/approval-usulan/${id}`, requestId, kind: "proposal" });

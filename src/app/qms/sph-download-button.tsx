@@ -1,0 +1,26 @@
+"use client";
+
+import { useState } from "react";
+
+import { useQms } from "./qms-context";
+import { downloadSph } from "./leader/qms-sph-tab";
+
+export function SphDownloadButton({ requestId }: { requestId: string }) {
+  const { notify } = useQms();
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      await downloadSph(requestId);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Gagal mengunduh SPH", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className="secondary-button" disabled={busy} onClick={() => void download()}>
+      {busy ? "Menyiapkan…" : "Download PDF SPH"}
+    </button>
+  );
+}

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FileText, Loader2, ShoppingCart } from "lucide-react";
 
 import { Sortable, SortableItem } from "@/components/reui/sortable";
-import { ActionButton, CartDialog, FormHeader, FormRow, FormSection, FormUiProvider, StickyBar } from "@/components/sales-proposal/form-ui";
+import { ActionButton, CartDialog, FormHeader, FormRow, FormSection, FormUiProvider, StickyBar, useQmsUi } from "@/components/sales-proposal/form-ui";
 import { CartItem } from "@/components/sales-proposal/cart-item";
 import { CatalogPicker, ManualProductForm, type CatalogProduct } from "@/components/sales-proposal/product-picker";
 import { ProposalPreview } from "@/components/sales-proposal/proposal-preview";
@@ -24,7 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format-rupiah";
 import { isPlaceholderPhoto } from "@/lib/katalog-photos";
 import { QUOTATION_COMPANIES } from "@/lib/quotation";
-import { ROLE_LABELS, isRole } from "@/lib/roles";
+import { ROLE_LABELS, categoryLabel, isRole } from "@/lib/roles";
 import {
   PROPOSAL_ROLES,
   PROPOSAL_SEGMENTS,
@@ -89,6 +89,7 @@ const SORTS = [
 ];
 
 const AUTO_SALES = "auto";
+const MAIN_PRODUCT = categoryLabel("MAIN_PRODUCT_DAN_LAINNYA");
 const YES_NO = [
   { value: "ya", label: "Ya" },
   { value: "tidak", label: "Tidak" },
@@ -175,6 +176,8 @@ function FormSkeleton() {
 function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string; listHref?: string }) {
   const router = useRouter();
   const listHref = explicitList ?? "/usulan-sales";
+  const qms = useQmsUi();
+  const docName = qms ? "SPH Mandiri" : "Usulan Sales";
   const { user: me } = useSession();
   const ownSalesId = me?.role === "SALES" ? me.userId : "";
 
@@ -365,10 +368,10 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
   return (
     <div className="flex flex-col gap-6 pb-24">
       <FormHeader
-        title={editId ? "Ubah Usulan Sales" : "Tambah Usulan Sales"}
+        title={editId ? `Ubah ${docName}` : `Tambah ${docName}`}
         description="Susun surat penawaran harga dari request e-procurement atau dari awal."
         backHref={listHref}
-        breadcrumbs={[{ label: "Usulan Sales", href: listHref }, { label: editId || "Tambah" }]}
+        breadcrumbs={[{ label: docName, href: listHref }, { label: editId || "Tambah" }]}
         actions={
           saved ? (
             <ActionButton type="button" variant="outline" onClick={() => setPreview(true)}>
@@ -428,7 +431,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
         </div>
       </FormSection>
 
-      <FormSection title="2. Sales, Perusahaan, Segmen & Pemohon">
+      <FormSection title={qms ? "2. Sales, Bendera, Segmen & Pemohon" : "2. Sales, Perusahaan, Segmen & Pemohon"}>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormRow label="Nama Sales" htmlFor="proposal-sales">
             <SelectField
@@ -445,13 +448,13 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
               ]}
             />
           </FormRow>
-          <FormRow label="Perusahaan Penerbit" htmlFor="proposal-perusahaan" required>
+          <FormRow label={qms ? "Bendera" : "Perusahaan Penerbit"} htmlFor="proposal-perusahaan" required>
             <SelectField
               id="proposal-perusahaan"
-              placeholder="Pilih perusahaan"
+              placeholder={qms ? "Pilih bendera" : "Pilih perusahaan"}
               value={draft.perusahaan}
               onChange={(key) => changeCompany(key as Draft["perusahaan"])}
-              options={QUOTATION_COMPANIES.map((c) => ({ value: c.key, label: c.name }))}
+              options={QUOTATION_COMPANIES.filter((c) => qms || c.key !== "efisien").map((c) => ({ value: c.key, label: c.name }))}
             />
           </FormRow>
           <FormRow label="Segmen" htmlFor="proposal-segmen" required>
@@ -530,11 +533,22 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
         </div>
       </FormSection>
 
-      <FormSection title="4. Pilih Produk">
-        <CatalogPicker key={String(saved?.updatedAt ?? "")} mode={draft.modeHarga} onAdd={addCatalogProduct} />
-      </FormSection>
+      {qms ? (
+        <>
+          <FormSection title="4. Pilih Main Product">
+            <CatalogPicker key={`main-${saved?.updatedAt ?? ""}`} mode={draft.modeHarga} onAdd={addCatalogProduct} kategori={MAIN_PRODUCT} label="main product" />
+          </FormSection>
+          <FormSection title="5. Pilih Produk Lainnya">
+            <CatalogPicker key={`other-${saved?.updatedAt ?? ""}`} mode={draft.modeHarga} onAdd={addCatalogProduct} excludeKategori={MAIN_PRODUCT} label="produk lainnya" />
+          </FormSection>
+        </>
+      ) : (
+        <FormSection title="4. Pilih Produk">
+          <CatalogPicker key={String(saved?.updatedAt ?? "")} mode={draft.modeHarga} onAdd={addCatalogProduct} />
+        </FormSection>
+      )}
 
-      <FormSection title="5. Tambah Produk Manual">
+      <FormSection title={qms ? "6. Tambah Produk Manual" : "5. Tambah Produk Manual"}>
         <ManualProductForm
           history={init.manualProducts}
           onAdd={(item) => {
@@ -544,7 +558,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
         />
       </FormSection>
 
-      <FormSection title="6. Term & Condition">
+      <FormSection title={qms ? "7. Term & Condition" : "6. Term & Condition"}>
         {/* key: kelompok yang terbuka kembali ke bawaan saat ganti request. */}
         <TermsPicker key={requestId} value={draft.terms} onChange={(terms) => set({ terms })} />
       </FormSection>

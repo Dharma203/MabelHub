@@ -15,6 +15,8 @@ import {
 } from '@/lib/roles'
 import {
   isSwastaKlpd,
+  parseQuotationRows,
+  splitSwastaKlpd,
   isValidStatusRing,
   MAX_BRAND_PHOTO_BYTES,
   normalizeBrandKey,
@@ -50,6 +52,10 @@ type EntitySuggestion = {
   institusiKerja?: string
   namaEntitas?: string
 }
+
+/** Tanda wajib di Form Quotation (QMS). */
+const Req = ({ on }: { on: boolean }) =>
+  on ? <span className='text-red-500'> *</span> : null
 
 type ProductItem = {
   id: string
@@ -145,13 +151,16 @@ export function EProcurementRequestForm({
   onSaved,
   embedded = false,
   startEditing = false,
+  renderActions,
 }: {
   detailId?: string
-  /** Langsung masuk mode ubah bila request masih boleh direvisi. */
-  startEditing?: boolean
   onSaved?: () => void
   /** Di dalam shell QMS: tanpa padding halaman dan dengan skala judul/tombol QMS. */
   embedded?: boolean
+  /** Halaman detail langsung masuk mode revisi bila request masih boleh diubah. */
+  startEditing?: boolean
+  /** Tombol tambahan di kepala halaman detail. */
+  renderActions?: (statusAkhir: string) => React.ReactNode
 }) {
   const { user, loading: sessionLoading } = useSession()
   const [editing, setEditing] = useState(false)
@@ -204,11 +213,13 @@ export function EProcurementRequestForm({
     if (isNaN(dlDate.getTime())) return null
     const diffTime = dlDate.getTime() - today.getTime()
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-    if (diffDays < 3) {
-      return 'Deadline usulan minimal 3 hari dari hari ini.'
+    if (diffDays < (embedded ? 0 : 3)) {
+      return embedded
+        ? 'Deadline usulan tidak boleh sebelum hari ini.'
+        : 'Deadline usulan minimal 3 hari dari hari ini.'
     }
     return null
-  }, [deadline])
+  }, [deadline, embedded])
   const [lokasi, setLokasi] = useState<string[]>([])
   const [catatanHeader, setCatatanHeader] = useState('')
   const [bendera, setBendera] = useState('')
@@ -245,6 +256,16 @@ export function EProcurementRequestForm({
         setCategoryMappingsError(error?.message ?? 'Gagal memuat sub-kategori.')
       })
   }, [])
+
+  // Merek Form Quotation dipilih dari katalog produk.
+  const [brands, setBrands] = useState<string[]>([])
+  useEffect(() => {
+    if (!embedded) return
+    fetch('/api/katalog-produk?limit=1', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((json) => setBrands(json?.availableBrands ?? []))
+      .catch(() => {})
+  }, [embedded])
 
   // Kategori bawaan plus kategori tambahan yang sudah punya sub-kategori.
   const categoryOptions = [
@@ -352,15 +373,22 @@ export function EProcurementRequestForm({
           return
         }
 
-        // SUPERADMIN/ADMIN: all sales + leader
+        // SUPERADMIN/ADMIN/ADMIN_SALES: all sales + leader
         if (
           user.role === 'SUPERADMIN' ||
           user.role === 'ADMIN' ||
           user.role === 'ADMIN_SALES'
         ) {
-          const res = await fetch('/api/users', { cache: 'no-store' })
+          // /api/users khusus Admin; Admin Sales memakai daftar sales milik usulan.
+          const res = await fetch(
+            user.role === 'ADMIN_SALES'
+              ? '/api/e-procurement/proposals'
+              : '/api/users',
+            { cache: 'no-store' },
+          )
           const j = await res.json().catch(() => ({}))
-          const arr = pickArray(j)
+          const arr =
+            user.role === 'ADMIN_SALES' ? (j?.data?.sales ?? []) : pickArray(j)
 
           const list: TeamMember[] = arr
             .map((u: any) => ({
@@ -453,7 +481,8 @@ export function EProcurementRequestForm({
       })
       const data = res.ok ? await res.json().catch(() => ({})) : {}
       if (sequence === klpdRequestSequence.current) {
-        setKlpdSuggestions((data?.items ?? []) as string[])
+        const found = (data?.items ?? []) as string[]
+        setKlpdSuggestions(embedded ? splitSwastaKlpd(found, query) : found)
         setLoadingKlpdSuggestions(false)
       }
     } catch {
@@ -653,7 +682,9 @@ export function EProcurementRequestForm({
     satuanKerjaRequestSequence.current++
     setKlpd(selected)
     setKlpdSelected(Boolean(selected))
-    setStatusRing(selected && isSwastaKlpd(selected) ? 'RING 4' : '')
+    setStatusRing(
+      !embedded && selected && isSwastaKlpd(selected) ? 'RING 4' : '',
+    )
     setIsKlpdSuggestionsOpen(false)
     setKlpdSuggestions([])
     setInstitusiKerja(preferredInstitution)
@@ -722,6 +753,11 @@ export function EProcurementRequestForm({
     setSatuanKerjaSelected(true)
     setShowSatuanKerjaSuggestions(false)
     setSatuanKerjaSuggestionsError('')
+    // Form Quotation tidak punya isian ring; ikut data satuan kerja.
+    if (embedded)
+      setStatusRing(
+        option.ring && isValidStatusRing(klpd, option.ring) ? option.ring : '',
+      )
   }
 
   const handleBrandPhoto = async (
@@ -781,7 +817,7 @@ export function EProcurementRequestForm({
       setStatusRing(
         data.header?.statusRing ||
           data.statusRing ||
-          (isSwastaKlpd(loadedKlpd) ? 'RING 4' : ''),
+          (!embedded && isSwastaKlpd(loadedKlpd) ? 'RING 4' : ''),
       )
       setDeadline(
         data.header?.deadlineUsulan ??
@@ -809,6 +845,7 @@ export function EProcurementRequestForm({
       setAssignedToUserId(data.header?.assignedToUserId ?? '')
       setInfoId(data.infoId ?? data.requestId ?? 'REQ-')
       setOpenRevisi(false)
+      return String(data.statusUsulan ?? '')
   }
 
   const handleLoadId = async () => {
@@ -822,7 +859,12 @@ export function EProcurementRequestForm({
 
   useEffect(() => {
     if (!detailId) return
-    loadRequest(detailId).catch((e: any) => setDetailError(e?.message ?? 'Gagal memuat request'))
+    loadRequest(detailId)
+      .then((status) => {
+        if (startEditing && ['', 'masuk'].includes(status.trim().toLowerCase()))
+          setEditing(true)
+      })
+      .catch((e: any) => setDetailError(e?.message ?? 'Gagal memuat request'))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hanya saat detailId berubah
   }, [detailId])
 
@@ -848,7 +890,7 @@ export function EProcurementRequestForm({
         const jsonData = XLSX.utils.sheet_to_json<any[]>(sheet, { header: 1 })
         const rows = jsonData.slice(1) // Lewati header di baris pertama
 
-        const newItems: ProductItem[] = rows
+        const legacyItems = (): ProductItem[] => rows
           .map((row, index) => ({
             id: String(Date.now() + index),
             merek: row[0] ? String(row[0]).trim() : '',
@@ -865,6 +907,13 @@ export function EProcurementRequestForm({
             linkEcom: row[7] ? String(row[7]).trim() : '',
           }))
           .filter((item) => item.merek || item.subKategori || item.spesifikasi) // Abaikan baris kosong
+
+        const newItems: ProductItem[] = embedded
+          ? parseQuotationRows(rows, categoryOptions).map((item, index) => ({
+              ...item,
+              id: String(Date.now() + index),
+            }))
+          : legacyItems()
 
         if (newItems.length > 0) {
           setItems(newItems)
@@ -889,7 +938,7 @@ export function EProcurementRequestForm({
       alert('Pilih KLPD dari daftar.')
       return
     }
-    if (!isValidStatusRing(klpd, statusRing)) {
+    if (!embedded && !isValidStatusRing(klpd, statusRing)) {
       alert('Pilih Status Ring yang sesuai dengan KLPD.')
       return
     }
@@ -911,6 +960,11 @@ export function EProcurementRequestForm({
     }
     if (deadlineWarning) {
       alert(deadlineWarning)
+      return
+    }
+
+    if (embedded && (!requestor.trim() || !lokasi[0] || !bendera)) {
+      alert('Lengkapi Requestor, Lokasi, dan Bendera.')
       return
     }
 
@@ -939,12 +993,17 @@ export function EProcurementRequestForm({
         !it.qty ||
         !String(it.spesifikasi).trim() ||
         it.paguPerItem === '' ||
-        it.hargaTayang === '' ||
-        !String(it.linkInaproc).trim() ||
-        !String(it.linkEcom).trim()
+        (!embedded &&
+          (it.hargaTayang === '' ||
+            !String(it.linkInaproc).trim() ||
+            !String(it.linkEcom).trim()))
       ) {
         alert(
-          `Data produk ke-${i + 1} belum lengkap. Harap isi semua kolom (Merek, SubKategori, Qty, Spesifikasi, Pagu, Harga, Link Inaproc, Link Ecom).`,
+          `Data produk ke-${i + 1} belum lengkap. Harap isi semua kolom (${
+            embedded
+              ? 'Kategori, Sub Kategori, Merk, Qty, Spesifikasi, Pagu'
+              : 'Merek, SubKategori, Qty, Spesifikasi, Pagu, Harga, Link Inaproc, Link Ecom'
+          }).`,
         )
         return
       }
@@ -976,6 +1035,7 @@ export function EProcurementRequestForm({
       }
       const payload = {
         header: {
+          ...(embedded ? { portal: 'qms' } : {}),
           requestor,
           ...requestorFieldsForKlpd(
             klpd,
@@ -1022,7 +1082,7 @@ export function EProcurementRequestForm({
           <div className={cn('flex items-start justify-between gap-4', !embedded && 'px-3 pt-2 pb-2')}>
             <div>
               <h1 className={embedded ? 'text-lg font-bold text-slate-800' : 'text-3xl font-extrabold pl-4 text-black drop-shadow-sm'}>
-                {embedded ? 'Request E-Procurement' : 'E-PROCUREMENT'}
+                {embedded ? 'Form Quotation' : 'E-PROCUREMENT'}
               </h1>
               <div className={cn('text-sm text-slate-500 font-medium', embedded ? 'mt-1' : 'ml-4 mt-2')}>
                 {detailId
@@ -1032,6 +1092,7 @@ export function EProcurementRequestForm({
             </div>
             {detailId && (
               <div className='flex gap-3'>
+                {renderActions?.(statusAkhir)}
                 {editing ? (
                   <button
                     type='button'
@@ -1081,6 +1142,7 @@ export function EProcurementRequestForm({
               <div>
                 <label className='text-sm font-semibold text-blue-600'>
                   REQUESTOR
+                  <Req on={embedded} />
                 </label>
 
                 <div className='relative mt-2'>
@@ -1120,6 +1182,7 @@ export function EProcurementRequestForm({
               <div className='relative'>
                 <label className='text-sm font-semibold text-blue-600'>
                   KLPD
+                  <Req on={embedded} />
                 </label>
                 <input
                   required
@@ -1191,6 +1254,7 @@ export function EProcurementRequestForm({
                 <div>
                   <label className='text-sm font-semibold text-blue-600'>
                     PEMOHON (ENTITY)
+                  <Req on={embedded} />
                   </label>
                   <div className='relative mt-2'>
                     <input
@@ -1202,7 +1266,11 @@ export function EProcurementRequestForm({
                       }}
                       onFocus={() => fetchSwastaEntitySuggestions(pemohon)}
                       autoComplete='off'
-                      placeholder='Ketik untuk mencari nama entitas Swasta...'
+                      placeholder={
+                        embedded
+                          ? 'Cari, atau ketik nama baru...'
+                          : 'Ketik untuk mencari nama entitas Swasta...'
+                      }
                       className='h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                     />
                     {showEntitySuggestions && (
@@ -1234,6 +1302,15 @@ export function EProcurementRequestForm({
                             Tidak ada nama entitas ditemukan.
                           </p>
                         )}
+                        {embedded && pemohon.trim() && (
+                          <button
+                            type='button'
+                            onClick={() => setShowEntitySuggestions(false)}
+                            className='block w-full px-4 py-3 text-left text-sm font-semibold text-blue-600 hover:bg-blue-50'
+                          >
+                            + Pakai &quot;{pemohon.trim()}&quot; sebagai data baru
+                          </button>
+                        )}
                         <button
                           type='button'
                           onClick={() => setShowEntitySuggestions(false)}
@@ -1250,6 +1327,7 @@ export function EProcurementRequestForm({
                   <div className='relative'>
                     <label className='text-sm font-semibold text-blue-600'>
                       INSTITUSI KERJA
+                  <Req on={embedded} />
                     </label>
                     <input
                       value={institusiKerja}
@@ -1316,6 +1394,7 @@ export function EProcurementRequestForm({
                   <div className='relative'>
                     <label className='text-sm font-semibold text-blue-600'>
                       SATUAN KERJA
+                  <Req on={embedded} />
                     </label>
                     <input
                       value={satuanKerja}
@@ -1386,6 +1465,7 @@ export function EProcurementRequestForm({
                 </>
               )}
 
+              {!embedded && (
               <div>
                 <label className='text-sm font-semibold text-blue-600'>
                   STATUS RING
@@ -1413,10 +1493,12 @@ export function EProcurementRequestForm({
                   }
                 />
               </div>
+              )}
 
               <div>
                 <label className='text-sm font-semibold text-blue-600'>
                   DEADLINE USULAN
+                  <Req on={embedded} />
                 </label>
                 <div className='relative mt-2'>
                   <input
@@ -1446,6 +1528,7 @@ export function EProcurementRequestForm({
               <div>
                 <label className='text-sm font-semibold text-blue-600'>
                   LOKASI
+                  <Req on={embedded} />
                 </label>
                 <SearchableSelect
                   value={lokasi[0] || ''}
@@ -1465,6 +1548,7 @@ export function EProcurementRequestForm({
                   className='text-sm font-semibold text-blue-600'
                 >
                   BENDERA
+                  <Req on={embedded} />
                 </label>
                 <SearchableSelect
                   inputId='bendera'
@@ -1527,49 +1611,44 @@ export function EProcurementRequestForm({
 
           {/* PRODUCT CARDS */}
           <section className='space-y-6'>
-            {items.map((it, idx) => (
-              <div
-                key={it.id}
-                className='relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5'
-              >
-                <div
-                  className={`absolute inset-y-0 left-0 w-2 bg-blue-600`}
-                />
-
-                <div
-                  className={`absolute left-5 top-5 grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white bg-blue-600`}
-                >
-                  {idx + 1}
-                </div>
-
-                <button
-                  onClick={() => removeItem(it.id)}
-                  className='absolute right-6 top-4 rounded-full px-3 py-2 ring-1 ring-gray-300 bg-white text-black font-extrabold hover:bg-gray-100'
-                  aria-label='Remove item'
-                  title='Remove item'
-                >
-                  X
-                </button>
-
-                <div className='mb-6 p-8 pl-20'>
-                  <div className='grid grid-cols-1 gap-5 md:grid-cols-12'>
+            {items.map((it, idx) => {
+              const merekField = (
                     <div className='md:col-span-4'>
                       <label className='text-sm font-semibold text-blue-600'>
-                        MEREK PRODUK
+                        {embedded ? 'MERK' : 'MEREK PRODUK'}
+                        <Req on={embedded} />
                       </label>
-                      <input
-                        required
-                        value={it.merek}
-                        onChange={(e) =>
-                          updateItem(it.id, 'merek', e.target.value)
-                        }
-                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
-                      />
+                      {embedded ? (
+                        <SearchableSelect
+                          value={it.merek}
+                          onChange={(val: string) =>
+                            updateItem(it.id, 'merek', val)
+                          }
+                          // Nilai lama atau dari Excel tetap tampil walau tidak ada di katalog.
+                          options={[...new Set([...brands, it.merek])]
+                            .filter(Boolean)
+                            .map((brand) => ({ value: brand, label: brand }))}
+                          className='mt-2 border-0 bg-white'
+                          placeholder='Pilih merek...'
+                          aria-label='Merek produk'
+                        />
+                      ) : (
+                        <input
+                          required
+                          value={it.merek}
+                          onChange={(e) =>
+                            updateItem(it.id, 'merek', e.target.value)
+                          }
+                          className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                        />
+                      )}
                     </div>
-
+              )
+              const kategoriField = (
                     <div className='md:col-span-4'>
                       <label className='text-sm font-semibold text-blue-600'>
                         KATEGORI
+                        <Req on={embedded} />
                       </label>
                       <select
                         required
@@ -1596,7 +1675,8 @@ export function EProcurementRequestForm({
                         ))}
                       </select>
                     </div>
-
+              )
+              const qtyField = (
                     <div className='md:col-span-4'>
                       <label className='text-sm font-semibold text-blue-600'>
                         QTY
@@ -1613,10 +1693,12 @@ export function EProcurementRequestForm({
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
                     </div>
-
-                    <div className='md:col-span-8'>
+              )
+              const subField = (
+                    <div className={embedded ? 'md:col-span-4' : 'md:col-span-8'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         SUB-KATEGORI
+                        <Req on={embedded} />
                       </label>
                       <SearchableSelect
                                                 required
@@ -1643,10 +1725,11 @@ export function EProcurementRequestForm({
                         </p>
                       )}
                     </div>
-
+              )
+              const fotoField = (
                     <div className='md:col-span-4'>
                       <label className='text-sm font-semibold text-blue-600'>
-                        FOTO
+                        FOTO{embedded ? ' (OPSIONAL)' : ''}
                       </label>
                       <input
                         type='file'
@@ -1683,8 +1766,8 @@ export function EProcurementRequestForm({
                         )
                       })()}
                     </div>
-                  </div>
-
+              )
+              const spekField = (
                   <div className='mt-6'>
                     <label className='text-sm font-semibold text-blue-600'>
                       SPESIFIKASI DETAIL
@@ -1699,6 +1782,54 @@ export function EProcurementRequestForm({
                       className='mt-2 w-full resize-none rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                     />
                   </div>
+              )
+              return (
+              <div
+                key={it.id}
+                className='relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5'
+              >
+                <div
+                  className={`absolute inset-y-0 left-0 w-2 bg-blue-600`}
+                />
+
+                <div
+                  className={`absolute left-5 top-5 grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white bg-blue-600`}
+                >
+                  {idx + 1}
+                </div>
+
+                <button
+                  onClick={() => removeItem(it.id)}
+                  className='absolute right-6 top-4 rounded-full px-3 py-2 ring-1 ring-gray-300 bg-white text-black font-extrabold hover:bg-gray-100'
+                  aria-label='Remove item'
+                  title='Remove item'
+                >
+                  X
+                </button>
+
+                <div className='mb-6 p-8 pl-20'>
+                  <div className='grid grid-cols-1 gap-5 md:grid-cols-12'>
+                    {embedded ? (
+                      <>
+                        {kategoriField}
+                        {subField}
+                        {merekField}
+                        {qtyField}
+                        <div className='md:col-span-12 [&>div]:mt-0'>{spekField}</div>
+                        {fotoField}
+                      </>
+                    ) : (
+                      <>
+                        {merekField}
+                        {kategoriField}
+                        {qtyField}
+                        {subField}
+                        {fotoField}
+                      </>
+                    )}
+                  </div>
+
+                  {!embedded && spekField}
 
                   <div className='mt-6 grid grid-cols-1 gap-6 md:grid-cols-12'>
                     <div className='md:col-span-3'>
@@ -1718,10 +1849,10 @@ export function EProcurementRequestForm({
 
                     <div className='md:col-span-3'>
                       <label className='text-sm font-semibold text-blue-600'>
-                        HARGA TAYANG
+                        HARGA TAYANG{embedded ? ' (OPSIONAL)' : ''}
                       </label>
                       <input
-                        required
+                        required={!embedded}
                         inputMode='numeric'
                         value={formatThousands(it.hargaTayang)}
                         onChange={(e) =>
@@ -1733,10 +1864,10 @@ export function EProcurementRequestForm({
 
                     <div className='md:col-span-3'>
                       <label className='text-sm font-semibold text-blue-600'>
-                        LINK INAPROC
+                        LINK INAPROC{embedded ? ' (OPSIONAL)' : ''}
                       </label>
                       <input
-                        required
+                        required={!embedded}
                         value={it.linkInaproc}
                         onChange={(e) =>
                           updateItem(it.id, 'linkInaproc', e.target.value)
@@ -1747,10 +1878,10 @@ export function EProcurementRequestForm({
 
                     <div className='md:col-span-3'>
                       <label className='text-sm font-semibold text-blue-600'>
-                        LINK E-COM
+                        LINK E-COM{embedded ? ' (OPSIONAL)' : ''}
                       </label>
                       <input
-                        required
+                        required={!embedded}
                         value={it.linkEcom}
                         onChange={(e) =>
                           updateItem(it.id, 'linkEcom', e.target.value)
@@ -1761,7 +1892,8 @@ export function EProcurementRequestForm({
                   </div>
                 </div>
               </div>
-            ))}
+              )
+            })}
           </section>
 
           <section className='rounded-2xl bg-white p-7 shadow-sm ring-1 ring-black/5'>
@@ -1879,7 +2011,11 @@ export function EProcurementRequestForm({
               <div className='mt-3 text-center text-sm text-gray-800'>
                 Unduh Template?{' '}
                 <a
-                  href='/templates/template-eproc.xlsx'
+                  href={
+                    embedded
+                      ? '/templates/template-quotation.xlsx'
+                      : '/templates/template-eproc.xlsx'
+                  }
                   className='font-semibold text-blue-600 hover:underline'
                   download
                 >

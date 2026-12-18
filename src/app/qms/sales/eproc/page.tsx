@@ -15,7 +15,7 @@ export default function SalesEprocPage() {
     <RequestListPanel
       tipe="request"
       kicker="Pengajuan"
-      title="Request E-Procurement"
+      title="Form Quotation"
       detailBase="/qms/sales/eproc"
       viewHref={leaderSales ? (r) => `/qms/sales/eproc/${encodeURIComponent(r.requestId)}/detail` : undefined}
       editHref={
@@ -23,7 +23,8 @@ export default function SalesEprocPage() {
           ? (r) => (normalizeStatus(r.statusUsulan) === "Masuk" ? `/qms/sales/eproc/${encodeURIComponent(r.requestId)}?edit=1` : null)
           : undefined
       }
-      empty="Belum ada request e-procurement."
+      empty="Belum ada form quotation."
+      expandable={!leaderSales}
       actions={<Link className="primary-button" href="/qms/sales/eproc/baru">+ Request baru</Link>}
     />
   );

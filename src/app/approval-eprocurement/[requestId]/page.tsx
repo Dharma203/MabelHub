@@ -99,9 +99,12 @@ type DetailResult = {
 
 export default function ApprovalEProcurementDetailPage() {
   const { requestId } = useParams<{ requestId: string }>();
-  // Halaman ini juga dipakai portal QMS Leader; tombol kembali mengikuti portal asalnya.
+  // Halaman ini juga dipakai portal QMS Leader dan MPMS; tombol kembali mengikuti portal asalnya.
   const pathname = usePathname();
-  const listHref = pathname.startsWith("/qms/leader/approval-usulan")
+  const inMpms = pathname.startsWith("/mpms/");
+  const listHref = inMpms
+    ? "/mpms/persetujuan"
+    : pathname.startsWith("/qms/leader/approval-usulan")
     ? "/qms/leader/approval-usulan"
     : pathname.startsWith("/qms/leader/")
       ? "/qms/leader/approval-menunggu"
@@ -195,7 +198,7 @@ export default function ApprovalEProcurementDetailPage() {
   }
 
   const crumbs = [
-    { label: "Approval E-Procurement", href: listHref },
+    { label: inMpms ? "Persetujuan Procurement" : "Approval E-Procurement", href: listHref },
     { label: requestId },
   ];
 

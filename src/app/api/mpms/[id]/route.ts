@@ -15,8 +15,11 @@ import {
   parseMinMargin,
   parsePrInput,
   prBlocker,
+  sphItemInputs,
+  type ItemInput,
   type Procurement,
   type SphDoc,
+  type SphSourceItems,
 } from "@/lib/procurement";
 import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 
@@ -94,7 +97,17 @@ export async function PATCH(req: Request, { params }: Context) {
 
     let sphReleased = false;
     let prNumber: string | undefined;
+    let sphItems: ItemInput[] | undefined;
     const now = new Date();
+    if (body.action === "syncItems") {
+      const quotation = await findQuotation(db, current.sphNumber);
+      if (quotation) {
+        const source = await db
+          .collection<SphSourceItems & { requestId: string }>("eproc_requests")
+          .findOne({ requestId: quotation.requestId });
+        sphItems = sphItemInputs(quotation.perusahaan, source);
+      }
+    }
     if (body.action === "createPr") {
       sphReleased = isSphReleased(await findQuotation(db, current.sphNumber));
       // Nomor PR baru diambil bila syaratnya terpenuhi, supaya urutan tidak bolong.
@@ -117,6 +130,7 @@ export async function PATCH(req: Request, { params }: Context) {
       newId: randomUUID,
       sphReleased,
       prNumber,
+      sphItems,
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 

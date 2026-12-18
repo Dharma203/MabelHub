@@ -405,3 +405,7 @@ body:has(.qms){
 .qms .table-tools:has(.filter-field){align-items:flex-end}
 .qms .filter-field{display:grid;gap:4px}
 .qms .filter-field>span{color:var(--slate-500);font-size:11px;font-weight:600}
+.qms .bar-chart{display:flex;align-items:stretch;gap:8px;margin:0;padding:0;list-style:none;overflow-x:auto}
+.qms .bar-chart li{flex:1;min-width:36px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}
+.qms .bar-chart-track{display:flex;align-items:flex-end;width:100%;max-width:32px;height:140px;background:var(--slate-100);border-radius:4px;overflow:hidden}
+.qms .bar-chart-track>span{display:block;width:100%;background:var(--blue-600)}

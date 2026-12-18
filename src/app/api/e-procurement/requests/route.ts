@@ -425,9 +425,11 @@ export async function POST(req: Request) {
 
   const diffTime = dlDate.getTime() - today.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  if (diffDays < 3) {
+  // Form Quotation (QMS) boleh memakai tanggal hari ini; form portal lama tetap minimal 3 hari.
+  const minDays = header.portal === "qms" ? 0 : 3;
+  if (diffDays < minDays) {
     return NextResponse.json(
-      { error: "Deadline usulan minimal 3 hari dari hari ini" },
+      { error: minDays ? "Deadline usulan minimal 3 hari dari hari ini" : "Deadline usulan tidak boleh sebelum hari ini" },
       { status: 400 },
     );
   }

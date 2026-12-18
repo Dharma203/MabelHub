@@ -46,7 +46,7 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
   const role = user?.role ?? "";
   // Leader hanya punya halaman Persetujuan; Superadmin melihat keduanya.
   const menu = [...(canOpen(role) ? MPMS_MENU : []), ...(canApprove(role) ? [APPROVAL_MENU] : [])];
-  const onApproval = pathname === APPROVAL_PATH;
+  const onApproval = pathname === APPROVAL_PATH || pathname.startsWith(`${APPROVAL_PATH}/`);
   const allowed = onApproval ? canApprove(role) : canOpen(role);
   const dateLabel = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(new Date());
 
@@ -71,7 +71,7 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">P</div>
             <div className="brand-text">
-              <strong>MPMS</strong>
+              <strong>PMS</strong>
               <span>{canOpen(role) ? "Admin Procurement" : "Leader"}</span>
             </div>
           </div>

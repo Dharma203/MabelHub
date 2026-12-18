@@ -24,6 +24,7 @@ import {
 } from "@/lib/procurement";
 
 import { ActivityTable } from "../activity-table";
+import { PriceCell } from "../price-cell";
 import { useSession } from "@/components/session/SessionProvider";
 import { PR_TONES, REQUEST_TONES, api, canOpen, percent, send, type Config, type ProjectDetail, type Source } from "../shared";
 import { StatusBadge } from "../ui";
@@ -132,14 +133,33 @@ function ReferensiTab({ doc, busy, act, open }: TabProps) {
   const priceLocked = locked || doc.status === "DEAL";
   return (
     <Panel kicker="Diisi Admin Spesialis (read-only)" title="Referensi Barang & Supplier">
+      {doc.items.length === 0 && (
+        <div className="panel-body">
+          <button type="button" className="primary-button" disabled={locked} onClick={() => void act({ action: "syncItems" })}>
+            Ambil barang dari SPH
+          </button>
+          {doc.status === "BATAL" && <p className="section-note">Proyek berstatus Batal. Ubah status ke Negosiasi dahulu.</p>}
+        </div>
+      )}
       <DataTable
         rows={doc.items}
         rowKey={(i) => i.itemId}
         empty="Belum ada barang."
+        expand={(item) => (
+          <dl className="kv-grid">
+            <div style={{ gridColumn: "1 / -1" }}>
+              <dt>Spesifikasi lengkap</dt>
+              <dd style={{ whiteSpace: "pre-wrap" }}>{item.spesifikasi || "-"}</dd>
+            </div>
+            <div><dt>Jumlah</dt><dd>{item.qty.toLocaleString("id-ID")} {item.satuan}</dd></div>
+            <div><dt>Harga SPH per satuan</dt><dd>{formatRupiah(item.hargaJual)}</dd></div>
+            <div><dt>Total SPH</dt><dd>{formatRupiah(item.hargaJual === null ? null : item.hargaJual * item.qty)}</dd></div>
+          </dl>
+        )}
         head={["Barang", "Spesifikasi", "Supplier & harga beli", "Validasi", "Aksi"]}
         row={(item) => [
           itemCell(item),
-          <span key="s" className="cell-note">{item.spesifikasi || "-"}</span>,
+          <span key="s" className="cell-note spec-preview">{item.spesifikasi || "-"}</span>,
           item.offers.length === 0 ? (
             "Belum diisi"
           ) : (
@@ -195,6 +215,16 @@ function ReferensiTab({ doc, busy, act, open }: TabProps) {
   );
 }
 
+const dealCell = (item: Item, disabled: boolean, act: Act) => (
+  <PriceCell
+    key={`deal-${item.itemId}`}
+    label={`Deal Price ${item.nama}`}
+    value={item.supplierDealPrice}
+    disabled={disabled}
+    onSave={(dealPrice, note) => act({ action: "setDealPrice", itemId: item.itemId, dealPrice, note })}
+  />
+);
+
 function DealTab({ doc, busy, act, open }: TabProps) {
   const locked = busy || doc.status === "DEAL" || doc.status === "BATAL";
   return (
@@ -222,30 +252,16 @@ function DealTab({ doc, busy, act, open }: TabProps) {
             return [
               itemCell(item),
               formatRupiah(item.hargaJual),
-              formatRupiah(reference),
-              formatRupiah(item.supplierDealPrice),
+              <PriceCell
+                key="b"
+                label={`Harga beli referensi ${item.nama}`}
+                value={item.hargaBeliReferensi ?? reference}
+                reasonRequired={item.hargaBeliReferensi !== null}
+                disabled={locked}
+                onSave={(hargaBeli, note) => act({ action: "setHargaBeli", itemId: item.itemId, hargaBeli, note })}
+              />,
+              dealCell(item, locked, act),
               <span key="a" className="row-actions">
-                <Button
-                  disabled={locked}
-                  onClick={() =>
-                    open({
-                      title: "Deal Price",
-                      subtitle: item.nama,
-                      body: { action: "setDealPrice", itemId: item.itemId },
-                      fields: [
-                        numberField("dealPrice", "Deal Price (ke supplier) per satuan", item.supplierDealPrice ?? reference),
-                        {
-                          name: "note",
-                          label: item.supplierDealPrice === null ? "Catatan negosiasi" : "Alasan perubahan",
-                          type: "textarea",
-                          required: item.supplierDealPrice !== null,
-                        },
-                      ],
-                    })
-                  }
-                >
-                  Isi Deal Price
-                </Button>
                 <Button
                   disabled={locked || pending}
                   title={pending ? "Masih menunggu Leader" : undefined}
@@ -298,7 +314,7 @@ function DealTab({ doc, busy, act, open }: TabProps) {
   );
 }
 
-function CostingTab({ doc, busy, open }: TabProps) {
+function CostingTab({ doc, busy, act, open }: TabProps) {
   const locked = busy || doc.status === "DEAL" || doc.status === "BATAL";
   return (
     <Panel
@@ -327,7 +343,7 @@ function CostingTab({ doc, busy, open }: TabProps) {
         rows={doc.items}
         rowKey={(i) => i.itemId}
         empty="Belum ada barang."
-        head={["Barang", "Harga jual", "Deal Price", "Margin"]}
+        head={["Barang", "Harga jual", "Deal Price", "Margin / satuan", "Margin total"]}
         row={(item) => {
           const jual = sellingPrice(item);
           const margin = jual != null && item.supplierDealPrice != null ? (jual - item.supplierDealPrice) * item.qty : null;
@@ -337,7 +353,19 @@ function CostingTab({ doc, busy, open }: TabProps) {
               {formatRupiah(jual)}
               <span className="cell-note">{item.hargaKontrak === null ? "Harga SPH" : "Harga kontrak"}</span>
             </span>,
-            formatRupiah(item.supplierDealPrice),
+            dealCell(item, locked, act),
+            jual == null ? (
+              "-"
+            ) : (
+              <PriceCell
+                key="u"
+                label={`Margin per satuan ${item.nama}`}
+                value={item.supplierDealPrice === null ? null : jual - item.supplierDealPrice}
+                disabled={locked}
+                validate={(n) => (n < jual ? "" : "Margin harus di bawah harga jual")}
+                onSave={(perUnit, note) => act({ action: "setDealPrice", itemId: item.itemId, dealPrice: jual - perUnit, note })}
+              />
+            ),
             <span key="m" className={margin !== null && margin < 0 ? "negative" : undefined}>{formatRupiah(margin)}</span>,
           ];
         }}
@@ -346,33 +374,51 @@ function CostingTab({ doc, busy, open }: TabProps) {
   );
 }
 
-function KontrakTab({ doc, busy, open }: TabProps) {
-  const locked = busy || doc.status !== "DEAL";
+function KontrakTab({ doc, busy, act, open }: TabProps) {
+  const locked = busy || doc.status === "BATAL";
+  const { belumLengkap } = doc.costing;
+  const dealReady = doc.items.length > 0 && belumLengkap === 0;
   return (
     <Panel
       kicker="Komersial"
       title={doc.kontrak ? `Kontrak ${doc.kontrak.nomor}` : "Harga Kontrak"}
       actions={
-        <Button
-          disabled={locked}
-          onClick={() =>
-            open({
-              title: "Data Kontrak",
-              body: { action: "setKontrak" },
-              fields: [
-                { name: "nomor", label: "Nomor kontrak", value: doc.kontrak?.nomor, required: true },
-                { name: "tanggal", label: "Tanggal kontrak", type: "date", value: doc.kontrak?.tanggal },
-              ],
-            })
-          }
-        >
-          {doc.kontrak ? "Ubah kontrak" : "Isi kontrak"}
-        </Button>
+        <span className="row-actions">
+          {doc.status !== "DEAL" && doc.status !== "BATAL" && (
+            <Button
+              disabled={busy || !dealReady}
+              title={dealReady ? undefined : "Isi Deal Price semua barang dahulu"}
+              onClick={() =>
+                window.confirm("Tandai proyek ini Deal? Deal Price dan biaya lain akan terkunci.") &&
+                void act({ action: "setStatus", status: "DEAL" })
+              }
+            >
+              Tandai Deal
+            </Button>
+          )}
+          <button
+            type="button"
+            className="primary-button"
+            disabled={locked}
+            onClick={() =>
+              open({
+                title: "Data Kontrak",
+                body: { action: "setKontrak" },
+                fields: [
+                  { name: "nomor", label: "Nomor kontrak", value: doc.kontrak?.nomor, required: true },
+                  { name: "tanggal", label: "Tanggal kontrak", type: "date", value: doc.kontrak?.tanggal },
+                ],
+              })
+            }
+          >
+            {doc.kontrak ? "Ubah kontrak" : "Isi kontrak"}
+          </button>
+        </span>
       }
     >
       <p className="section-note">
-        {doc.status !== "DEAL"
-          ? "Kontrak diisi setelah status Deal."
+        {doc.status === "BATAL"
+          ? "Proyek berstatus Batal. Ubah status ke Negosiasi di tab Deal & Negosiasi untuk mengisi kontrak."
           : doc.kontrak?.tanggal
             ? `Tanggal kontrak ${fmtDate(doc.kontrak.tanggal)}.`
             : "Isi harga kontrak per barang; setiap perubahan tercatat di riwayat."}
@@ -381,28 +427,18 @@ function KontrakTab({ doc, busy, open }: TabProps) {
         rows={doc.items}
         rowKey={(i) => i.itemId}
         empty="Belum ada barang."
-        head={["Barang", "Harga SPH", "Harga kontrak", "Aksi"]}
+        head={["Barang", "Harga SPH", "Harga kontrak per satuan"]}
         row={(item) => [
           itemCell(item),
           formatRupiah(item.hargaJual),
-          formatRupiah(item.hargaKontrak),
-          <Button
-            key="a"
+          <PriceCell
+            key="k"
+            label={`Harga kontrak ${item.nama}`}
+            value={item.hargaKontrak}
+            initial={item.hargaKontrak ?? item.hargaJual}
             disabled={locked}
-            onClick={() =>
-              open({
-                title: "Harga Kontrak",
-                subtitle: item.nama,
-                body: { action: "setHargaKontrak", itemId: item.itemId },
-                fields: [
-                  numberField("hargaKontrak", "Harga kontrak per satuan", item.hargaKontrak ?? item.hargaJual),
-                  { name: "alasan", label: "Alasan perubahan", type: "textarea", required: item.hargaKontrak !== null },
-                ],
-              })
-            }
-          >
-            {item.hargaKontrak === null ? "Isi" : "Ubah"}
-          </Button>,
+            onSave={(hargaKontrak, alasan) => act({ action: "setHargaKontrak", itemId: item.itemId, hargaKontrak, alasan })}
+          />,
         ]}
       />
     </Panel>

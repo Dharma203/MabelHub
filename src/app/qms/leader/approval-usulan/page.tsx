@@ -7,9 +7,9 @@ export default function LeaderApprovalUsulanPage() {
     <RequestListPanel
       tipe="usulan"
       kicker="Approval"
-      title="Approval Usulan Sales"
+      title="Approval SPH Mandiri"
       detailBase="/qms/leader/approval-usulan"
-      empty="Belum ada usulan sales untuk di-approve."
+      empty="Belum ada SPH Mandiri untuk di-approve."
     />
   );
 }

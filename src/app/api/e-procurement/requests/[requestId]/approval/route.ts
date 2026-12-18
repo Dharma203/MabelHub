@@ -63,7 +63,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
         const statusUsulan = proposalOnly ? (PROPOSAL_STATUS_BY_FINAL[statusAkhir] ?? null) : undefined;
         await col.updateOne(
           { requestId },
-          { $set: { statusAkhir, ...(statusUsulan !== undefined ? { statusUsulan } : {}), updatedAt: now } },
+          { $set: { statusAkhir, ...(statusAkhir === "RILIS SPH" ? { sphReleasedAt: now } : {}), ...(statusUsulan !== undefined ? { statusUsulan } : {}), updatedAt: now } },
         );
         await db.collection("eproc_history").insertOne({
           requestId,

@@ -21,7 +21,6 @@ const I = {
   done: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-1 15-5-5 1.41-1.41L11 14.17l5.59-5.58L18 10l-7 7Z",
   catalog: "M4 3h16v18H4V3Zm2 2v14h12V5H6Zm2 2h8v2H8V7Zm0 4h8v2H8v-2Zm0 4h5v2H8v-2Z",
   price: "M3 5h18v14H3V5Zm2 2v10h14V7H5Zm7 1.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z",
-  activity: "M3 13h4l3-9 4 16 3-7h4v-2h-5.4L14 15.5 10 .5 6.4 11H3v2Z",
   request: "M6 2h9l5 5v15H6V2Zm8 1.5V8h4.5L14 3.5ZM8 12h8v2H8v-2Zm0 4h8v2H8v-2Z",
   proposal: "M4 4h16v12H8l-4 4V4Zm4 4v2h8V8H8Zm0 4v2h5v-2H8Z",
   approval: "M12 1 3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4Zm-1 14-4-4 1.4-1.4L11 12.2l4.6-4.6L17 9l-6 6Z",
@@ -45,7 +44,6 @@ const PRODUCT_DATA_VENDOR: QmsMenuGroup = { ...PRODUCT_DATA, items: [...PRODUCT_
 const ACTIVITY: QmsMenuGroup = {
   title: "Activity",
   items: [
-    { label: "Activity History", href: "/qms/activity", title: "Activity History", icon: I.activity },
     { label: "Notifications", href: "/qms/notifications", title: "Notifications", icon: I.bell, badge: "notif" },
   ],
 };
@@ -71,16 +69,17 @@ const DASHBOARD: QmsMenuGroup = {
   items: [{ label: "Dashboard", href: "/qms", title: "Dashboard", icon: I.dashboard }],
 };
 
+/** Diletakkan paling bawah di sidebar. */
+const SPH: QmsMenuGroup = {
+  title: "SPH",
+  items: [{ label: "SPH Mandiri", href: "/qms/sales/usulan", title: "SPH Mandiri", icon: I.proposal }],
+};
+
 const PENGAJUAN: QmsMenuGroup = {
   title: "Pengajuan",
   items: [
-    { label: "E-Procurement", href: "/qms/sales/eproc", title: "E-Procurement", icon: I.request },
+    { label: "Form Quotation", href: "/qms/sales/eproc", title: "Form Quotation", icon: I.request },
   ],
-};
-
-const SPH_MANDIRI: QmsMenuGroup = {
-  title: "SPH Mandiri",
-  items: [{ label: "SPH Mandiri", href: "/qms/sales/usulan", title: "SPH Mandiri", icon: I.proposal }],
 };
 
 const SALES_MENU: QmsMenuGroup[] = [
@@ -88,7 +87,7 @@ const SALES_MENU: QmsMenuGroup[] = [
   PENGAJUAN,
   PRODUCT_DATA,
   ACTIVITY,
-  SPH_MANDIRI,
+  SPH,
 ];
 
 const APPROVAL: QmsMenuGroup = {
@@ -97,7 +96,7 @@ const APPROVAL: QmsMenuGroup = {
     { label: "Menunggu Approval", href: "/qms/leader/approval-menunggu", title: "Menunggu Approval", icon: I.approval },
     { label: "Partial Approval", href: "/qms/leader/approval-partial", title: "Partial Approval", icon: I.pending },
     { label: "Completed Approval", href: "/qms/leader/approval-selesai", title: "Completed Approval", icon: I.done },
-    { label: "Approval Usulan Sales", href: "/qms/leader/approval-usulan", title: "Approval Usulan Sales", icon: I.proposal },
+    { label: "Approval SPH Mandiri", href: "/qms/leader/approval-usulan", title: "Approval SPH Mandiri", icon: I.proposal },
   ],
 };
 
@@ -114,7 +113,9 @@ const LEADER_WORKSPACE: QmsMenuGroup = {
 
 const LEADER_MENU: QmsMenuGroup[] = [LEADER_WORKSPACE, LEADER_APPROVAL, PRODUCT_DATA, ACTIVITY];
 
-const SUPERADMIN_MENU: QmsMenuGroup[] = [SPECIALIST_MENU[0], PENGAJUAN, APPROVAL, PRODUCT_DATA_VENDOR, ACTIVITY, SPH_MANDIRI];
+const SUPERADMIN_MENU: QmsMenuGroup[] = [SPECIALIST_MENU[0], PENGAJUAN, APPROVAL, PRODUCT_DATA_VENDOR, ACTIVITY, SPH];
+
+const ADMIN_SALES_MENU: QmsMenuGroup[] = [SPECIALIST_MENU[0], PENGAJUAN, PRODUCT_DATA, ACTIVITY, SPH];
 
 /** Leader Sales: Dashboard, pengajuan (bisa buat/edit), katalog, dan aktivitas; menu kerja specialist dan approval tidak ditampilkan. */
 const LEADER_SALES_MENU: QmsMenuGroup[] = [
@@ -122,13 +123,14 @@ const LEADER_SALES_MENU: QmsMenuGroup[] = [
   PENGAJUAN,
   { ...PRODUCT_DATA, items: PRODUCT_DATA.items.filter((i) => i.href === "/qms/catalog") },
   ACTIVITY,
-  SPH_MANDIRI,
+  SPH,
 ];
 
 /** Menu sidebar sesuai role; Login As superadmin ada di footer sidebar sebagai modal. */
 export function getQmsMenu(role: Role | undefined | null): QmsMenuGroup[] {
   if (role === "SUPERADMIN") return SUPERADMIN_MENU;
   if (role === "LEADER_SALES") return LEADER_SALES_MENU;
+  if (role === "ADMIN_SALES") return ADMIN_SALES_MENU;
   switch (portalOf(role)) {
     case "sales":
       return SALES_MENU;
@@ -143,7 +145,7 @@ export function titleFor(pathname: string): string {
   if (pathname.startsWith("/qms/new-task/")) return "Task Detail";
   if (pathname.startsWith("/qms/vendor/")) return "Detail Vendor";
   if (pathname.startsWith("/qms/leader/eproc-inbox/") || pathname.startsWith("/qms/leader/sph-mandiri-inbox/")) return "Detail Request";
-  if (pathname.startsWith("/qms/sales/eproc/")) return "Request E-Procurement";
+  if (pathname.startsWith("/qms/sales/eproc/")) return "Form Quotation";
   if (pathname.startsWith("/qms/sales/usulan/")) return "SPH Mandiri";
   if (pathname.startsWith("/qms/leader/approval-request/") || pathname.startsWith("/qms/leader/approval-usulan/")) {
     return "Detail Approval";

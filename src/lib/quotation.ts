@@ -6,7 +6,7 @@
 export type Signer = { name: string; title: string };
 
 export type QuotationCompany = {
-  key: "mabel" | "ardit" | "mekar" | "bahtera";
+  key: "mabel" | "ardit" | "mekar" | "efisien" | "bahtera";
   /** Kode pada nomor surat. */
   code: string;
   name: string;
@@ -37,6 +37,13 @@ export const QUOTATION_COMPANIES: readonly QuotationCompany[] = [
     code: "MKM",
     name: "Mekar Kreasi Mandiri",
     kopPath: "/images/kop/Mekar Kreasi Mandiri.png",
+  },
+  // Harus di atas "bahtera": findQuotationCompany mencocokkan key pertama yang terkandung di nama.
+  {
+    key: "efisien",
+    code: "BEF",
+    name: "Bahtera Efisien",
+    kopPath: "/images/kop/Bahtera Efisien.png",
   },
   {
     key: "bahtera",

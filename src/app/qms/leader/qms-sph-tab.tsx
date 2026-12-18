@@ -114,6 +114,24 @@ async function buildLetter(
   };
 }
 
+/** Unduh SPH (satu PDF per penyedia) request yang sudah RILIS SPH; dipakai Sales dari notifikasi dan detail. */
+export async function downloadSph(requestId: string) {
+  const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(requestId)}/quotations`, { cache: "no-store", credentials: "include" });
+  const json = (await res.json().catch(() => ({}))) as { data?: SphRequest; error?: string };
+  if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal memuat surat penawaran");
+  const groups = groupQuotationItems(json.data.items ?? []).filter(isIssuable);
+  if (groups.length === 0) throw new Error("Belum ada barang yang lengkap untuk surat penawaran");
+  // Berurutan supaya nomor mengikuti urutan penyedia.
+  for (const group of groups) {
+    const letter = await buildLetter(json.data, group, { placement: "lampiran", columns: 1, skipPhotos: new Set(), issue: true });
+    const link = document.createElement("a");
+    link.href = letter.url;
+    link.download = letter.fileName;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(letter.url), 60_000);
+  }
+}
+
 /** Kirim PDF SPH yang baru terbit ke penerima terkait (Leader, Sales, Admin Procurement, Admin Purchasing). */
 async function emailLetter(requestId: string, group: QuotationGroup, letter: Letter): Promise<{ ok: boolean; message: string }> {
   const form = new FormData();
