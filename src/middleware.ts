@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { jwtVerify } from 'jose'
 
-const PUBLIC_PATHS = ['/', '/api/auth/login']
+import { leaderSalesMayCall } from '@/lib/leader-sales'
+
+// /api/sph-download: tautan PDF SPH di email, keabsahannya dicek lewat tanda tangan di route-nya.
+const PUBLIC_PATHS = ['/', '/api/auth/login', '/api/sph-download']
 
 // Pola untuk mencocokkan file statis di folder public (gambar, ikon, dokumen, dll.)
 const PUBLIC_FILE_PATTERN = /\.(?:png|jpg|jpeg|gif|svg|webp|ico|xlsx|xls|csv)$/i
@@ -11,6 +14,7 @@ const NEW_ROLES = new Set([
   'LEADER_PROJECT',
   'ADMIN_SPECIALIST',
   'ADMIN_PROCUREMENT',
+  'ADMIN_PURCHASING',
   'PURCHASING',
 ])
 
@@ -24,7 +28,11 @@ const SPECIALIST_API_ALLOW = [
   '/api/uploads/e-procurement',
   '/api/parameters',
   '/api/supplier',
+  '/api/katalog-produk',
 ]
+
+// /api/supplier: hanya dibaca; tulis dibatasi assertSuperadmin di route.
+const PROCUREMENT_API_ALLOW = ['/api/mpms', '/api/supplier']
 
 function isPathUnder(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -97,9 +105,25 @@ export async function middleware(req: NextRequest) {
     !(
       session.role === 'ADMIN_SPECIALIST' &&
       SPECIALIST_API_ALLOW.some((p) => isPathUnder(pathname, p))
+    ) &&
+    !(
+      session.role === 'ADMIN_PROCUREMENT' &&
+      PROCUREMENT_API_ALLOW.some((p) => isPathUnder(pathname, p))
     )
   ) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  // Leader Sales hanya lihat, kecuali E-Procurement dan Usulan Sales.
+  if (
+    pathname.startsWith('/api/') &&
+    session.role === 'LEADER_SALES' &&
+    !leaderSalesMayCall(req.method, pathname)
+  ) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Leader Sales hanya dapat melihat data' },
+      { status: 403 },
+    )
   }
 
   return NextResponse.next()

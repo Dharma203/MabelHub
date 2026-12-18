@@ -1,0 +1,642 @@
+"use client";
+
+import Link from "next/link";
+import { use, useEffect, useState } from "react";
+
+import { AsyncState, ErrorBox } from "@/components/ui/async-state";
+import { DataTable } from "@/components/ui/data-table";
+import { Modal } from "@/components/ui/modal";
+import { Panel } from "@/components/ui/panel";
+import { StatGrid } from "@/components/ui/stat-grid";
+import { Tabs } from "@/components/ui/tabs";
+import { ToneBadge } from "@/components/ui/tone-badge";
+import { fmtDate, fmtDateTime } from "@/lib/format-date";
+import { formatRupiah } from "@/lib/format-rupiah";
+import {
+  NEGOTIATION_LABELS,
+  NEGOTIATION_STATUSES,
+  PR_LABELS,
+  REQUEST_LABELS,
+  REVIEW_LABELS,
+  activePr,
+  isLowMargin,
+  sellingPrice,
+} from "@/lib/procurement";
+
+import { ActivityTable } from "../activity-table";
+import { PriceCell } from "../price-cell";
+import { useSession } from "@/components/session/SessionProvider";
+import { PR_TONES, REQUEST_TONES, api, canOpen, percent, send, type Config, type ProjectDetail, type Source } from "../shared";
+import { StatusBadge } from "../ui";
+
+type Item = ProjectDetail["items"][number];
+
+const TABS = {
+  referensi: "Referensi",
+  deal: "Deal & Negosiasi",
+  costing: "Costing & Margin",
+  kontrak: "Kontrak",
+  pr: "PR",
+  riwayat: "Riwayat",
+} as const;
+type Tab = (typeof TABS)[keyof typeof TABS];
+
+type Field = {
+  name: string;
+  label: string;
+  type?: "text" | "number" | "date" | "textarea" | "select";
+  value?: string;
+  required?: boolean;
+  options?: { value: string; label: string }[];
+};
+type Form = { title: string; subtitle?: string; body: Record<string, unknown>; fields: Field[] };
+type Act = (body: Record<string, unknown>) => Promise<boolean>;
+
+function FormModal({ form, busy, error, onClose, onSubmit }: {
+  form: Form;
+  busy: boolean;
+  error: string;
+  onClose: () => void;
+  onSubmit: Act;
+}) {
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(form.fields.map((f) => [f.name, f.value ?? ""])),
+  );
+  const incomplete = form.fields.some((f) => f.required && !values[f.name]?.trim());
+  return (
+    <Modal title={form.title} kicker={form.subtitle} onClose={onClose} busy={busy}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!incomplete) void onSubmit({ ...form.body, ...values });
+        }}
+      >
+        {error && <ErrorBox message={error} />}
+        <div className="form-grid">
+          {form.fields.map((f) => {
+            const props = {
+              id: `f-${f.name}`,
+              value: values[f.name],
+              required: f.required,
+              onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+                setValues((v) => ({ ...v, [f.name]: e.target.value })),
+            };
+            return (
+              <div className="field wide" key={f.name}>
+                <label htmlFor={props.id}>{f.label}</label>
+                {f.type === "textarea" ? (
+                  <textarea {...props} />
+                ) : f.type === "select" ? (
+                  <select {...props}>
+                    <option value="">Pilih…</option>
+                    {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                ) : (
+                  <input {...props} type={f.type ?? "text"} min={f.type === "number" ? 0 : undefined} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="form-actions">
+          <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Batal</button>
+          <button type="submit" className="primary-button" disabled={busy || incomplete}>{busy ? "Menyimpan…" : "Simpan"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+const Button = ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+  <button type="button" className="secondary-button" {...props}>{children}</button>
+);
+
+const itemCell = (item: Item) => (
+  <span key="n">
+    <strong>{item.nama}</strong>
+    <span className="cell-note">{item.qty.toLocaleString("id-ID")} {item.satuan}</span>
+  </span>
+);
+
+const numberField = (name: string, label: string, current: number | null | undefined): Field => ({
+  name,
+  label,
+  type: "number",
+  value: current == null ? "" : String(current),
+  required: true,
+});
+
+type TabProps = { doc: ProjectDetail; released: boolean; busy: boolean; act: Act; open: (form: Form) => void };
+
+function ReferensiTab({ doc, busy, act, open }: TabProps) {
+  const locked = busy || doc.status === "BATAL";
+  const priceLocked = locked || doc.status === "DEAL";
+  return (
+    <Panel kicker="Diisi Admin Spesialis (read-only)" title="Referensi Barang & Supplier">
+      {doc.items.length === 0 && (
+        <div className="panel-body">
+          <button type="button" className="primary-button" disabled={locked} onClick={() => void act({ action: "syncItems" })}>
+            Ambil barang dari SPH
+          </button>
+          {doc.status === "BATAL" && <p className="section-note">Proyek berstatus Batal. Ubah status ke Negosiasi dahulu.</p>}
+        </div>
+      )}
+      <DataTable
+        rows={doc.items}
+        rowKey={(i) => i.itemId}
+        empty="Belum ada barang."
+        expand={(item) => (
+          <dl className="kv-grid">
+            <div style={{ gridColumn: "1 / -1" }}>
+              <dt>Spesifikasi lengkap</dt>
+              <dd style={{ whiteSpace: "pre-wrap" }}>{item.spesifikasi || "-"}</dd>
+            </div>
+            <div><dt>Jumlah</dt><dd>{item.qty.toLocaleString("id-ID")} {item.satuan}</dd></div>
+            <div><dt>Harga SPH per satuan</dt><dd>{formatRupiah(item.hargaJual)}</dd></div>
+            <div><dt>Total SPH</dt><dd>{formatRupiah(item.hargaJual === null ? null : item.hargaJual * item.qty)}</dd></div>
+          </dl>
+        )}
+        head={["Barang", "Spesifikasi", "Supplier & harga beli", "Validasi", "Aksi"]}
+        row={(item) => [
+          itemCell(item),
+          <span key="s" className="cell-note spec-preview">{item.spesifikasi || "-"}</span>,
+          item.offers.length === 0 ? (
+            "Belum diisi"
+          ) : (
+            <span key="o">
+              {item.offers.map((o) => {
+                const chosen = item.awardedSupplierId === o.supplierId;
+                return (
+                  <span key={o.supplierId} className="row-actions">
+                    <span>{o.supplierName} · {formatRupiah(o.hargaBeli)}</span>
+                    <Button disabled={priceLocked} aria-pressed={chosen} onClick={() => void act({ action: "award", itemId: item.itemId, supplierId: chosen ? null : o.supplierId })}>
+                      {chosen ? "Terpilih" : "Pilih"}
+                    </Button>
+                  </span>
+                );
+              })}
+            </span>
+          ),
+          item.review ? (
+            <span key="v">
+              <ToneBadge tone={item.review.status === "VALID" ? "completed" : "urgent"}>{REVIEW_LABELS[item.review.status]}</ToneBadge>
+              <span className="cell-note">{[item.review.komentar, item.review.by].filter(Boolean).join(" · ")}</span>
+            </span>
+          ) : (
+            "Belum divalidasi"
+          ),
+          <Button
+            key="a"
+            disabled={locked}
+            onClick={() =>
+              open({
+                title: "Validasi Referensi",
+                subtitle: item.nama,
+                body: { action: "review", itemId: item.itemId },
+                fields: [
+                  {
+                    name: "status",
+                    label: "Hasil",
+                    type: "select",
+                    required: true,
+                    value: item.review?.status,
+                    options: Object.entries(REVIEW_LABELS).map(([value, label]) => ({ value, label })),
+                  },
+                  { name: "komentar", label: "Komentar", type: "textarea", value: item.review?.komentar },
+                ],
+              })
+            }
+          >
+            Validasi
+          </Button>,
+        ]}
+      />
+    </Panel>
+  );
+}
+
+const dealCell = (item: Item, disabled: boolean, act: Act) => (
+  <PriceCell
+    key={`deal-${item.itemId}`}
+    label={`Deal Price ${item.nama}`}
+    value={item.supplierDealPrice}
+    disabled={disabled}
+    onSave={(dealPrice, note) => act({ action: "setDealPrice", itemId: item.itemId, dealPrice, note })}
+  />
+);
+
+function DealTab({ doc, busy, act, open }: TabProps) {
+  const locked = busy || doc.status === "DEAL" || doc.status === "BATAL";
+  return (
+    <>
+      <Panel
+        kicker="Harga nego ke supplier"
+        title="Deal Price"
+        actions={
+          <select aria-label="Status negosiasi" value={doc.status} disabled={busy} onChange={(e) => void act({ action: "setStatus", status: e.target.value })}>
+            {NEGOTIATION_STATUSES.map((s) => <option key={s} value={s}>{NEGOTIATION_LABELS[s]}</option>)}
+          </select>
+        }
+      >
+        {(doc.status === "DEAL" || doc.status === "BATAL") && (
+          <p className="section-note">Harga terkunci. Ubah status ke Negosiasi untuk mengedit.</p>
+        )}
+        <DataTable
+          rows={doc.items}
+          rowKey={(i) => i.itemId}
+          empty="Belum ada barang."
+          head={["Barang", "Harga SPH", "Harga beli referensi", "Deal Price", "Aksi"]}
+          row={(item) => {
+            const pending = doc.requests.some((r) => r.itemId === item.itemId && r.status === "PENDING");
+            const reference = item.offers.find((o) => o.supplierId === item.awardedSupplierId)?.hargaBeli ?? null;
+            return [
+              itemCell(item),
+              formatRupiah(item.hargaJual),
+              <PriceCell
+                key="b"
+                label={`Harga beli referensi ${item.nama}`}
+                value={item.hargaBeliReferensi ?? reference}
+                reasonRequired={item.hargaBeliReferensi !== null}
+                disabled={locked}
+                onSave={(hargaBeli, note) => act({ action: "setHargaBeli", itemId: item.itemId, hargaBeli, note })}
+              />,
+              dealCell(item, locked, act),
+              <span key="a" className="row-actions">
+                <Button
+                  disabled={locked || pending}
+                  title={pending ? "Masih menunggu Leader" : undefined}
+                  onClick={() =>
+                    open({
+                      title: "Ajukan Harga Khusus",
+                      subtitle: item.nama,
+                      body: { action: "addRequest", itemId: item.itemId },
+                      fields: [
+                        numberField("hargaDiminta", "Harga khusus ke supplier per satuan", null),
+                        { name: "alasan", label: "Alasan", type: "textarea", required: true },
+                      ],
+                    })
+                  }
+                >
+                  Ajukan harga khusus
+                </Button>
+              </span>,
+            ];
+          }}
+        />
+      </Panel>
+      <Panel kicker="Menunggu keputusan Leader" title="Pengajuan Harga Khusus">
+        <DataTable
+          rows={doc.requests}
+          rowKey={(r) => r.requestId}
+          empty="Belum ada pengajuan."
+          head={["Barang", "Diminta", "Alasan", "Status", "Aksi"]}
+          row={(r) => [
+            doc.items.find((i) => i.itemId === r.itemId)?.nama ?? "-",
+            formatRupiah(r.hargaDiminta),
+            r.alasan,
+            <span key="s">
+              <ToneBadge tone={REQUEST_TONES[r.status]}>{REQUEST_LABELS[r.status]}</ToneBadge>
+              <span className="cell-note">
+                {r.status === "PENDING" && !r.untuk ? "Pengajuan lama: tarik lalu ajukan ulang" : r.catatanKeputusan}
+              </span>
+            </span>,
+            r.status === "PENDING" ? (
+              <Button key="a" disabled={busy || doc.status === "BATAL"} onClick={() => void act({ action: "cancelRequest", requestId: r.requestId })}>
+                Tarik pengajuan
+              </Button>
+            ) : (
+              "-"
+            ),
+          ]}
+        />
+      </Panel>
+    </>
+  );
+}
+
+function CostingTab({ doc, busy, act, open }: TabProps) {
+  const locked = busy || doc.status === "DEAL" || doc.status === "BATAL";
+  return (
+    <Panel
+      kicker="Harga jual dikurangi Deal Price dan biaya lain"
+      title="Project Costing"
+      actions={
+        <Button
+          disabled={locked}
+          onClick={() =>
+            open({
+              title: "Biaya Lain",
+              subtitle: "Kirim, instalasi, operasional",
+              body: { action: "setBiayaLain" },
+              fields: [
+                numberField("biayaLain", "Total biaya lain", doc.biayaLain),
+                { name: "note", label: "Alasan perubahan", type: "textarea", required: doc.biayaLain !== 0 },
+              ],
+            })
+          }
+        >
+          Biaya lain: {formatRupiah(doc.biayaLain)}
+        </Button>
+      }
+    >
+      <DataTable
+        rows={doc.items}
+        rowKey={(i) => i.itemId}
+        empty="Belum ada barang."
+        head={["Barang", "Harga jual", "Deal Price", "Margin / satuan", "Margin total"]}
+        row={(item) => {
+          const jual = sellingPrice(item);
+          const margin = jual != null && item.supplierDealPrice != null ? (jual - item.supplierDealPrice) * item.qty : null;
+          return [
+            itemCell(item),
+            <span key="j">
+              {formatRupiah(jual)}
+              <span className="cell-note">{item.hargaKontrak === null ? "Harga SPH" : "Harga kontrak"}</span>
+            </span>,
+            dealCell(item, locked, act),
+            jual == null ? (
+              "-"
+            ) : (
+              <PriceCell
+                key="u"
+                label={`Margin per satuan ${item.nama}`}
+                value={item.supplierDealPrice === null ? null : jual - item.supplierDealPrice}
+                disabled={locked}
+                validate={(n) => (n < jual ? "" : "Margin harus di bawah harga jual")}
+                onSave={(perUnit, note) => act({ action: "setDealPrice", itemId: item.itemId, dealPrice: jual - perUnit, note })}
+              />
+            ),
+            <span key="m" className={margin !== null && margin < 0 ? "negative" : undefined}>{formatRupiah(margin)}</span>,
+          ];
+        }}
+      />
+    </Panel>
+  );
+}
+
+function KontrakTab({ doc, busy, act, open }: TabProps) {
+  const locked = busy || doc.status === "BATAL";
+  const { belumLengkap } = doc.costing;
+  const dealReady = doc.items.length > 0 && belumLengkap === 0;
+  return (
+    <Panel
+      kicker="Komersial"
+      title={doc.kontrak ? `Kontrak ${doc.kontrak.nomor}` : "Harga Kontrak"}
+      actions={
+        <span className="row-actions">
+          {doc.status !== "DEAL" && doc.status !== "BATAL" && (
+            <Button
+              disabled={busy || !dealReady}
+              title={dealReady ? undefined : "Isi Deal Price semua barang dahulu"}
+              onClick={() =>
+                window.confirm("Tandai proyek ini Deal? Deal Price dan biaya lain akan terkunci.") &&
+                void act({ action: "setStatus", status: "DEAL" })
+              }
+            >
+              Tandai Deal
+            </Button>
+          )}
+          <button
+            type="button"
+            className="primary-button"
+            disabled={locked}
+            onClick={() =>
+              open({
+                title: "Data Kontrak",
+                body: { action: "setKontrak" },
+                fields: [
+                  { name: "nomor", label: "Nomor kontrak", value: doc.kontrak?.nomor, required: true },
+                  { name: "tanggal", label: "Tanggal kontrak", type: "date", value: doc.kontrak?.tanggal },
+                ],
+              })
+            }
+          >
+            {doc.kontrak ? "Ubah kontrak" : "Isi kontrak"}
+          </button>
+        </span>
+      }
+    >
+      <p className="section-note">
+        {doc.status === "BATAL"
+          ? "Proyek berstatus Batal. Ubah status ke Negosiasi di tab Deal & Negosiasi untuk mengisi kontrak."
+          : doc.kontrak?.tanggal
+            ? `Tanggal kontrak ${fmtDate(doc.kontrak.tanggal)}.`
+            : "Isi harga kontrak per barang; setiap perubahan tercatat di riwayat."}
+      </p>
+      <DataTable
+        rows={doc.items}
+        rowKey={(i) => i.itemId}
+        empty="Belum ada barang."
+        head={["Barang", "Harga SPH", "Harga kontrak per satuan"]}
+        row={(item) => [
+          itemCell(item),
+          formatRupiah(item.hargaJual),
+          <PriceCell
+            key="k"
+            label={`Harga kontrak ${item.nama}`}
+            value={item.hargaKontrak}
+            initial={item.hargaKontrak ?? item.hargaJual}
+            disabled={locked}
+            onSave={(hargaKontrak, alasan) => act({ action: "setHargaKontrak", itemId: item.itemId, hargaKontrak, alasan })}
+          />,
+        ]}
+      />
+    </Panel>
+  );
+}
+
+function PrTab({ doc, released, busy, act, open }: TabProps) {
+  const pr = activePr(doc);
+  const rejected = pr ? null : [...doc.prs].reverse().find((p) => p.status === "DITOLAK");
+  return (
+    <Panel
+      kicker="Purchase Requisition"
+      title={pr ? pr.prNumber : "Belum ada PR"}
+      actions={
+        <span className="row-actions">
+          {pr ? (
+            <>
+              <ToneBadge tone={PR_TONES[pr.status]}>{PR_LABELS[pr.status]}</ToneBadge>
+              {pr.status === "DRAFT" && (
+                <button type="button" className="primary-button" disabled={busy} onClick={() => window.confirm(`Ajukan ${pr.prNumber} untuk persetujuan?`) && void act({ action: "submitPr" })}>Ajukan PR</button>
+              )}
+              {pr.status !== "DISETUJUI" && (
+                <Button disabled={busy} onClick={() => window.confirm(`Batalkan ${pr.prNumber}?`) && void act({ action: "cancelPr" })}>Batalkan PR</Button>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              className="primary-button"
+              disabled={busy || !released || doc.status === "BATAL" || doc.items.length === 0}
+              onClick={() =>
+                open({
+                  title: "Buat PR",
+                  subtitle: doc.code,
+                  body: { action: "createPr" },
+                  fields: [
+                    { name: "alasan", label: "Alasan pembelian", type: "textarea", required: true },
+                    { name: "tanggalKebutuhan", label: "Tanggal kebutuhan", type: "date", required: true },
+                    { name: "lokasiKirim", label: "Lokasi kirim", required: true },
+                  ],
+                })
+              }
+            >
+              Buat PR
+            </button>
+          )}
+        </span>
+      }
+    >
+      <p className="section-note">
+        {!released && "PR belum bisa dibuat: SPH belum disetujui Leader. "}
+        PR memuat semua barang SPH (Partial Release belum didukung) dan disetujui oleh Leader.
+      </p>
+      {rejected && (
+        <p className="section-note negative">
+          {rejected.prNumber} ditolak {rejected.decidedBy}: {rejected.catatanKeputusan}
+        </p>
+      )}
+      {pr && (
+        <p className="section-note">
+          Alasan: {pr.alasan || "-"} · Dibutuhkan: {fmtDate(pr.tanggalKebutuhan)} · Kirim ke: {pr.lokasiKirim || "-"}
+        </p>
+      )}
+      <DataTable
+        rows={pr?.items ?? []}
+        rowKey={(i) => i.itemId}
+        empty={doc.sphNumber ? "PR belum dibuat." : "PR hanya bisa dibuat dari SPH Released."}
+        head={["Barang", "Jumlah", "Supplier referensi", "Estimasi HPP"]}
+        row={(i) => [i.nama, `${i.qty.toLocaleString("id-ID")} ${i.satuan}`, i.supplierName ?? "-", formatRupiah(i.estimasiHpp)]}
+      />
+    </Panel>
+  );
+}
+
+export default function ProjectDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { id } = use(params);
+  const { tab: initialTab } = use(searchParams);
+  const { user } = useSession();
+  const allowed = !!user && canOpen(user.role);
+
+  const [doc, setDoc] = useState<ProjectDetail | null>(null);
+  const [config, setConfig] = useState<Config>({ minMarginPct: null });
+  const [source, setSource] = useState<Source | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState<Form | null>(null);
+  const [nonce, setNonce] = useState(0);
+  const [tab, setTab] = useState<Tab>(TABS[initialTab as keyof typeof TABS] ?? TABS.referensi);
+
+  useEffect(() => {
+    if (!allowed) return;
+    api<{ data: ProjectDetail; config: Config; source: Source | null }>(`/api/mpms/${id}`)
+      .then((json) => {
+        setDoc(json.data);
+        setConfig(json.config);
+        setSource(json.source);
+        setLoadError("");
+      })
+      .catch((e: Error) => setLoadError(e.message));
+  }, [allowed, id, nonce]);
+
+  const act: Act = async (body) => {
+    setBusy(true);
+    setActionError("");
+    try {
+      const json = await api<{ data: ProjectDetail }>(`/api/mpms/${id}`, send("PATCH", body));
+      setDoc(json.data);
+      setForm(null);
+      return true;
+    } catch (e) {
+      setActionError((e as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const open = (next: Form) => {
+    setActionError("");
+    setForm(next);
+  };
+
+  const costing = doc?.costing;
+  const props = doc ? { doc, released: source?.released === true, busy, act, open } : null;
+
+  return (
+    <AsyncState loading={!doc && !loadError} error={doc ? "" : loadError} onRetry={() => setNonce((n) => n + 1)}>
+      {doc && costing && props ? (
+        <>
+          <Panel
+            kicker={doc.code}
+            title={doc.instansi || doc.judul}
+            actions={<span className="row-actions"><StatusBadge status={doc.status} /><Link className="text-button" href="/mpms/sph">SPH Released</Link></span>}
+          >
+            <p className="section-note">
+              SPH {doc.sphNumber ?? "-"} · diperbarui {fmtDateTime(doc.updatedAt)} oleh {doc.updated_by}
+            </p>
+            {source && (
+              <div className="panel-body">
+                <dl className="kv-grid">
+                  {[
+                    ["Request sumber", source.requestId],
+                    ["Requestor", source.requestor],
+                    ["Pemohon", source.pemohon],
+                    ["Lokasi", source.lokasi],
+                    ["Tanggal masuk", fmtDate(source.tanggalSubmit)],
+                    ["Deadline usulan", fmtDate(source.deadlineUsulan)],
+                    ["SPH terbit", fmtDate(source.sphIssuedAt)],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value || "-"}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+          </Panel>
+          <div className="mpms-money">
+            <StatGrid
+              label="Ringkasan proyek"
+              items={[
+                { label: "Harga SPH", value: formatRupiah(costing.totalSph), hint: "Sesuai dokumen", tone: "navy" },
+                { label: "Deal Price", value: formatRupiah(costing.totalDeal), hint: "Ke supplier", tone: "indigo" },
+                { label: "Biaya lain", value: formatRupiah(costing.biayaLain), hint: "Kirim, instalasi, operasional", tone: "slate" },
+                { label: "Margin", value: formatRupiah(costing.margin), hint: `${costing.belumLengkap} barang belum lengkap`, tone: costing.margin < 0 ? "red" : "green" },
+                {
+                  label: "Margin %",
+                  value: percent(costing.marginPct),
+                  hint: isLowMargin(costing.marginPct, config.minMarginPct) ? "Di bawah batas" : config.minMarginPct === null ? "Batas belum diatur" : `Batas ${config.minMarginPct}%`,
+                  tone: isLowMargin(costing.marginPct, config.minMarginPct) ? "red" : "green",
+                },
+                { label: "Barang", value: doc.items.length, hint: "Dari SPH", tone: "amber" },
+              ]}
+            />
+          </div>
+          {actionError && !form && <ErrorBox message={actionError} />}
+          <Tabs tabs={Object.values(TABS)} value={tab} onChange={setTab} />
+          {tab === TABS.referensi && <ReferensiTab {...props} />}
+          {tab === TABS.deal && <DealTab {...props} />}
+          {tab === TABS.costing && <CostingTab {...props} />}
+          {tab === TABS.kontrak && <KontrakTab {...props} />}
+          {tab === TABS.pr && <PrTab {...props} />}
+          {tab === TABS.riwayat && (
+            <Panel title="Riwayat Proyek">
+              <ActivityTable rows={[...doc.history].reverse().map((h) => ({ ...h, procurementId: doc._id, code: doc.code }))} />
+            </Panel>
+          )}
+          {form && <FormModal form={form} busy={busy} error={actionError} onClose={() => setForm(null)} onSubmit={act} />}
+        </>
+      ) : null}
+    </AsyncState>
+  );
+}

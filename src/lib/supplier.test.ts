@@ -3,6 +3,7 @@ import {
   normalizeSupplierInput,
   parseIsTop,
   parseSupplierListQuery,
+  supplierKategoriFor,
 } from "./supplier";
 
 const query = (search: string) =>
@@ -67,6 +68,7 @@ describe("normalizeSupplierInput", () => {
       name: "PT Maju Jaya",
       tahun: "2025",
       sumber: null,
+      kategori: null,
       pic_name: "Budi",
       no_telepon: null,
       alamat: null,
@@ -94,5 +96,42 @@ describe("normalizeSupplierInput", () => {
       "Vendor wajib diisi",
       "Tahun wajib diisi",
     ]);
+  });
+});
+
+describe("kategori supplier", () => {
+  const base = { perusahaan: "MABEL", name: "PT A", tahun: "2025" };
+
+  it("menerima pilihan yang dikenal (huruf besar-kecil bebas) dan boleh kosong", () => {
+    expect(normalizeSupplierInput({ ...base, kategori: "main product" }).fields.kategori).toBe("MAIN PRODUCT");
+    expect(normalizeSupplierInput(base).fields.kategori).toBeNull();
+    expect(normalizeSupplierInput({ ...base, kategori: "ELEKTRONIK" }).errors).toEqual([]);
+  });
+
+  it("menolak kategori di luar pilihan", () => {
+    expect(normalizeSupplierInput({ ...base, kategori: "BUKU" }).errors).toContain("Kategori tidak dikenali");
+  });
+});
+
+describe("supplierKategoriFor", () => {
+  it("memetakan kategori barang ke kategori vendor", () => {
+    expect(supplierKategoriFor("ELEKTRONIK_OFFICE")).toBe("ELEKTRONIK");
+    expect(supplierKategoriFor("MEUBELAIR")).toBe("MEUBELAIR");
+    expect(supplierKategoriFor("MAIN_PRODUCT_DAN_LAINNYA")).toBe("MAIN PRODUCT");
+    expect(supplierKategoriFor("LAINNYA")).toBe("LAINNYA");
+    expect(supplierKategoriFor("")).toBe("");
+  });
+});
+
+describe("Tahun TOP", () => {
+  const base = { perusahaan: "PT A", name: "V", tahun: "2025", is_top: "Ya" };
+  it("harus 4 digit angka bila vendor sudah TOP", () => {
+    expect(normalizeSupplierInput({ ...base, tahun_top: "20x4" }).errors).toContain("Tahun TOP harus berupa angka 4 digit");
+    expect(normalizeSupplierInput({ ...base, tahun_top: "24" }).errors).toHaveLength(1);
+    expect(normalizeSupplierInput({ ...base, tahun_top: "2024" }).errors).toEqual([]);
+    expect(normalizeSupplierInput({ ...base, tahun_top: "" }).errors).toEqual([]);
+  });
+  it("diabaikan bila belum TOP", () => {
+    expect(normalizeSupplierInput({ ...base, is_top: "Tidak", tahun_top: "abc" })).toMatchObject({ errors: [], fields: { tahun_top: null } });
   });
 });

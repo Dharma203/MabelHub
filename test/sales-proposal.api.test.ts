@@ -48,7 +48,7 @@ beforeEach(() => {
     users: [
       { _id: SALES, fullName: "Hary", role: "SALES", salesCode: "HRY" },
       { _id: OTHER, fullName: "Sinta", role: "SALES" },
-      { _id: LEADER, fullName: "Arie", role: "LEADER", salesCode: "AR" },
+      { _id: LEADER, fullName: "Arie", role: "LEADER_SPECIALIST", salesCode: "AR" },
       { _id: ADMIN, fullName: "Admin", role: "ADMIN" },
     ],
     teams: [{ leaderId: LEADER, memberIds: [SALES] }],
@@ -70,7 +70,8 @@ describe("POST /api/e-procurement/proposals", () => {
     expect(data.requestId).toBe("001-HRY-170726-AR-BB4-COSE-SLS");
     expect(data.proposal.noSurat).toMatch(/^00001\/SPH\/MBL\//);
     expect(find(data.requestId)).toMatchObject({ source: "SALES_PROPOSAL", statusRing: "RING 4" });
-    expect(fake.data.notifications.map((n) => n.userId)).toEqual([ADMIN]);
+    expect(fake.data.notifications.map((n) => n.userId).sort()).toEqual([LEADER, ADMIN].sort());
+    expect(fake.data.notifications.find((n) => n.userId === LEADER)).toMatchObject({ portal: "qms", kind: "proposal", link: expect.stringContaining("/qms/leader/approval-usulan/") });
   });
 
   it("mendaftarkan produk manual ke katalog sekali saja", async () => {
@@ -155,7 +156,7 @@ describe("/api/e-procurement/proposals/[requestId]", () => {
   });
 
   it("Leader bisa membuka request anggota timnya", async () => {
-    session = { userId: LEADER, role: "LEADER", username: "arie", fullName: "Arie" };
+    session = { userId: LEADER, role: "LEADER_SPECIALIST", username: "arie", fullName: "Arie" };
     expect((await getDetail(request("GET"), context("REQ-1"))).status).toBe(200);
   });
 

@@ -74,6 +74,7 @@ export function itemStatusTone(value?: string): string {
   if (key === "done") return TONE.Done;
   if (key === "hold") return TONE.Hold;
   if (key === "cancel") return TONE.Cancel;
+  if (key === "partial") return "bg-violet-100 text-violet-700";
   return "bg-slate-100 text-slate-600";
 }
 

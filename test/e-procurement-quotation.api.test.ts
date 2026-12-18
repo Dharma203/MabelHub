@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { createFakeDb, type FakeDb } from "./helpers/fake-mongo";
-import { POST } from "@/app/api/e-procurement/requests/[requestId]/quotations/route";
+import { GET, POST } from "@/app/api/e-procurement/requests/[requestId]/quotations/route";
 
 let fake: FakeDb;
 let role = "ADMIN";
@@ -12,16 +12,16 @@ jest.mock("@/lib/mongodb", () => ({
 }));
 
 jest.mock("@/lib/auth-server", () => ({
-  assertAdminOrSuperadmin: () =>
-    ["ADMIN", "SUPERADMIN"].includes(role)
+  assertRole: (_req: Request, allowed: string[]) =>
+    allowed.includes(role)
       ? { ok: true, session: { userId: "u1", role } }
-      : { ok: false, status: 403, error: "ADMIN/SUPERADMIN only" },
+      : { ok: false, status: 403, error: "FORBIDDEN" },
 }));
 
 const done = (perusahaanAdminItem: string) => ({
   merek: "Barang",
   qty: 1,
-  hargaTayang: 1000,
+  hargaPenawaran: 1000,
   statusBarangAdmin: "Done",
   perusahaanAdminItem,
 });
@@ -46,9 +46,39 @@ beforeEach(() => {
 });
 
 describe("POST /api/e-procurement/requests/[requestId]/quotations", () => {
-  it("menolak peran selain Admin/Superadmin", async () => {
+  it("Sales tidak boleh mengakses request orang lain", async () => {
     role = "SALES";
     expect((await post("REQ-1")).status).toBe(403);
+  });
+
+  it("Leader hanya boleh menerbitkan untuk request miliknya atau timnya", async () => {
+    role = "LEADER_SPECIALIST";
+    fake = createFakeDb({
+      teams: [{ leaderId: "u1", memberIds: ["s1"] }],
+      eproc_requests: [
+        { requestId: "REQ-T", createdBy: { userId: "s1" }, items: [done("MABEL SOLUSI MANDIRI")] },
+        { requestId: "REQ-O", createdBy: { userId: "s9" }, items: [done("MABEL SOLUSI MANDIRI")] },
+      ],
+    });
+    expect((await post("REQ-T")).status).toBe(200);
+    expect((await post("REQ-O")).status).toBe(403);
+  });
+
+  it("Sales baru bisa mengunduh miliknya setelah RILIS SPH", async () => {
+    role = "SALES";
+    const own = { createdBy: { userId: "u1" }, items: [done("MABEL SOLUSI MANDIRI")] };
+    fake = createFakeDb({
+      eproc_requests: [
+        { requestId: "REQ-W", ...own },
+        { requestId: "REQ-R", statusAkhir: "RILIS SPH", ...own },
+      ],
+    });
+    const get = (requestId: string) =>
+      GET(new Request("http://localhost"), { params: Promise.resolve({ requestId }) });
+    expect((await get("REQ-W")).status).toBe(409);
+    expect((await post("REQ-W")).status).toBe(409);
+    expect((await (await get("REQ-R")).json()).data.items).toHaveLength(1);
+    expect((await post("REQ-R")).status).toBe(200);
   });
 
   it("404 bila request tidak ada", async () => {

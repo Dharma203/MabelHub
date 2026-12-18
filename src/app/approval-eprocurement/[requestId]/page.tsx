@@ -1,7 +1,8 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { ExternalLink, FileText, Loader2, Pencil, Save, ShieldAlert } from "lucide-react";
 import { Accordion as AccordionPrimitive } from "radix-ui";
 
@@ -24,6 +25,7 @@ import { APPROVAL_ROLES } from "@/lib/approval-edit";
 import {
   categoryLabel,
   categoryProgress,
+  groupBySubKategori,
   orderedCategories,
 } from "@/lib/e-procurement-approval";
 import { formatRupiah } from "@/lib/format-rupiah";
@@ -97,6 +99,16 @@ type DetailResult = {
 
 export default function ApprovalEProcurementDetailPage() {
   const { requestId } = useParams<{ requestId: string }>();
+  // Halaman ini juga dipakai portal QMS Leader dan MPMS; tombol kembali mengikuti portal asalnya.
+  const pathname = usePathname();
+  const inMpms = pathname.startsWith("/mpms/");
+  const listHref = inMpms
+    ? "/mpms/persetujuan"
+    : pathname.startsWith("/qms/leader/approval-usulan")
+    ? "/qms/leader/approval-usulan"
+    : pathname.startsWith("/qms/leader/")
+      ? "/qms/leader/approval-menunggu"
+      : "/approval-eprocurement";
   const { user, loading: sessionLoading } = useSession();
   const allowed = !!user && APPROVAL_ROLES.includes(user.role);
 
@@ -186,7 +198,7 @@ export default function ApprovalEProcurementDetailPage() {
   }
 
   const crumbs = [
-    { label: "Approval E-Procurement", href: "/approval-eprocurement" },
+    { label: inMpms ? "Persetujuan Procurement" : "Approval E-Procurement", href: listHref },
     { label: requestId },
   ];
 
@@ -202,7 +214,7 @@ export default function ApprovalEProcurementDetailPage() {
     return (
       <div className="min-h-screen bg-blue-50">
         <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-6 sm:px-6">
-          <PageHeader title="Detail Approval" breadcrumbs={crumbs} backHref="/approval-eprocurement" />
+          <PageHeader title="Detail Approval" breadcrumbs={crumbs} backHref={listHref} />
           <ErrorNotice
             message={error ?? "Request tidak ditemukan"}
             onRetry={() => setReloadKey((k) => k + 1)}
@@ -225,10 +237,10 @@ export default function ApprovalEProcurementDetailPage() {
             proposalOnly ? "Usulan yang disusun Sales." : "Progres setiap kategori barang pada request ini."
           }
           breadcrumbs={crumbs}
-          backHref="/approval-eprocurement"
+          backHref={listHref}
           actions={
             // Surat penawaran Admin tidak dibuat Leader (API-nya khusus Admin).
-            proposalOnly || user.role === "LEADER" ? null : (
+            proposalOnly || isLeaderRole(user.role) ? null : (
             <div className="flex flex-col items-end gap-1">
               <Button type="button" onClick={() => setShowQuotation(true)} disabled={quotationGroups.length === 0}>
                 <FileText className="size-4" aria-hidden />
@@ -352,25 +364,38 @@ export default function ApprovalEProcurementDetailPage() {
                     {cat.items.length === 0 ? (
                       <p className="text-sm text-slate-500">Tidak ada barang di kategori ini.</p>
                     ) : (
-                      <ul className="grid gap-3">
-                        {cat.items.map((it, idx) => (
-                          <ItemCard
-                            key={it.id ?? `${cat.group}-${idx}`}
-                            requestId={detail.requestId}
-                            item={it}
-                            photo={{
-                              full: detail.brandPhotos?.[normalizeBrandKey(it.merek ?? "")],
-                              thumb: detail.brandThumbs?.[normalizeBrandKey(it.merek ?? "")],
-                            }}
-                            onSaved={(saved) =>
-                              patchDetail(
-                                (d) => ({ items: d.items?.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)) }),
-                                "Perubahan barang disimpan",
-                              )
-                            }
-                          />
+                      <div className="grid gap-6 pt-1">
+                        {groupBySubKategori(cat.items).map((group) => (
+                          <section key={group.subKategori} aria-label={`Sub kategori ${group.subKategori}`}>
+                            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                              <h3 className="text-sm font-bold text-slate-800">{group.subKategori}</h3>
+                              <p className="text-xs text-slate-500 tabular-nums">
+                                {group.items.length} barang · {group.totalQty} unit
+                              </p>
+                            </div>
+                            <ul className="grid gap-4">
+                              {group.items.map((it, idx) => (
+                                <ItemCard
+                                  key={it.id ?? `${cat.group}-${group.subKategori}-${idx}`}
+                                  number={idx + 1}
+                                  requestId={detail.requestId}
+                                  item={it}
+                                  photo={{
+                                    full: detail.brandPhotos?.[normalizeBrandKey(it.merek ?? "")],
+                                    thumb: detail.brandThumbs?.[normalizeBrandKey(it.merek ?? "")],
+                                  }}
+                                  onSaved={(saved) =>
+                                    patchDetail(
+                                      (d) => ({ items: d.items?.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)) }),
+                                      "Perubahan barang disimpan",
+                                    )
+                                  }
+                                />
+                              ))}
+                            </ul>
+                          </section>
                         ))}
-                      </ul>
+                      </div>
                     )}
                   </AccordionPrimitive.Content>
                 </AccordionPrimitive.Item>
@@ -410,11 +435,13 @@ const toAmount = (v: number | string | undefined): number | "" => (v === "" || v
 
 /** Satu barang request. Pagu, harga tayang, realisasi, dan catatan bisa dikoreksi lewat tombol Ubah. */
 function ItemCard({
+  number,
   requestId,
   item,
   photo,
   onSaved,
 }: {
+  number: number;
   requestId: string;
   item: Item;
   photo: { full?: string; thumb?: string };
@@ -433,6 +460,11 @@ function ItemCard({
   };
   const set = (patch: Partial<ItemDraft>) => setDraft({ ...current, ...patch });
   const fieldId = (key: keyof ItemDraft) => `item-${item.id}-${key}`;
+  const cardTitle = [
+    `${number}. ${item.subKategori || "Produk"}`,
+    item.merek || "-",
+    `${item.qty ?? 0} unit`,
+  ].join(" · ");
 
   function cancel() {
     setDraft(null);
@@ -473,12 +505,14 @@ function ItemCard({
   );
 
   return (
-    <li className="rounded-xl border border-slate-200 bg-white px-5 py-4">
+    <li className="rounded-xl border border-slate-200 bg-white px-5 py-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] text-slate-500">Nama Merek</p>
-          <p className="mt-0.5 truncate text-sm font-bold text-slate-800" title={item.merek || undefined}>
-            {item.merek || "-"}
+          <p
+            className="truncate text-sm font-bold text-slate-800"
+            title={cardTitle}
+          >
+            {cardTitle}
           </p>
         </div>
         {draft ? null : (
@@ -495,8 +529,7 @@ function ItemCard({
       </div>
 
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-[11px] sm:grid-cols-4 lg:grid-cols-5">
-        <ItemField label="Kategori" value={item.kategori?.replace(/_/g, " ")} />
-        <ItemField label="Sub kategori" value={item.subKategori} />
+        <ItemField label="Kategori" value={item.kategori ? categoryLabel(item.kategori) : undefined} />
         <ItemField label="Spesifikasi" value={item.spesifikasi} />
         <ItemField
           label="Foto Produk"

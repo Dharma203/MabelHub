@@ -2,7 +2,7 @@ import type { Db } from "mongodb";
 import { withKategori } from "@/lib/category-mapping";
 import { visibleGroups, type SpecialistScope } from "@/lib/e-procurement-backup";
 import { CLOSED_STATUSES, isClosed, normalizeStatus } from "@/lib/e-procurement-status";
-import type { SpecialistCategory } from "@/lib/roles";
+import { categoryLabel, type SpecialistCategory } from "@/lib/roles";
 
 /**
  * Klaim per kategori (group) pada satu request: satu Admin Specialist per kategori,
@@ -10,7 +10,7 @@ import type { SpecialistCategory } from "@/lib/roles";
  * Field `takenBy*`, `takenAt`, `draftingStartedAt` di dokumen hanya ringkasan
  * klaim pertama untuk kompatibilitas pembaca lama.
  */
-export type ClaimStatus = "Drafting" | "Hold" | "Cancel";
+export type ClaimStatus = "Drafting" | "Hold" | "Cancel" | "Done";
 
 export type CategoryClaim = {
   userId: string;
@@ -19,6 +19,8 @@ export type CategoryClaim = {
   draftingStartedAt: Date | null;
   /** Status kategori ini; kosong berarti Drafting bila sudah dibuka (ada timer). */
   status?: ClaimStatus;
+  /** Kapan `status` terakhir berubah; klaim lama belum punya. */
+  statusAt?: Date;
 };
 
 export type Claims = Partial<Record<SpecialistCategory, CategoryClaim>>;
@@ -56,7 +58,23 @@ export function requestStatusFromClaims(
   if (states.includes("Drafting")) return "Drafting";
   if (states.includes("Hold")) return "Hold";
   if (states.length === 0 || states.includes("Masuk")) return "Masuk";
-  return "Cancel";
+  return states.includes("Done") ? "Done" : "Cancel";
+}
+
+/**
+ * Status kategori yang mengikuti status barangnya: Done bila semua barang (selain Cancel) Done,
+ * Cancel bila semua Cancel, dan kembali Drafting bila kategori yang tadinya tertutup dibuka lagi.
+ * undefined = status kategori tidak berubah.
+ */
+export function categoryStatusFromItems(
+  items: ReadonlyArray<{ statusBarangAdmin?: string }>,
+  current: CategoryStatus,
+): ClaimStatus | undefined {
+  const states = items.map((i) => (i.statusBarangAdmin ?? "").toLowerCase());
+  const live = states.filter((s) => s !== "cancel");
+  if (states.length > 0 && live.length === 0) return "Cancel";
+  if (live.length > 0 && live.every((s) => s === "done")) return "Done";
+  return current === "Done" || current === "Cancel" ? "Drafting" : undefined;
 }
 
 /** groups = null untuk SUPERADMIN/ADMIN dan role lain: tanpa batasan kategori. */
@@ -290,7 +308,10 @@ export async function claimRequest(
         const c = claims[g];
         // Kategori yang sudah dibatalkan tidak dibuka lagi; Hold dilanjutkan.
         if (c?.status === "Cancel") continue;
-        if (c?.status === "Hold") set[`claims.${g}.status`] = "Drafting";
+        if (c?.status === "Hold") {
+          set[`claims.${g}.status`] = "Drafting";
+          set[`claims.${g}.statusAt`] = now;
+        }
         // Sekali saja per kategori: buka ulang melanjutkan hitungan yang sama.
         if (c?.draftingStartedAt) continue;
         filter[`claims.${g}.draftingStartedAt`] = null;
@@ -390,6 +411,7 @@ export async function takeOverCategory(
     takenAt: now,
     draftingStartedAt: old?.draftingStartedAt ?? now,
     ...(old?.status ? { status: old.status } : {}),
+    ...(old?.statusAt ? { statusAt: old.statusAt } : {}),
   };
   const key = `claims.${action.group}`;
   const set: Record<string, unknown> = { updatedAt: now, [key]: claim };
@@ -410,7 +432,7 @@ export async function takeOverCategory(
   );
   if (!doc) return fail(409, "Klaim baru saja berubah, muat ulang halaman");
 
-  const label = action.group.replace(/_/g, " ");
+  const label = categoryLabel(action.group);
   await db.collection("eproc_history").insertOne({
     requestId: rid,
     action: old

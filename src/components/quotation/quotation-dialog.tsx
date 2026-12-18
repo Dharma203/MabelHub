@@ -7,13 +7,14 @@ import { Dialog, Tabs } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
-import { isIssuable, quotationFileName, signerFor, type QuotationGroup } from "@/lib/quotation";
+import { isIssuable, quotationFileName, requestSalesOf, signerFor, type QuotationGroup } from "@/lib/quotation";
 import { loadPdfImage } from "@/lib/load-pdf-image";
 
 type QuotationRequest = {
   requestId: string;
   requestor?: string;
-  createdBy?: { role?: string };
+  createdBy?: { role?: string; userId?: string; fullName?: string };
+  assignedTo?: { role?: string; userId?: string; fullName?: string };
   pemohon?: string;
   lokasi?: string;
 };
@@ -45,12 +46,13 @@ async function buildLetters(
   const letters: Record<string, Letter> = {};
   for (const group of ready) {
     const { company } = group;
+    const sales = requestSalesOf(request);
     const issued = json.data?.find((d) => d.key === company.key);
     if (!issued) throw new Error(`Nomor surat ${company.name} tidak diterima. Coba lagi.`);
 
     const [kop, signature] = await Promise.all([
       loadPdfImage(encodeURI(company.kopPath)),
-      loadPdfImage(`/api/e-procurement/quotation-signatures/${company.key}`),
+      loadPdfImage(`/api/e-procurement/quotation-signatures/${company.key}?userId=${sales.userId}`),
     ]);
     if (!kop) throw new Error(`Kop surat ${company.name} tidak ditemukan`);
 
@@ -67,7 +69,7 @@ async function buildLetters(
       requestId: request.requestId,
       pemohon: request.pemohon ?? "",
       lokasi: request.lokasi ?? "",
-      signer: signerFor(company, request.requestor ?? "", request.createdBy?.role),
+      signer: signerFor(company, sales.name, sales.role),
       lines: group.lines,
       total: group.total,
       kop,

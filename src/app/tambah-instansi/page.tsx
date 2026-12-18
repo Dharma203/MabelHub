@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -10,7 +11,7 @@ import ConfirmModal from "@/components/modals/ConfirmModal";
 import { loadXLSX } from "@/lib/xlsx-loader";
 
 
-type Role = "SUPERADMIN" | "ADMIN" | "LEADER" | "SALES";
+type Role = "SUPERADMIN" | "ADMIN" | "LEADER_SALES" | "LEADER_SPECIALIST" | "SALES";
 
 type InstansiForm = {
   institusi_kerja: string;
@@ -176,7 +177,7 @@ export default function AddInstansiPage() {
 
     const ok =
       user.role === "SALES" ||
-      user.role === "LEADER" ||
+      isLeaderRole(user.role) ||
       user.role === "ADMIN" ||
       user.role === "SUPERADMIN";
 

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { assertLoggedIn, assertSuperadmin } from "@/lib/auth-server";
+import { assertLoggedIn, assertRole } from "@/lib/auth-server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { ensureSupplierIndexes } from "@/lib/supplier-indexes";
+import { pickSupplierFields, recordSupplierHistory } from "@/lib/supplier-history";
 import {
   SUPPLIER_COLLECTION,
   buildSupplierFilter,
@@ -18,6 +19,7 @@ const LIST_PROJECTION = {
   name: 1,
   tahun: 1,
   sumber: 1,
+  kategori: 1,
   pic_name: 1,
   no_telepon: 1,
   alamat: 1,
@@ -66,8 +68,9 @@ export async function GET(req: Request) {
   }
 }
 
+// Admin Specialist dan Leader menambah vendor dari detail request; mengubah/menghapus tetap Superadmin.
 export async function POST(req: Request) {
-  const gate = assertSuperadmin(req);
+  const gate = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SPECIALIST", "LEADER_SALES", "LEADER_SPECIALIST"]);
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
@@ -98,6 +101,13 @@ export async function POST(req: Request) {
     const result = await db
       .collection<SupplierDoc>(SUPPLIER_COLLECTION)
       .insertOne(doc);
+    await recordSupplierHistory(db, {
+      supplierId: String(result.insertedId),
+      action: "create",
+      changed: [],
+      snapshot: pickSupplierFields(fields),
+      by,
+    });
 
     return NextResponse.json(
       { ok: true, data: { ...doc, _id: result.insertedId } },

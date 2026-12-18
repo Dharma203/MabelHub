@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { notifyRequestParties } from "@/lib/qms-notifications";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertEProcAdmin } from "@/lib/auth-server";
 import { claimRequest, scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
@@ -34,6 +35,13 @@ export async function POST(
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
+
+  await notifyRequestParties(db, result.doc, auth.session.userId, {
+    title: "Request Mulai Dikerjakan",
+    message: `${rid} dibuka oleh ${viewer.fullName}`,
+    link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,
+    requestId: rid,
+  });
 
   const viewGroups = visibleGroups(scope, result.doc);
   return NextResponse.json({

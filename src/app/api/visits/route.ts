@@ -1,3 +1,4 @@
+import { isLeaderRole } from "@/lib/roles";
 import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/mongodb'
@@ -127,7 +128,7 @@ export async function GET(req: Request) {
 
   if (session.role === 'SALES') {
     applyOwnerFilter(ownerFilter(session.userId, session.fullName || null))
-  } else if (session.role === 'LEADER') {
+  } else if (isLeaderRole(session.role)) {
     const allowed = await getLeaderAllowedUserIds(db, session.userId)
 
     if (assignedTo) {
@@ -717,7 +718,7 @@ export async function POST(req: Request) {
       }
 
       // LEADER: hanya self atau anggota team
-      if (session.role === 'LEADER') {
+      if (isLeaderRole(session.role)) {
         const allowed = await getLeaderAllowedUserIds(db, session.userId)
         if (!allowed.includes(assignedToUserIdRaw)) {
           return NextResponse.json(
@@ -737,7 +738,7 @@ export async function POST(req: Request) {
               { status: 404 },
             )
           }
-          if (u.role !== 'SALES' && u.role !== 'LEADER') {
+          if (u.role !== 'SALES' && !isLeaderRole(u.role)) {
             return NextResponse.json(
               {
                 error:

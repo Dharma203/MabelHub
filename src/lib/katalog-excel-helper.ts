@@ -26,7 +26,7 @@ const HEADER_REQUIRED_STYLE = {
 
 const DATA_CELL_STYLE = {
   font: { sz: 10, name: "Calibri", color: { rgb: "1E293B" } },
-  alignment: { vertical: "center" },
+  alignment: { vertical: "center", wrapText: true },
   border: BORDERS,
 };
 
@@ -90,6 +90,13 @@ export const EXCEL_KATALOG_COLUMNS: ExcelKatalogColumn[] = [
     width: 18,
     sample1: "MBL-DEL-2401",
     sample2: "MBL-CHR-002",
+  },
+  {
+    key: "spesifikasi",
+    header: "Spesifikasi",
+    width: 40,
+    sample1: "Tipe: S2421HN\nUkuran Layar: 24 Inch\nResolusi Layar: 1920 x 1080\nKonektivitas: HDMI, VGA",
+    sample2: "Tipe: MBL-02\nWarna Produk: Hitam\nBahan: Mesh",
   },
   {
     key: "hargaProduk",
@@ -343,7 +350,7 @@ export function createKatalogExcelWorkbook(
     ["4. Kolom 'PPN (%)' diisi angka (misal: 11 atau 12, atau 0 jika tidak dikenakan PPN)."],
     ["5. Kolom 'Nilai TKDN (%)' dan 'Nilai BMP (%)' diisi angka desimal (contoh: 25.5 atau 0 jika belum ada)."],
     ["6. Kolom 'Status Draf' diisi 'Ya' jika masih draf, atau 'Tidak' jika ingin langsung tayang di katalog."],
-    ["7. File ini dapat langsung diunggah pada halaman Tambah Produk untuk diimpor secara massal atau diisikan ke form."],
+    ["7. Kolom 'Spesifikasi' diisi satu baris per spesifikasi dengan format 'Label: Nilai' (pisahkan baris dengan Alt+Enter). Label yang sama dengan field spesifikasi sub kategori akan terisi otomatis; label lain disimpan di Informasi Lainnya. 'URL Foto Utama' berupa tautan http(s) akan diunggah otomatis ke penyimpanan saat impor. File ini dapat langsung diunggah pada halaman Tambah Produk."],
     [""],
     ["DAFTAR KATEGORI & SUB KATEGORI YANG TERSEDIA DI MABELHUB:"],
     ["Kategori", "Sub Kategori", "Kode KBKI Rekomendasi"],
@@ -415,6 +422,7 @@ export interface ParsedProductItem {
   subKategori: string;
   merek: string;
   sku: string;
+  spesifikasi: string;
   hargaProduk: number;
   hargaPartner: number;
   linkMabel: string;
@@ -519,6 +527,7 @@ export async function parseKatalogExcelFile(file: File): Promise<ParseExcelResul
     const subKategori = cleanString(getVal("subkategori", "subkategoriproduk", "subcategory"));
     const merek = cleanString(getVal("merek", "merk", "brand")) || "Tanpa Merek";
     const sku = cleanString(getVal("sku", "kodeproduk", "kodesku"));
+    const spesifikasi = cleanString(getVal("spesifikasi", "spesifikasiproduk", "specs", "spec"));
     const hargaProduk = parseNumber(getVal("hargaprodukrp", "hargaproduk", "harga", "price"));
     const persenPajak = parseNumber(getVal("ppn", "persenpajak", "pajak"), 0);
     const hargaPartner = parseNumber(getVal("hargapartnerrp", "hargapartner", "partner"));
@@ -545,7 +554,7 @@ export async function parseKatalogExcelFile(file: File): Promise<ParseExcelResul
     const sertifikatSniRaw = cleanString(getVal("sertifikatsni", "sni"));
     const sertifikatSni = sertifikatSniRaw.toLowerCase().includes("ada") ? "Ada" : "Tidak ada";
     const nomorSni = cleanString(getVal("nomorsni", "nosni"));
-    const statusDrafRaw = cleanString(getVal("statusdraf", "draf", "draft"));
+    const statusDrafRaw = cleanString(getVal("statusdrafyatidak", "statusdraf", "draf", "draft"));
     const statusDraf =
       statusDrafRaw.toLowerCase() === "ya" ||
       statusDrafRaw.toLowerCase() === "true" ||
@@ -573,6 +582,7 @@ export async function parseKatalogExcelFile(file: File): Promise<ParseExcelResul
       subKategori,
       merek,
       sku: sku || `MBL-${Date.now().toString().slice(-6)}-${index + 1}`,
+      spesifikasi,
       hargaProduk,
       hargaPartner,
       linkMabel,
@@ -633,6 +643,22 @@ export interface ExportFilterMeta {
   sortFilter?: string;
 }
 
+/** Susun ulang spesifikasiDetail produk menjadi teks "Label: Nilai" per baris (format kolom Spesifikasi). */
+function specTextOf(item: any): string {
+  const detail = item?.spesifikasiDetail;
+  if (!detail || typeof detail !== "object") return "";
+  const sub = String(item.subKategori || "").trim().toLowerCase();
+  const labels = new Map<string, string>();
+  for (const cat of PRODUCT_SPEC_REGISTRY) {
+    const found = cat.subcategories.find((c) => c.name.trim().toLowerCase() === sub);
+    if (found) for (const f of [...found.informasiUtama, ...found.informasiLainnya]) labels.set(f.key, f.label);
+  }
+  return Object.entries(detail)
+    .filter(([, v]) => typeof v === "string" && v.trim())
+    .map(([k, v]) => `${labels.get(k) ?? k}: ${v}`)
+    .join("\n");
+}
+
 export function exportKatalogToExcel(
   items: any[],
   meta?: ExportFilterMeta
@@ -644,6 +670,7 @@ export function exportKatalogToExcel(
     { header: "No", width: 6, key: "no", align: "center", isMoney: false },
     { header: "Nama Produk", width: 36, key: "namaProduk", align: "left", isMoney: false },
     { header: "SKU", width: 18, key: "sku", align: "left", isMoney: false },
+    { header: "Spesifikasi", width: 40, key: "spesifikasi", align: "left", isMoney: false },
     { header: "Kategori", width: 22, key: "kategori", align: "left", isMoney: false },
     { header: "Sub Kategori", width: 20, key: "subKategori", align: "left", isMoney: false },
     { header: "Merek", width: 18, key: "merek", align: "left", isMoney: false },
@@ -691,6 +718,7 @@ export function exportKatalogToExcel(
       let val: any = "";
       if (col.key === "no") val = rIdx + 1;
       else if (col.key === "statusDraf") val = statusText;
+      else if (col.key === "spesifikasi") val = specTextOf(item);
       else if (col.key === "hargaSetelahPajak") {
         val = item.hargaSetelahPajak !== undefined
           ? Number(item.hargaSetelahPajak)

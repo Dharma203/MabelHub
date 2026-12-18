@@ -2,12 +2,14 @@ export const ROLE_LABELS: Record<Role, string> = {
   SUPERADMIN: "Superadmin",
   ADMIN: "Admin",
   LEADER_PROJECT: "Leader Project",
-  LEADER: "Leader",
+  LEADER_SALES: "Leader Sales",
+  LEADER_SPECIALIST: "Leader Specialist",
   SALES: "Sales",
   TELEMARKETING: "Telemarketing",
   ADMIN_SALES: "Admin Sales",
   ADMIN_SPECIALIST: "Admin Specialist",
   ADMIN_PROCUREMENT: "Admin Procurement",
+  ADMIN_PURCHASING: "Admin Purchasing",
   PURCHASING: "Purchasing",
 };
 
@@ -15,16 +17,30 @@ export const ROLES = [
   'SUPERADMIN',
   'ADMIN', // legacy: belum dipetakan (keputusan: dibiarkan dulu)
   'LEADER_PROJECT',
-  'LEADER',
+  'LEADER_SALES',
+  'LEADER_SPECIALIST',
   'SALES',
   'TELEMARKETING',
   'ADMIN_SALES', 
   'ADMIN_SPECIALIST',
   'ADMIN_PROCUREMENT',
+  'ADMIN_PURCHASING',
   'PURCHASING',
 ] as const
 
 export type Role = (typeof ROLES)[number]
+
+/** Dua jenis Leader: Specialist (approval, hak lama Leader) dan Sales (hanya lihat, kecuali E-Procurement dan Usulan Sales). */
+export const LEADER_ROLES = ['LEADER_SALES', 'LEADER_SPECIALIST'] as const
+
+export function isLeaderRole(role: unknown): role is (typeof LEADER_ROLES)[number] {
+  return role === 'LEADER_SALES' || role === 'LEADER_SPECIALIST'
+}
+
+/** Superadmin dan Leader Sales boleh membuka semua halaman; yang menulis tetap dibatasi di server. */
+export function hasSuperView(role: unknown): boolean {
+  return role === 'SUPERADMIN' || role === 'LEADER_SALES'
+}
 
 export function isRole(value: unknown): value is Role {
   return (
@@ -37,9 +53,7 @@ export const SPECIALIST_CATEGORIES = [
   "ELEKTRONIK_HOME_USE",
   "ELEKTRONIK_OFFICE",
   "ELEKTRONIK_INSTALASI",
-  "MAIN_PRODUCT",
-  "LAINNYA_MAIN_PRODUCT",
-  "OTHER_PRODUCTS",
+  "MAIN_PRODUCT_DAN_LAINNYA",
 ] as const;
 export type BuiltinCategory = (typeof SPECIALIST_CATEGORIES)[number];
 /** Kategori bawaan, atau kategori tambahan yang dibuat di menu Category. */
@@ -61,9 +75,7 @@ export const CATEGORY_LABELS: Record<BuiltinCategory, string> = {
   ELEKTRONIK_HOME_USE: "Elektronik - Home Use",
   ELEKTRONIK_OFFICE: "Elektronik - Office",
   ELEKTRONIK_INSTALASI: "Elektronik - Instalasi",
-  MAIN_PRODUCT: "Main Product",
-  LAINNYA_MAIN_PRODUCT: "Lainnya & Main Product",
-  OTHER_PRODUCTS: "Other Products",
+  MAIN_PRODUCT_DAN_LAINNYA: "Main Product + Lainnya",
 };
 
 /** Label tampilan; kategori tambahan diturunkan dari kuncinya (ALAT_TULIS -> Alat Tulis). */

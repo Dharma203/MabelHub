@@ -10,6 +10,15 @@ describe('menu master sidebar', () => {
     expect(new Set(hrefs).size).toBe(hrefs.length)
   })
 
+  it('menu QMS paling atas untuk role yang punya portal QMS', () => {
+    for (const role of ['SUPERADMIN', 'ADMIN_SPECIALIST', 'LEADER_SPECIALIST', 'SALES'] as const) {
+      const first = getMenuByRole(role)[0]
+      expect(first.title).toBe('QMS')
+      expect(first.items.map((i) => i.href)).toEqual(['/qms'])
+    }
+    expect(getMenuByRole('TELEMARKETING').map((s) => s.title)).not.toContain('QMS')
+  })
+
   it('tidak ada role yang melihat section kosong', () => {
     for (const role of ROLES) {
       for (const section of getMenuByRole(role)) {
@@ -67,8 +76,18 @@ describe('menu master sidebar', () => {
     }
   })
 
+  it('menu procurement hanya untuk Admin Procurement dan Superadmin', () => {
+    const hrefs = (role: Parameters<typeof getMenuByRole>[0]) =>
+      getMenuByRole(role).flatMap((s) => s.items.map((i) => i.href))
+
+    expect(hrefs('ADMIN_PROCUREMENT')).toEqual(['/mpms'])
+    expect(hrefs('SUPERADMIN')).toContain('/mpms')
+    expect(hrefs('LEADER_SPECIALIST')).toContain('/mpms/persetujuan')
+    expect(hrefs('LEADER_SPECIALIST')).not.toContain('/mpms')
+    expect(hrefs('ADMIN_SPECIALIST')).not.toContain('/mpms')
+  })
+
   it('role tanpa akses menu tidak melihat section apa pun', () => {
-    expect(getMenuByRole('ADMIN_PROCUREMENT')).toEqual([])
     expect(getMenuByRole('PURCHASING')).toEqual([])
   })
 })

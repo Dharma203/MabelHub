@@ -1,5 +1,8 @@
+import { ledBy } from "@/lib/team-leader";
+import { isLeaderRole } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
+import { eprocAdminIds, notifyQms, notifyRequestParties } from "@/lib/qms-notifications";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
 import {
@@ -41,6 +44,7 @@ type EProcDoc = {
   pemohon: string;
   klpd?: string;
   statusRing?: string;
+  bendera?: string;
   lokasi: string;
   statusUsulan: string;
   segmen: string;
@@ -91,14 +95,14 @@ async function getParams<T>(ctx: { params: T | Promise<T> }) {
 }
 
 function canAccess(session: any, doc: EProcDoc) {
-  if (session.role === "SUPERADMIN" || session.role === "ADMIN") return true;
+  if (["SUPERADMIN", "ADMIN", "ADMIN_SALES"].includes(session.role)) return true;
   if (doc.createdBy?.userId === session.userId) return true;
   if (doc.assignedTo?.userId === session.userId) return true;
   return false;
 }
 
 async function getLeaderAllowedUserIds(db: any, leaderId: string) {
-  const team = await db.collection("teams").findOne({ leaderId });
+  const team = await db.collection("teams").findOne(ledBy(leaderId));
   const ids = [leaderId, ...(team?.memberIds ?? [])];
   return Array.from(new Set(ids));
 }
@@ -167,12 +171,15 @@ export async function GET(
         segmen: doc.segmen,
         deadline: doc.deadlineUsulan,
         lokasi: doc.lokasi,
+        bendera: doc.bendera ?? "",
         catatanHeader: doc.catatan ?? "",
         assignedToUserId: doc.assignedTo?.userId ?? doc.createdBy?.userId ?? "",
       },
       items: doc.items ?? [],
       ...photoView(doc),
       infoId: doc.requestId,
+      statusUsulan: doc.statusUsulan ?? "",
+      statusAkhir: doc.statusAkhir ?? "",
       tanggalSubmit: doc.tanggalSubmit,
     },
   });
@@ -194,7 +201,9 @@ export async function PUT(
   const items: ProductItem[] = Array.isArray(body?.items) ? body.items : [];
   const klpd = String(header.klpd ?? items.find((item) => item.klpd)?.klpd ?? "").trim();
   const statusRing = String(header.statusRing ?? "").trim();
-  if (!isValidStatusRing(klpd, statusRing)) {
+  // Form Quotation (QMS) tidak punya isian ring; nilai yang dikirim tetap harus cocok dengan KLPD.
+  const fromQms = header.portal === "qms";
+  if (!(fromQms && !statusRing) && !isValidStatusRing(klpd, statusRing)) {
     return NextResponse.json(
       { error: "Status Ring tidak sesuai dengan KLPD" },
       { status: 400 },
@@ -222,6 +231,7 @@ export async function PUT(
   const deadlineUsulan = String(header.deadline ?? "").trim();
   const lokasi = String(header.lokasi ?? "").trim();
   const catatan = String(header.catatanHeader ?? "").trim();
+  const bendera = String(header.bendera ?? "").trim();
 
   if (!requestor || !pemohon || !segmen) {
     return NextResponse.json(
@@ -251,9 +261,10 @@ export async function PUT(
 
   const diffTime = dlDate.getTime() - today.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  if (diffDays < 3) {
+  const minDays = fromQms ? 0 : 3;
+  if (diffDays < minDays) {
     return NextResponse.json(
-      { error: "Deadline usulan minimal 3 hari dari hari ini" },
+      { error: minDays ? "Deadline usulan minimal 3 hari dari hari ini" : "Deadline usulan tidak boleh sebelum hari ini" },
       { status: 400 },
     );
   }
@@ -295,7 +306,7 @@ export async function PUT(
   let assignedTo = existing.assignedTo;
 
   if (assignedToUserIdRaw) {
-    if (auth.session.role === "LEADER") {
+    if (isLeaderRole(auth.session.role)) {
       const allowed = await getLeaderAllowedUserIds(db, auth.session.userId);
       if (!allowed.includes(assignedToUserIdRaw)) {
         return NextResponse.json(
@@ -305,7 +316,7 @@ export async function PUT(
       }
     }
 
-    if (auth.session.role === "SUPERADMIN" || auth.session.role === "ADMIN") {
+    if (["SUPERADMIN", "ADMIN", "ADMIN_SALES"].includes(auth.session.role)) {
       if (assignedToUserIdRaw !== auth.session.userId) {
         const u = await getUserLite(db, assignedToUserIdRaw);
         if (!u)
@@ -313,7 +324,7 @@ export async function PUT(
             { error: "Target user tidak ditemukan" },
             { status: 404 },
           );
-        if (u.role !== "SALES" && u.role !== "LEADER") {
+        if (u.role !== "SALES" && !isLeaderRole(u.role)) {
           return NextResponse.json(
             {
               error: `FORBIDDEN: ${auth.session.role} hanya boleh assign ke SALES/LEADER`,
@@ -354,6 +365,9 @@ export async function PUT(
     historyDetails.push(
       `Catatan Header: "${existing.catatan || ""}" -> "${catatan}"`,
     );
+  }
+  if ((existing.bendera || "") !== bendera) {
+    historyDetails.push(`Bendera: "${existing.bendera || ""}" -> "${bendera}"`);
   }
   const previousKlpd =
     existing.klpd ?? existing.items?.find((item) => item.klpd)?.klpd ?? "";
@@ -404,6 +418,14 @@ export async function PUT(
           itemChanges.push(
             `Pagu (${oItem.paguPerItem} -> ${nItem.paguPerItem})`,
           );
+        for (const [key, label] of [
+          ["spesifikasi", "Spesifikasi"],
+          ["klpd", "KLPD"],
+          ["linkInaproc", "Link Inaproc"],
+          ["linkEcom", "Link E-Commerce"],
+        ] as const) {
+          if ((oItem[key] ?? "") !== (nItem[key] ?? "")) itemChanges.push(`${label} diubah`);
+        }
 
         if (itemChanges.length > 0) {
           historyDetails.push(
@@ -427,6 +449,9 @@ export async function PUT(
   if (photos && !photos.ok) {
     return NextResponse.json({ error: photos.error }, { status: 400 });
   }
+  if (photos && JSON.stringify(photos.brandPhotoKeys ?? {}) !== JSON.stringify(existing.brandPhotoKeys ?? {})) {
+    historyDetails.push("Foto produk diperbarui");
+  }
   const updateDoc: any = {
     $set: {
       requestor,
@@ -437,6 +462,7 @@ export async function PUT(
       deadlineUsulan,
       lokasi,
       catatan,
+      bendera,
       items,
       updatedAt: now,
     },
@@ -481,28 +507,19 @@ export async function PUT(
   // Notifikasi untuk revisi (jika ada perubahan)
   if (historyDetails.length > 0) {
     try {
-      const usersCol = db.collection("users");
-      const notifCol = db.collection("notifications");
-
-      const admins = await usersCol
-        .find({ role: { $in: ["SUPERADMIN", "ADMIN"] } })
-        .toArray();
-
-      if (admins.length > 0) {
-        const title = `Revisi Request E-Procurement (${rid})`;
-        const message = `Ada revisi pada request e-procurement dari ${updated.requestor || "User"}. ${historyDetails.length} perubahan dicatat.`;
-        const actionUrl = `/rekapitulasi-response`;
-
-        const notifs = admins.map((admin) => ({
-          userId: String(admin._id),
-          title,
-          message,
-          actionUrl,
-          isRead: false,
-          createdAt: now,
-        }));
-        await notifCol.insertMany(notifs);
-      }
+      await notifyQms(db, (await eprocAdminIds(db)).filter((id) => id !== auth.session.userId), {
+        title: `Revisi Request E-Procurement (${rid})`,
+        message: `Ada revisi pada request e-procurement dari ${updated.requestor || "User"}. ${historyDetails.length} perubahan dicatat.`,
+        link: "/qms/inbox",
+        requestId: rid,
+        kind: "request",
+      });
+      await notifyRequestParties(db, updated, auth.session.userId, {
+        title: `Revisi Request E-Procurement (${rid})`,
+        message: `${historyDetails.length} perubahan dicatat oleh ${auth.session.fullName || "User"}.`,
+        link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,
+        requestId: rid,
+      });
     } catch (err) {
       console.error("Gagal mengirim notifikasi revisi e-proc:", err);
     }

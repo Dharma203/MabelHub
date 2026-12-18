@@ -1,3 +1,5 @@
+import { ledBy } from "@/lib/team-leader";
+import { isLeaderRole } from "@/lib/roles";
 import { getDbName } from "@/lib/mongodb";
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/mongodb'
@@ -120,7 +122,7 @@ type TeamDoc = {
 async function getLeaderAllowedUserIds(db: any, leaderId: string) {
   const team = (await db
     .collection('teams')
-    .findOne({ leaderId })) as TeamDoc | null
+    .findOne(ledBy(leaderId))) as TeamDoc | null
 
   const ids = [leaderId, ...(team?.memberIds ?? [])]
   return Array.from(new Set(ids))
@@ -212,7 +214,7 @@ export async function GET(req: Request) {
 
   if (session.role === 'SALES') {
     applyOwnerFilter(ownerFilter(session.userId, session.fullName || null))
-  } else if (session.role === 'LEADER') {
+  } else if (isLeaderRole(session.role)) {
     const allowed = await getLeaderAllowedUserIds(db, session.userId)
     const fullNames: string[] = []
     for (const uid of allowed) {

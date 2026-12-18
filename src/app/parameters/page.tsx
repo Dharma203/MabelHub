@@ -1,5 +1,6 @@
 'use client'
 
+import { hasSuperView } from "@/lib/roles";
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useSession } from '@/components/session/SessionProvider'
@@ -84,7 +85,7 @@ export default function ParameterPage() {
   // Guard superadmin
   useEffect(() => {
     if (!sessionLoading && user) {
-      if (user.role !== 'SUPERADMIN') router.replace('/')
+      if (!hasSuperView(user.role)) router.replace('/')
     }
   }, [sessionLoading, user, router])
 

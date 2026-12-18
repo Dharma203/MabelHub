@@ -1,0 +1,411 @@
+.qms{min-height:100vh}
+.qms .brand-mark{background:#fff}
+.qms .nav-group{margin:14px 14px 6px;color:#7f93ae;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase}
+.qms .nav-menu{overflow-y:auto}
+.qms .nav-badge{margin-left:auto;min-width:20px;padding:2px 6px;border-radius:10px;color:#fff;background:rgba(255,255,255,.16);font-size:10px;text-align:center}
+.qms .page-lead{margin:0 0 16px;color:var(--slate-500);font-size:13px}
+.qms .mt{margin-top:16px}
+.qms .stats-grid.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+.qms .stats-grid.six .stat-card{min-height:96px;padding:14px;gap:10px}
+.qms .stats-grid.six .stat-icon{width:40px;height:40px}
+.qms .stats-grid.six .stat-card strong{font-size:22px}
+.qms .stat-icon.slate{color:#475569;background:#eef2f6}
+.qms .stat-icon.indigo{color:#4338ca;background:#eef0fd}
+.qms .badge{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:700;white-space:nowrap}
+.qms .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.qms .badge.todo{color:#986312;background:#fff5df}
+.qms .badge.progress{color:#3730a3;background:#eef0fd}
+.qms .badge.pending{color:#475569;background:#eef2f6}
+.qms .badge.completed{color:#19765a;background:#eaf7f2}
+.qms .badge.cancelled{color:#a63d3d;background:#fdeeee}
+.qms .badge.urgent{color:#a63d3d;background:#fdeeee}
+.qms .badge.normal{color:#475569;background:#f1f5f9}
+.qms .badge.plain::before{display:none}
+.qms .mono{font-family:var(--font-geist-mono),monospace;font-size:11px;color:var(--navy-950);font-weight:700}
+.qms .link-button{border:0;padding:0;color:var(--blue-600);background:none;cursor:pointer;font-size:12px;font-weight:700;text-decoration:none}
+.qms .link-button:hover{text-decoration:underline}
+.qms .secondary-button{height:38px;padding:0 14px;border:1px solid var(--slate-200);border-radius:7px;color:var(--slate-700);background:#fff;cursor:pointer;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center}
+.qms .secondary-button:hover{background:var(--slate-100)}
+.qms .secondary-button:disabled,.qms .primary-button:disabled{opacity:.5;cursor:not-allowed}
+.qms .danger-button{height:38px;padding:0 14px;border:1px solid #f2c4c4;border-radius:7px;color:#a63d3d;background:#fff;cursor:pointer;font-size:12px;font-weight:700}
+.qms .tabs{display:flex;gap:4px;padding:0 20px;border-bottom:1px solid var(--slate-100);overflow-x:auto}
+.qms .tab{height:44px;padding:0 14px;border:0;border-bottom:2px solid transparent;color:var(--slate-500);background:none;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap}
+.qms .tab.active{border-color:var(--blue-600);color:var(--navy-700)}
+.qms .view-switch{display:inline-flex;border:1px solid var(--slate-200);border-radius:7px;overflow:hidden}
+.qms .view-switch button{height:38px;padding:0 12px;border:0;color:var(--slate-500);background:#fff;cursor:pointer;font-size:12px;font-weight:700}
+.qms .view-switch button.active{color:#fff;background:var(--navy-700)}
+.qms .panel-body{padding:20px}
+.qms .kv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px 24px}
+.qms .kv dt{margin:0 0 4px;color:var(--slate-500);font-size:11px;font-weight:600}
+.qms .kv dd{margin:0;color:var(--navy-950);font-size:13px;font-weight:600}
+.qms .field{display:grid;gap:6px;align-content:start}
+/* Pemilih bawaan form lama (MultiSelectFilter, Select) disamakan dengan input .field */
+.qms .field button[aria-haspopup="true"],.qms .field button[role=combobox]{min-height:38px;height:38px;padding:0 10px;border:1px solid var(--slate-200);border-radius:7px;color:var(--navy-950);background:#fff;box-shadow:none;font-size:12px;font-weight:400}
+.qms .field button[aria-haspopup="true"]:disabled,.qms .field button[role=combobox]:disabled{background:var(--slate-100);color:var(--slate-500);opacity:1}
+.qms .field label{color:var(--slate-500);font-size:11px;font-weight:700}
+.qms .field input,.qms .field select,.qms .field textarea{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--slate-200);border-radius:7px;outline:0;color:var(--navy-950);background:#fff;font-size:12px}
+.qms .field input:focus,.qms .field select:focus,.qms .field textarea:focus{border-color:var(--blue-600)}
+.qms .field input[readonly]{background:var(--slate-100)}
+.qms .field .search-box{width:100%}
+.qms .field .search-box input{min-height:0;padding:0;border:0;border-radius:0;background:transparent}
+.qms .form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.qms .form-grid .wide{grid-column:1/-1}
+.qms select.item-status{appearance:none;-webkit-appearance:none;min-width:112px;height:32px;padding:0 32px 0 14px;border:0;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:14px}
+.qms select.item-status:disabled{cursor:not-allowed;opacity:.7;background-image:none;padding-right:14px}
+.qms select.item-status:focus-visible{outline:2px solid var(--blue-600);outline-offset:2px}
+.qms select.item-status.todo{color:#986312;background-color:#fff5df}
+.qms select.item-status.progress{color:#3730a3;background-color:#eef0fd}
+.qms select.item-status.pending{color:#475569;background-color:#eef2f6}
+.qms select.item-status.completed{color:#19765a;background-color:#eaf7f2}
+.qms select.item-status.partial{color:#6b21a8;background-color:#f3e8ff}
+.qms select.item-status.cancelled{color:#a63d3d;background-color:#fdeeee}
+.qms .item-section{margin-top:18px;padding-top:14px;border-top:1px solid var(--slate-200)}
+.qms .item-section .form-section{margin-bottom:12px}
+.qms .readonly-value{display:flex;align-items:center;min-height:38px;padding:8px 10px;border:1px solid var(--slate-200);border-radius:7px;color:var(--slate-500);background:var(--slate-100);font-size:12px}
+.qms .form-section{margin:0 0 6px;font-size:13px}
+.qms .sph-tab .form-section{font-weight:700}
+.qms .form-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:16px 20px;border-top:1px solid var(--slate-100)}
+.qms .item-card{padding:18px 20px;border-bottom:1px solid var(--slate-100)}
+.qms .item-card:last-child{border-bottom:0}
+.qms .item-card h3{margin:0 0 14px;font-size:13px}
+.qms .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:12px;padding:16px;overflow-x:auto}
+.qms .kanban-col{min-height:200px;padding:10px;border-radius:10px;background:#f7f9fc}
+.qms .kanban-col h3{display:flex;justify-content:space-between;margin:0 0 10px;color:var(--slate-700);font-size:12px}
+.qms .kanban-card{display:block;margin-bottom:8px;padding:12px;border:1px solid var(--slate-100);border-radius:8px;color:inherit;background:#fff;text-decoration:none;box-shadow:0 2px 8px rgba(15,43,79,.04)}
+.qms .kanban-card:hover{border-color:#b9c9da}
+.qms .kanban-card strong{display:block;margin:4px 0;font-size:12px;color:var(--navy-950)}
+.qms .kanban-card span{color:var(--slate-500);font-size:11px}
+.qms .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;margin:16px;border:1px solid var(--slate-200);background:var(--slate-200)}
+.qms .cal-head{padding:8px;color:var(--slate-500);background:#fafbfd;font-size:11px;font-weight:700;text-align:center}
+.qms .cal-cell{min-height:92px;padding:6px;background:#fff;font-size:10px}
+.qms .cal-cell.today{background:#eef5fc}
+.qms .cal-cell.muted{background:#fafbfd}
+.qms .cal-day{display:block;margin-bottom:4px;color:var(--slate-500);font-weight:700}
+.qms .cal-event{display:block;margin-bottom:3px;padding:2px 5px;border-radius:4px;color:#3730a3;background:#eef0fd;font-size:10px;font-weight:600;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qms .cal-event.late{color:#a63d3d;background:#fdeeee}
+.qms .cal-event.progress{color:#3730a3;background:#eef0fd}
+.qms .cal-event.pending{color:#475569;background:#eef2f6}
+.qms .cal-event.completed{color:#19765a;background:#eaf7f2}
+.qms .cal-event.todo{color:#986312;background:#fff5df}
+.qms .cal-event.cancel{color:#b45309;background:#ffedd5}
+.qms .cal-cell{position:relative}
+.qms .cal-more-wrap{position:static}
+.qms .cal-more{padding:0;border:0;background:none;color:var(--slate-500);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.qms .cal-more:hover,.qms .cal-more[aria-expanded="true"]{color:var(--slate-700,#334155)}
+.qms .cal-pop{position:absolute;z-index:20;top:100%;left:6px;display:flex;flex-direction:column;gap:3px;min-width:190px;max-height:220px;overflow-y:auto;margin-top:2px;padding:8px;border:1px solid var(--slate-200);border-radius:8px;background:#fff;box-shadow:0 8px 24px rgba(15,23,42,.14)}
+.qms .cal-pop.right{left:auto;right:6px}
+.qms .cal-pop .cal-event{margin:0}
+.qms .cal-dot.cancel{background:#f97316}
+.qms .cal-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:12px 16px 14px;list-style:none;font-size:12px;color:var(--slate-500)}
+.qms .cal-legend li{display:inline-flex;align-items:center;gap:7px}
+.qms .cal-dot{width:10px;height:10px;border-radius:3px}
+.qms .cal-dot.progress{background:#6366f1}
+.qms .cal-dot.pending{background:#94a3b8}
+.qms .cal-dot.completed{background:#2f9e7a}
+.qms .cal-dot.late{background:#d05a5a}
+.qms .list-row{display:flex;gap:12px;align-items:flex-start;padding:14px 20px;border-top:1px solid var(--slate-100)}
+.qms .list-row:first-child{border-top:0}
+.qms .list-row.unread{background:#eaf3fc}
+.qms button.list-row{background:none;font:inherit;width:100%;text-align:left;color:inherit;cursor:pointer}
+.qms button.list-row:hover{background:var(--slate-100)}
+.qms button.list-row.unread:hover{background:#dcebf9}
+.qms .list-dot{width:9px;height:9px;margin-top:5px;flex:0 0 auto;border-radius:50%;background:var(--blue-600)}
+.qms .list-dot.read{background:var(--slate-200)}
+.qms .list-row strong{display:block;font-size:12px;color:var(--navy-950)}
+.qms .list-row p{margin:2px 0 0;color:var(--slate-500);font-size:11px}
+.qms .list-row time{margin-left:auto;color:var(--slate-400);font-size:11px;white-space:nowrap}
+.qms .bar{height:8px;border-radius:4px;background:var(--slate-100);overflow:hidden}
+.qms .bar>span{display:block;height:100%;background:var(--blue-600)}
+.qms .loading{display:grid;place-items:center;min-height:200px;color:var(--slate-500);font-size:13px}
+.qms .error-box{margin-bottom:16px;padding:12px 16px;border:1px solid #f2c4c4;border-radius:8px;color:#a63d3d;background:#fdeeee;font-size:12px}
+.qms .proto-note{margin-bottom:16px;padding:10px 14px;border:1px dashed #b9c9da;border-radius:8px;color:var(--navy-700);background:#f5f8fc;font-size:12px}
+/* Desktop: sidebar berupa strip ikon; saat di-hover/fokus melebar menutupi konten tanpa menggeser layout. */
+@media (min-width:821px){
+.qms{--sidebar-width:72px}
+.qms .sidebar{overflow:hidden;transition:width .2s ease,box-shadow .2s ease}
+.qms .sidebar:hover,.qms .sidebar:has(:focus-visible){width:238px;box-shadow:8px 0 28px rgba(8,26,51,.28)}
+.qms .brand{padding:0 17px}
+.qms .brand-text,.qms .nav-label,.qms .nav-badge{white-space:nowrap;opacity:0;transition:opacity .15s ease}
+.qms .nav-group{white-space:nowrap;color:transparent;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.16)) center/100% 1px no-repeat;transition:color .15s ease}
+.qms .nav-menu>div:first-child>.nav-group{background:none}
+.qms .sidebar:hover :is(.brand-text,.nav-label,.nav-badge),.qms .sidebar:has(:focus-visible) :is(.brand-text,.nav-label,.nav-badge){opacity:1;transition-delay:.08s}
+.qms .sidebar:hover .nav-group,.qms .sidebar:has(:focus-visible) .nav-group{color:#7f93ae;background:none;transition-delay:.08s}
+}
+@media (max-width:1100px){.qms .stats-grid.six{grid-template-columns:repeat(3,minmax(0,1fr))}.qms .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.qms .stats-grid.six,.qms .form-grid{grid-template-columns:1fr 1fr}}
+/* Scrollbar global disembunyikan di globals.css; tabel QMS butuh scroll horizontal yang terlihat. */
+.qms .main-content,.qms .panel,.qms .content-grid>*{min-width:0}
+.qms .table-wrap{overflow-x:auto;max-width:100%;scrollbar-width:thin;scrollbar-color:#b9c9da transparent}
+.qms .table-wrap::-webkit-scrollbar{display:block;height:10px}
+.qms .table-wrap::-webkit-scrollbar-thumb{border-radius:5px;background:#b9c9da}
+.qms .table-wrap::-webkit-scrollbar-track{background:var(--slate-100)}
+.qms th,.qms td{white-space:nowrap}
+.qms table{min-width:960px}
+.qms .pagination button:disabled{opacity:.4;cursor:not-allowed}
+.qms .kanban{scrollbar-width:thin}
+.qms .kanban::-webkit-scrollbar{display:block;height:10px}
+.qms .kanban::-webkit-scrollbar-thumb{border-radius:5px;background:#b9c9da}
+.qms .form-grid .field.span2{grid-column:span 2}
+.qms tbody tr.clickable{cursor:pointer}
+.qms tbody tr.clickable:hover td{background:#f5f8fc}
+.qms tbody tr.clickable td{transition:background-color .15s ease}
+.qms tbody tr.clickable:hover .mono{color:var(--blue-600)}
+.qms tbody tr.clickable:focus-visible{outline:2px solid var(--blue-600);outline-offset:-2px}
+
+.qms .impersonation-banner{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 9px 28px;
+  font-size: 12.5px;
+  color: #6b4a00;
+  background: #fff3cd;
+  border-bottom: 1px solid #f0d78a;
+}
+.qms .impersonation-banner button{
+  border: 1px solid #c99a1a;
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-weight: 600;
+  color: #6b4a00;
+  background: #fff;
+  cursor: pointer;
+}
+.qms .impersonation-banner button:disabled{
+  opacity: .6;
+  cursor: default;
+}
+
+/*
+ * Token tema QMS untuk halaman lama (shadcn/metronic). Dipasang di body supaya
+ * popover, dialog, dan dropdown (portal Radix di luar .qms) ikut tampil sama.
+ */
+body:has(.qms){
+  --background: #ffffff;
+  --foreground: #081a33;
+  --card: #ffffff;
+  --card-foreground: #081a33;
+  --popover: #ffffff;
+  --popover-foreground: #081a33;
+  --primary: #1b4e82;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #334155;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f1f5f9;
+  --accent-foreground: #334155;
+  --destructive: #dc5a5a;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #2468a8;
+  --radius: .4375rem;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+
+/* Halaman lama (Tailwind) yang tampil di dalam shell QMS */
+.qms .legacy-embed{
+  /* .qms memakai --background untuk warna halaman; kontrol shadcn di dalam embed harus putih. */
+  --background: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--navy-950);
+}
+
+/* Bingkai halaman lama dinetralkan; shell QMS yang memegang tata letak. */
+.qms .legacy-embed .min-h-screen{min-height:0}
+.qms .legacy-embed .bg-blue-50{background:transparent}
+.qms .legacy-embed .max-w-\[1600px\]{max-width:none}
+.qms .legacy-embed .max-w-\[1600px\].px-4{padding-left:0;padding-right:0}
+.qms .legacy-embed .py-6{padding-top:0}
+
+/* Skala tipografi QMS (kontrol 12px, judul panel 16px) */
+.qms .legacy-embed .text-xs{font-size:11px}
+.qms .legacy-embed .text-sm{font-size:12px}
+.qms .legacy-embed .text-base,.qms .legacy-embed .text-md{font-size:13px}
+.qms .legacy-embed .text-lg{font-size:15px}
+.qms .legacy-embed .text-xl{font-size:16px}
+.qms .legacy-embed .text-2xl,.qms .legacy-embed .sm\:text-2xl{font-size:18px}
+.qms .legacy-embed .font-medium{font-weight:600}
+.qms .legacy-embed .font-semibold,.qms .legacy-embed .font-bold,.qms .legacy-embed .font-extrabold{font-weight:700}
+.qms .legacy-embed h1{font-size:18px;font-weight:700;letter-spacing:0}
+
+/* Kontrol: tinggi 38px dan sudut 7px seperti kontrol QMS */
+.qms .legacy-embed .h-9,.qms .legacy-embed .h-10,.qms .legacy-embed .h-12{height:38px}
+.qms .legacy-embed .h-14{height:42px}
+.qms .legacy-embed .rounded-full.h-14,.qms .legacy-embed .rounded-lg.h-10{border-radius:7px}
+.qms .legacy-embed input,.qms .legacy-embed select,.qms .legacy-embed textarea{font-size:12px}
+.qms .legacy-embed input:focus-visible,.qms .legacy-embed textarea:focus-visible,.qms .legacy-embed select:focus-visible{border-color:var(--blue-600)}
+
+/* Aksen biru lama -> biru navy QMS */
+.qms .legacy-embed .bg-blue-600,.qms .legacy-embed .bg-indigo-600{background-color:var(--navy-700)}
+.qms .legacy-embed .bg-blue-700,.qms .legacy-embed .hover\:bg-blue-700:hover{background-color:var(--navy-800)}
+.qms .legacy-embed .text-blue-600,.qms .legacy-embed .text-indigo-600{color:var(--blue-600)}
+.qms .legacy-embed .text-blue-700,.qms .legacy-embed .text-indigo-700{color:var(--navy-700)}
+.qms .legacy-embed .ring-blue-200{--tw-ring-color:#cfdceb}
+.qms .legacy-embed .border-blue-300{border-color:#b9c9da}
+
+/* Kartu mengikuti panel QMS */
+.qms .legacy-embed section.rounded-lg,.qms .legacy-embed .rounded-xl.border{
+  border-color:#edf1f6;
+  border-radius:10px;
+  box-shadow:0 3px 14px rgba(15,43,79,.04);
+}
+.qms .legacy-embed .shadow-xs{box-shadow:0 3px 14px rgba(15,43,79,.04)}
+
+/* Tabel lama memakai aturan th/td QMS, tapi tanpa tinggi baris dan lebar minimum tetap */
+.qms .legacy-embed table{min-width:0}
+.qms .legacy-embed th{height:38px;padding:0 12px}
+.qms .legacy-embed td{height:auto;padding:10px 12px;white-space:normal}
+.qms .legacy-embed th{white-space:nowrap}
+
+/* Modal Login As */
+.qms .modal-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(8,26,51,.5)}
+.qms .modal{width:100%;max-width:520px;max-height:86vh;display:flex;flex-direction:column;border-radius:12px;background:#fff;box-shadow:0 20px 50px rgba(8,26,51,.25)}
+.qms .modal.wide{max-width:1000px}
+.qms .modal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--slate-100)}
+.qms .modal-header h2{margin:3px 0 0;font-size:16px}
+.qms .modal-body{padding:18px 20px 20px;overflow-y:auto}
+.qms .role-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.qms .role-card{display:grid;gap:4px;padding:14px;border:1px solid var(--slate-200);border-radius:9px;background:#fff;text-align:left;cursor:pointer}
+.qms .role-card:hover{border-color:var(--blue-600);background:#f5f8fc}
+.qms .role-card strong{font-size:13px;color:var(--navy-950)}
+.qms .role-card span{font-size:11px;color:var(--slate-500)}
+.qms .account-list{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.qms .account-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--slate-100);border-radius:8px}
+.qms .account-list li div{display:grid;gap:2px;min-width:0}
+.qms .account-list strong{font-size:12.5px}
+.qms .account-list span{font-size:11px;color:var(--slate-500)}
+
+/* Jarak: blok-blok di halaman tidak boleh saling menempel */
+.qms .dashboard{display:flex;flex-direction:column;gap:16px}
+.qms .dashboard .content-grid{margin-top:0}
+.qms .panel>.table-tools{padding:16px 20px;border-bottom:1px solid var(--slate-100);flex-wrap:wrap}
+.qms .panel>.table-tools .search-box{flex:1 1 220px;max-width:340px}
+.qms .panel-body{padding:20px}
+.qms .panel-body>*+*{margin-top:12px}
+.qms .empty-state{padding:40px 24px}
+.qms .form-actions{padding:16px 20px;gap:10px}
+.qms .item-card{padding:20px}
+.qms .item-card h3{margin-bottom:16px}
+.qms .form-grid{gap:16px 20px}
+.qms .panel-foot{padding:14px 20px;border-top:1px solid var(--slate-100)}
+.qms .panel-header{gap:16px}
+
+/* Dashboard Leader */
+.qms .figure-band{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.qms .figure{display:grid;gap:4px;align-content:start;padding:20px 24px;border-left:1px solid var(--slate-100)}
+.qms .figure:first-child{border-left:0}
+.qms .figure-label{color:var(--slate-500);font-size:12px;font-weight:600}
+.qms .figure-value{font-size:28px;line-height:1.1;font-weight:700;color:var(--navy-950);font-variant-numeric:tabular-nums}
+.qms .figure-value.alert{color:#a63d3d}
+.qms .figure-note{color:var(--slate-400);font-size:11px}
+.qms .review-row{align-items:center;justify-content:space-between;gap:20px;padding:16px 20px}
+.qms .review-row a{text-decoration:none}
+.qms .review-row a:hover strong{color:var(--blue-600)}
+.qms .review-meta{display:flex;align-items:center;gap:14px;flex:0 0 auto}
+.qms .due{color:var(--slate-500);font-size:11px;white-space:nowrap}
+.qms .due.late{color:#a63d3d;font-weight:600}
+.qms .status-stack{display:grid;gap:24px}
+.qms .status-bars{display:grid;gap:10px}
+.qms .status-bars-title{margin:0;font-size:12px;font-weight:700;color:var(--navy-950)}
+.qms .status-bars-title span{color:var(--slate-400);font-weight:600}
+.qms .status-bar-row{display:grid;grid-template-columns:64px minmax(0,1fr) 28px;align-items:center;gap:12px;font-size:12px;color:var(--slate-700)}
+.qms .status-bar-row strong{text-align:right;font-variant-numeric:tabular-nums}
+.qms .status-bar-row .bar{height:6px}
+.qms .status-bar-row .bar>span{border-radius:3px}
+
+@media (max-width:1100px){
+  .qms .figure-band{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .qms .figure:nth-child(3){border-left:0}
+  .qms .figure:nth-child(n+3){border-top:1px solid var(--slate-100)}
+}
+@media (max-width:720px){
+  .qms .dashboard{gap:12px}
+  .qms .figure{padding:16px 18px}
+  .qms .review-row{flex-direction:column;align-items:flex-start;gap:10px}
+  .qms .panel>.table-tools{padding:14px 16px}
+  .qms .panel-header{flex-wrap:wrap}
+}
+
+/* Halaman lama: kartu dan bagian di dalamnya diberi napas */
+.qms .legacy-embed .flex-col.gap-6{gap:24px}
+.qms .legacy-embed .p-5{padding:20px}
+.qms .legacy-embed li.rounded-xl{padding-top:20px;padding-bottom:20px}
+
+/* Detail approval Leader */
+.qms .item-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.qms .item-card-head h3{margin:0}
+.qms .item-card .note-box{margin-top:16px;padding:12px 14px;border:1px solid var(--slate-100);border-radius:8px;background:#fafbfd}
+.qms .item-card .note-box span{color:var(--slate-500);font-size:11px;font-weight:600}
+.qms .item-card .note-box p{margin:4px 0 0;color:var(--navy-950);font-size:12px;white-space:pre-wrap}
+.qms .item-edit{margin-top:20px;padding-top:20px;border-top:1px solid var(--slate-100)}
+.qms .group-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:16px 20px;border-top:1px solid var(--slate-100);background:#fafbfd}
+.qms .group-head:first-child{border-top:0}
+.qms .group-head h3{margin:0;font-size:13px}
+.qms .group-head span{color:var(--slate-500);font-size:11px}
+.qms .section-divider{border-top:1px solid var(--slate-100)}
+.qms .section-note{margin:0 0 12px;color:var(--slate-500);font-size:12px}
+.qms .field-hint{margin:2px 0 0;color:var(--slate-500);font-size:11px}
+.qms .field input:disabled,.qms .field textarea:disabled,.qms .field select:disabled{background:var(--slate-100);color:var(--slate-500);-webkit-text-fill-color:var(--slate-500);opacity:1;cursor:not-allowed}
+
+/* Generate SPH */
+.qms .sph-photos{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.qms .sph-photos li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px;border:1px solid var(--slate-100);border-radius:8px}
+.qms .sph-photos label{display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer}
+.qms .sph-photos input{width:16px;height:16px;flex:0 0 auto}
+.qms .sph-photo-name{display:grid;gap:2px;min-width:0}
+.qms .sph-photo-name strong{font-size:12px;color:var(--navy-950);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qms .sph-photo-name small{font-size:11px;color:var(--slate-500)}
+.qms .sph-preview{margin-top:20px;border:1px solid var(--slate-200);border-radius:8px;overflow:hidden}
+.qms .sph-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#fafbfd;border-bottom:1px solid var(--slate-100);font-size:11px;color:var(--slate-500)}
+.qms .sph-preview iframe{display:block;width:100%;height:640px;border:0;background:var(--slate-100)}
+
+/* Ikon lucide di dalam tombol: ukuran tetap kecil di samping teks (aturan svg tombol utama memenuhi 100%) */
+.qms .primary-button:has(svg.lucide),.qms .secondary-button:has(svg.lucide){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.qms :is(.primary-button,.secondary-button) svg.lucide{width:14px;height:14px;flex:none;fill:none}
+
+/* Input di dalam react-select (dropdown searchable) tidak boleh ikut gaya `.field input` (tinggi 38px + padding), kalau tidak kontrolnya membengkak. */
+.qms .field .rs-wrap input{min-height:0;height:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+
+/* Daftar pilihan Select (shadcn) di dalam .qms: ukuran dan warna seperti kontrol QMS */
+.qms [data-slot=select-content]{border:1px solid var(--slate-200);border-radius:7px;background:#fff;color:var(--navy-950);box-shadow:0 8px 24px rgba(15,43,79,.12);font-size:12px}
+.qms [data-slot=select-item]{padding-top:8px;padding-bottom:8px;font-size:12px;border-radius:5px}
+.qms [data-slot=select-item]:hover,.qms [data-slot=select-item][data-highlighted]{background:var(--slate-100)}
+
+/* Kotak cari di MultiSelectFilter: ikon kaca pembesar menimpa teks karena padding `.field input` menang atas pl-7; QMS tidak memakai ikon itu. */
+.qms .field .relative.mb-2>svg{display:none}
+
+/* Katalog produk gaya e-commerce */
+.qms .product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;padding:20px}
+.qms .product-card{display:flex;flex-direction:column;border:1px solid var(--slate-200);border-radius:10px;background:var(--surface);overflow:hidden;color:inherit;text-decoration:none;transition:box-shadow .15s,transform .15s}
+.qms .product-card:hover{box-shadow:0 8px 22px rgba(15,43,79,.12);transform:translateY(-2px)}
+.qms .product-card-img,.qms .product-detail-img{position:relative;display:grid;place-items:center;aspect-ratio:1/1;background:var(--slate-100);color:var(--slate-400);font-size:12px}
+.qms .product-card-img img,.qms .product-detail-img img{width:100%;height:100%;object-fit:contain}
+.qms .product-card-flag{position:absolute;top:8px;left:8px}
+.qms .product-card-body{display:flex;flex-direction:column;gap:4px;padding:12px}
+.qms .product-card-body small{color:var(--slate-500);font-size:11px}
+.qms .product-card-body strong{font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qms .product-card-price{color:var(--blue-600);font-size:15px;font-weight:800}
+.qms .product-detail{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:24px;padding:20px}
+.qms .product-detail-img{border:1px solid var(--slate-200);border-radius:10px;overflow:hidden}
+.qms .product-detail-thumbs{display:flex;gap:8px;margin-top:10px}
+.qms .product-detail-thumbs button{width:60px;height:60px;padding:0;border:2px solid var(--slate-200);border-radius:7px;background:var(--slate-100);overflow:hidden;cursor:pointer}
+.qms .product-detail-thumbs button.active{border-color:var(--blue-600)}
+.qms .product-detail-thumbs img{width:100%;height:100%;object-fit:cover}
+.qms .product-detail-price{margin:8px 0 12px;color:var(--blue-600);font-size:26px;font-weight:800}
+.qms .product-detail-info{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.qms .product-detail-info>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--slate-100);font-size:12px}
+.qms .product-detail-info dt{color:var(--slate-500)}
+.qms .product-detail-info dd{margin:0;font-weight:600;text-align:right}
+@media (max-width:820px){.qms .product-detail{grid-template-columns:1fr}.qms .product-detail-info{grid-template-columns:1fr}}
+.qms .table-tools:has(.filter-field){align-items:flex-end}
+.qms .filter-field{display:grid;gap:4px}
+.qms .filter-field>span{color:var(--slate-500);font-size:11px;font-weight:600}
+.qms .bar-chart{display:flex;align-items:stretch;gap:8px;margin:0;padding:0;list-style:none;overflow-x:auto}
+.qms .bar-chart li{flex:1;min-width:36px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}
+.qms .bar-chart-track{display:flex;align-items:flex-end;width:100%;max-width:32px;height:140px;background:var(--slate-100);border-radius:4px;overflow:hidden}
+.qms .bar-chart-track>span{display:block;width:100%;background:var(--blue-600)}

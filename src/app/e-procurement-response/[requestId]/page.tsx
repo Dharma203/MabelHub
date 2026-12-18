@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -48,6 +49,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Textarea } from "@/components/ui/textarea";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
 import { isRecord } from "@/lib/json";
+import { categoryLabel } from "@/lib/roles";
 import { formatSegmen } from "@/lib/segmen";
 import { itemStatusTone, normalizeStatus, statusTone } from "@/lib/e-procurement-status";
 
@@ -182,7 +184,7 @@ export default function EProcurementDetailPage() {
     user?.role === "SUPERADMIN" ||
     user?.role === "ADMIN" ||
     user?.role === "ADMIN_SPECIALIST" ||
-    user?.role === "LEADER";
+    isLeaderRole(user?.role);
 
   useEffect(() => {
     if (!sessionLoading && user && !isAdmin) router.replace("/dashboard-request");
@@ -282,7 +284,7 @@ export default function EProcurementDetailPage() {
   // "Proses" = status lama admin-response untuk barang yang sedang dikerjakan.
   const isWorking = status === "Drafting" || status === "Proses";
   // Leader hanya memantau; pengerjaan request milik Admin.
-  const canAct = !row?.viewOnly && user?.role !== "LEADER";
+  const canAct = !row?.viewOnly && !isLeaderRole(user?.role);
   const canHold = canAct && isWorking;
   const canResume = canAct && status === "Hold";
   const canCancel = canAct && (status === "Masuk" || isWorking || status === "Hold");
@@ -320,7 +322,7 @@ export default function EProcurementDetailPage() {
   /** Ambil kategori sebagai PIC backup, atau ambil alih dari pemegang saat ini. */
   async function claimAsBackup(action: BackupAction) {
     if (claiming) return;
-    const label = action.group.replace(/_/g, " ");
+    const label = categoryLabel(action.group);
     if (
       action.type === "takeover" &&
       !window.confirm(`Ambil alih ${label} dari ${action.holder}? Tercatat di riwayat.`)
@@ -593,7 +595,7 @@ export default function EProcurementDetailPage() {
                     >
                       <div className="text-sm">
                         <p className="font-bold text-slate-800">
-                          {action.group.replace(/_/g, " ")}
+                          {categoryLabel(action.group)}
                         </p>
                         <p className="text-xs text-slate-500">
                           {action.holder
@@ -724,9 +726,9 @@ export default function EProcurementDetailPage() {
                           <dt className="text-slate-500">Kategori</dt>
                           <dd
                             className="mt-0.5 truncate font-semibold text-slate-700"
-                            title={it.kategori?.replace(/_/g, " ") || undefined}
+                            title={it.kategori ? categoryLabel(it.kategori) : undefined}
                           >
-                            {it.kategori?.replace(/_/g, " ") || "-"}
+                            {it.kategori ? categoryLabel(it.kategori) : "-"}
                           </dd>
                         </div>
                         <div>

@@ -88,9 +88,7 @@ const GROUP_ORDER: readonly BuiltinCategory[] = [
   "ELEKTRONIK_OFFICE",
   "ELEKTRONIK_INSTALASI",
   "MEUBELAIR",
-  "MAIN_PRODUCT",
-  "LAINNYA_MAIN_PRODUCT",
-  "OTHER_PRODUCTS",
+  "MAIN_PRODUCT_DAN_LAINNYA",
 ];
 
 const GROUP_ID: Record<BuiltinCategory, string> = {
@@ -98,9 +96,7 @@ const GROUP_ID: Record<BuiltinCategory, string> = {
   ELEKTRONIK_OFFICE: "elektronik-office",
   ELEKTRONIK_INSTALASI: "elektronik-instalasi",
   MEUBELAIR: "meubelair",
-  MAIN_PRODUCT: "main-product",
-  LAINNYA_MAIN_PRODUCT: "lainnya-main-product",
-  OTHER_PRODUCTS: "other-products",
+  MAIN_PRODUCT_DAN_LAINNYA: "main-product",
 };
 
 const COMMON_INFO_LAINNYA: SpecField[] = [
@@ -269,24 +265,13 @@ const DEFAULT_SPEC_BY_GROUP: Record<BuiltinCategory, SpecPreset> = {
   ELEKTRONIK_HOME_USE: DEFAULT_GENERAL_SPEC,
   ELEKTRONIK_OFFICE: DEFAULT_GENERAL_SPEC,
   ELEKTRONIK_INSTALASI: DEFAULT_GENERAL_SPEC,
-  MAIN_PRODUCT: DEFAULT_GENERAL_SPEC,
-  LAINNYA_MAIN_PRODUCT: DEFAULT_GENERAL_SPEC,
+  MAIN_PRODUCT_DAN_LAINNYA: DEFAULT_GENERAL_SPEC,
   MEUBELAIR: {
     informasiUtama: [
       { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
       { key: "material", label: "Bahan / Material", placeholder: "Masukkan Material", required: true },
       { key: "dimensiProduk", label: "Dimensi Produk (P x L x T)", placeholder: "Masukkan Dimensi Produk", required: true },
       { key: "warnaProduk", label: "Warna Produk", placeholder: "Masukkan Warna Produk", required: true },
-      { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
-      { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
-      { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
-    ],
-  },
-  OTHER_PRODUCTS: {
-    informasiUtama: [
-      { key: "tipe", label: "Tipe / Model", placeholder: "Masukkan Tipe", required: true },
-      { key: "material", label: "Bahan / Material", placeholder: "Masukkan Material", required: true },
-      { key: "dimensiProduk", label: "Dimensi Produk", placeholder: "Masukkan Dimensi Produk", required: true },
       { key: "spesifikasiProduk", label: "Spesifikasi Produk", placeholder: "Masukkan Spesifikasi Produk", required: true },
       { key: "garansi", label: "Garansi", placeholder: "Masukkan Garansi", required: true },
       { key: "strukturHarga", label: "Struktur Harga", type: "select", options: OPTI_STRUKTUR_HARGA },
@@ -323,9 +308,7 @@ export function buildRegistryFromMappings(
     ELEKTRONIK_OFFICE: [],
     ELEKTRONIK_INSTALASI: [],
     MEUBELAIR: [],
-    MAIN_PRODUCT: [],
-    LAINNYA_MAIN_PRODUCT: [],
-    OTHER_PRODUCTS: [],
+    MAIN_PRODUCT_DAN_LAINNYA: [],
   };
 
   for (const row of rows) {

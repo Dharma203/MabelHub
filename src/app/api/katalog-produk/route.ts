@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
+import { escapeRegex } from "@/lib/contract-query";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
 import { parseCatalogPhotoInputs } from "@/lib/katalog-photos";
@@ -45,21 +46,26 @@ export async function GET(req: Request) {
 
     if (search.trim()) {
       query.$or = [
-        { namaProduk: { $regex: search.trim(), $options: "i" } },
-        { sku: { $regex: search.trim(), $options: "i" } },
-        { merek: { $regex: search.trim(), $options: "i" } },
-        { kategori: { $regex: search.trim(), $options: "i" } },
-        { namaPenyedia: { $regex: search.trim(), $options: "i" } },
-        { deskripsi: { $regex: search.trim(), $options: "i" } },
+        { namaProduk: { $regex: escapeRegex(search.trim()), $options: "i" } },
+        { sku: { $regex: escapeRegex(search.trim()), $options: "i" } },
+        { merek: { $regex: escapeRegex(search.trim()), $options: "i" } },
+        { kategori: { $regex: escapeRegex(search.trim()), $options: "i" } },
+        { namaPenyedia: { $regex: escapeRegex(search.trim()), $options: "i" } },
+        { deskripsi: { $regex: escapeRegex(search.trim()), $options: "i" } },
       ];
     }
 
     if (kategori && kategori !== "all") {
-      query.kategori = { $regex: kategori, $options: "i" };
+      query.kategori = { $regex: escapeRegex(kategori), $options: "i" };
+    }
+
+    const excludeKategori = searchParams.get("excludeKategori") || "";
+    if (excludeKategori && !query.kategori) {
+      query.kategori = { $ne: excludeKategori };
     }
 
     if (merek && merek !== "all") {
-      query.merek = { $regex: `^${merek.trim()}$`, $options: "i" };
+      query.merek = { $regex: `^${escapeRegex(merek.trim())}$`, $options: "i" };
     }
 
     if (jenisProduk) {

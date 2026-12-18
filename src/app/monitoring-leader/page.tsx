@@ -71,7 +71,7 @@ export default function MonitoringLeaderPage() {
 
   useEffect(() => {
     if (sessionLoading) return
-    if (!user?.role || !['LEADER', 'SUPERADMIN'].includes(user.role)) {
+    if (!user?.role || !['LEADER_SALES', 'LEADER_SPECIALIST', 'SUPERADMIN'].includes(user.role)) {
       return
     }
     void loadAlerts()
@@ -137,7 +137,7 @@ export default function MonitoringLeaderPage() {
       <main className='p-6 text-sm text-slate-500'>Memuat monitoring...</main>
     )
   }
-  if (!user || !['LEADER', 'SUPERADMIN'].includes(user.role)) {
+  if (!user || !['LEADER_SALES', 'LEADER_SPECIALIST', 'SUPERADMIN'].includes(user.role)) {
     return (
       <main className='p-6 text-sm text-red-700'>Akses tidak diizinkan.</main>
     )

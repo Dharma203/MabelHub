@@ -1,5 +1,6 @@
 'use client'
 
+import { isLeaderRole } from "@/lib/roles";
 import React, { useMemo, useState, useEffect, useCallback } from 'react'
 import { useSession } from '@/components/session/SessionProvider'
 import { useRouter } from 'next/navigation'
@@ -108,7 +109,7 @@ export default function TrackingB2GPage() {
       const ok =
         user.role === 'SUPERADMIN' ||
         user.role === 'ADMIN' ||
-        user.role === 'LEADER' ||
+        isLeaderRole(user.role) ||
         user.role === 'SALES' ||
         user.role === 'ADMIN_SALES'
       if (!ok) router.replace('/')

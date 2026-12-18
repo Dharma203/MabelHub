@@ -10,6 +10,18 @@ export const SUPPLIER_DEFAULT_PAGE_SIZE = 25;
 export const SUPPLIER_MAX_PAGE_SIZE = 100;
 export const SUPPLIER_MAX_IMPORT_ROWS = 1000;
 
+/** Pilihan kategori vendor. */
+export const SUPPLIER_KATEGORI = ["ELEKTRONIK", "MEUBELAIR", "MAIN PRODUCT", "LAINNYA"] as const;
+
+/** Kategori vendor yang paling dekat dengan kategori barang di request (kosong bila tidak ada yang cocok). */
+export function supplierKategoriFor(itemCategory: string | null | undefined): string {
+  const c = (itemCategory ?? "").toUpperCase();
+  if (c.startsWith("ELEKTRONIK")) return "ELEKTRONIK";
+  if (c.startsWith("MEUBELAIR")) return "MEUBELAIR";
+  if (c.startsWith("MAIN_PRODUCT")) return "MAIN PRODUCT";
+  return c.startsWith("LAINNYA") ? "LAINNYA" : "";
+}
+
 export type SupplierUserRef = { _id: string; name: string };
 
 export type SupplierFields = {
@@ -17,6 +29,7 @@ export type SupplierFields = {
   name: string;
   tahun: string;
   sumber: string | null;
+  kategori: string | null;
   pic_name: string | null;
   no_telepon: string | null;
   alamat: string | null;
@@ -33,7 +46,7 @@ export type SupplierDoc = SupplierFields & {
   deleted_by: SupplierUserRef | null;
 };
 
-export const SUPPLIER_SORT_KEYS = ["perusahaan", "name", "tahun", "sumber", "pic_name", "created_at"] as const;
+export const SUPPLIER_SORT_KEYS = ["perusahaan", "name", "tahun", "sumber", "pic_name", "created_at", "updated_at"] as const;
 export type SupplierSortKey = (typeof SUPPLIER_SORT_KEYS)[number];
 
 export type SupplierListQuery = {
@@ -98,6 +111,7 @@ export function normalizeSupplierInput(input: unknown): {
   const name = toText(raw.name);
   const tahun = toText(raw.tahun);
   const isTop = parseIsTop(raw.is_top);
+  const kategori = toText(raw.kategori).toUpperCase();
 
   const errors: string[] = [];
   if (!perusahaan) errors.push("Perusahaan wajib diisi");
@@ -106,6 +120,9 @@ export function normalizeSupplierInput(input: unknown): {
   if (perusahaan.length > 200) errors.push("Perusahaan maksimal 200 karakter");
   if (name.length > 200) errors.push("Vendor maksimal 200 karakter");
   if (tahun.length > 20) errors.push("Tahun maksimal 20 karakter");
+  const tahunTop = isTop ? toNullableText(raw.tahun_top) : null;
+  if (tahunTop && !/^\d{4}$/.test(tahunTop)) errors.push("Tahun TOP harus berupa angka 4 digit");
+  if (kategori && !(SUPPLIER_KATEGORI as readonly string[]).includes(kategori)) errors.push("Kategori tidak dikenali");
 
   return {
     fields: {
@@ -113,11 +130,12 @@ export function normalizeSupplierInput(input: unknown): {
       name,
       tahun,
       sumber: toNullableText(raw.sumber),
+      kategori: kategori || null,
       pic_name: toNullableText(raw.pic_name),
       no_telepon: toNullableText(raw.no_telepon),
       alamat: toNullableText(raw.alamat),
       is_top: isTop,
-      tahun_top: isTop ? toNullableText(raw.tahun_top) : null,
+      tahun_top: tahunTop,
     },
     errors,
   };
@@ -158,6 +176,7 @@ export function buildSupplierFilter(
       { perusahaan: rx },
       { name: rx },
       { sumber: rx },
+      { kategori: rx },
       { pic_name: rx },
       { no_telepon: rx },
       { alamat: rx },

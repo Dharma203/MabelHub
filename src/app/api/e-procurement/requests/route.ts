@@ -1,4 +1,7 @@
+import { ledBy } from "@/lib/team-leader";
+import { isLeaderRole } from "@/lib/roles";
 import { NextResponse, after } from "next/server";
+import { eprocAdminIds, notifyQms, notifyRequestParties } from "@/lib/qms-notifications";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { ObjectId, type Filter } from "mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
@@ -17,6 +20,7 @@ import { validateBrandPhotos } from "@/lib/eproc-product-fields";
 import { photoView, resolvePhotos } from "@/lib/eproc-photos";
 import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 import { EXCLUDE_SALES_PROPOSAL } from "@/lib/sales-proposal";
+import { formatRequestId } from "@/lib/request-id";
 import { notifyNewRequest } from "@/lib/eproc-email";
 import { APPROVAL_ROLES } from "@/lib/approval-edit";
 
@@ -58,6 +62,7 @@ type EProcDoc = {
   pemohon: string;
   klpd?: string;
   statusRing?: string;
+  bendera?: string;
   lokasi: string;
   segmen: Segment;
   deadlineUsulan: string;
@@ -103,7 +108,7 @@ type TeamDoc = { leaderId: string; memberIds: string[] };
 async function getLeaderAllowedUserIds(db: any, leaderId: string) {
   const team = (await db
     .collection("teams")
-    .findOne({ leaderId })) as TeamDoc | null;
+    .findOne(ledBy(leaderId))) as TeamDoc | null;
   const ids = [leaderId, ...(team?.memberIds ?? [])];
   return Array.from(new Set(ids));
 }
@@ -149,8 +154,21 @@ async function ensureIndexes(db: any) {
   await global.__eproc_indexes_promise;
 }
 
-function makeRequestId() {
-  return `REQ-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`.toUpperCase();
+async function makeRequestId(db: any, assignedTo: AssignedTo, pemohon: string) {
+  const counter = await db
+    .collection("counters")
+    .findOneAndUpdate({ _id: "eproc_request" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
+  const seq = counter?.seq;
+  if (!seq) throw new Error("Counter nomor request tidak tersedia");
+  const sales = ObjectId.isValid(assignedTo.userId)
+    ? await db.collection("users").findOne({ _id: new ObjectId(assignedTo.userId) }, { projection: { salesCode: 1 } })
+    : null;
+  return formatRequestId({
+    seq,
+    sales: { fullName: assignedTo.fullName, salesCode: sales?.salesCode },
+    date: new Date(),
+    pemohon,
+  });
 }
 
 /** Nilai distinct mentah -> opsi filter: hanya string berisi, unik, terurut. */
@@ -351,7 +369,7 @@ export async function POST(req: Request) {
   // hanya role ini yang boleh create
   if (
     session.role !== "SALES" &&
-    session.role !== "LEADER" &&
+    !isLeaderRole(session.role) &&
     session.role !== "SUPERADMIN" &&
     session.role !== "ADMIN" &&
     session.role !== "ADMIN_SPECIALIST" &&
@@ -370,6 +388,7 @@ export async function POST(req: Request) {
   const deadlineUsulan = String(header.deadline ?? "").trim();
   const lokasi = String(header.lokasi ?? "").trim();
   const catatan = String(header.catatanHeader ?? "").trim();
+  const bendera = String(header.bendera ?? "").trim();
   const klpd = String(header.klpd ?? "").trim();
   const statusRing = String(header.statusRing ?? "").trim();
 
@@ -406,9 +425,11 @@ export async function POST(req: Request) {
 
   const diffTime = dlDate.getTime() - today.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  if (diffDays < 3) {
+  // Form Quotation (QMS) boleh memakai tanggal hari ini; form portal lama tetap minimal 3 hari.
+  const minDays = header.portal === "qms" ? 0 : 3;
+  if (diffDays < minDays) {
     return NextResponse.json(
-      { error: "Deadline usulan minimal 3 hari dari hari ini" },
+      { error: minDays ? "Deadline usulan minimal 3 hari dari hari ini" : "Deadline usulan tidak boleh sebelum hari ini" },
       { status: 400 },
     );
   }
@@ -430,7 +451,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (session.role === "LEADER") {
+    if (isLeaderRole(session.role)) {
       const allowed = await getLeaderAllowedUserIds(db, session.userId);
       if (!allowed.includes(assignedToUserIdRaw)) {
         return NextResponse.json(
@@ -451,7 +472,7 @@ export async function POST(req: Request) {
             { error: "Target user tidak ditemukan" },
             { status: 404 },
           );
-        if (u.role !== "SALES" && u.role !== "LEADER") {
+        if (u.role !== "SALES" && !isLeaderRole(u.role)) {
           return NextResponse.json(
             {
               error: `FORBIDDEN: ${session.role} hanya boleh assign ke SALES/LEADER`,
@@ -472,7 +493,7 @@ export async function POST(req: Request) {
     fullName: "",
   };
 
-  const requestId = makeRequestId();
+  const requestId = await makeRequestId(db, assignedTo, pemohon);
   const now = new Date();
 
   const photoValidation = validateBrandPhotos(body?.brandPhotos, items);
@@ -496,6 +517,7 @@ export async function POST(req: Request) {
     pemohon,
     klpd,
     statusRing,
+    bendera,
     lokasi,
     statusUsulan: "masuk",
     segmen,
@@ -525,6 +547,19 @@ export async function POST(req: Request) {
   };
 
   await db.collection<EProcDoc>("eproc_requests").insertOne(doc);
+  await notifyQms(db, (await eprocAdminIds(db)).filter((id) => id !== session.userId), {
+    title: "Task Baru Masuk",
+    message: `${requestId} · ${pemohon} (${requestor})`,
+    link: "/qms/inbox",
+    requestId,
+    kind: "request",
+  });
+  await notifyRequestParties(db, doc, session.userId, {
+    title: "Request E-Procurement Baru",
+    message: `${requestId} · ${pemohon} (${requestor})`,
+    link: `/qms/sales/eproc/${encodeURIComponent(requestId)}`,
+    requestId,
+  });
   // Email dikirim setelah respons; kegagalannya tidak membatalkan request.
   after(() =>
     notifyNewRequest(db, doc).catch((e) => console.error("Gagal memproses email request baru", e)),

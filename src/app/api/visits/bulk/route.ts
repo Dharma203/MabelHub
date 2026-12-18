@@ -1,3 +1,4 @@
+import { isLeaderRole } from "@/lib/roles";
 import { NextResponse } from 'next/server'
 import clientPromise, { getDbName } from '@/lib/mongodb'
 import { ObjectId } from 'mongodb'
@@ -74,7 +75,7 @@ export async function POST(req: Request) {
 
     // LEADER allowed list (self + memberIds)
     const leaderAllowed =
-      session.role === 'LEADER'
+      isLeaderRole(session.role)
         ? await getLeaderAllowedUserIds(db, session.userId)
         : []
 
@@ -95,7 +96,7 @@ export async function POST(req: Request) {
         }
 
         // LEADER: harus anggota tim / self
-        if (session.role === 'LEADER') {
+        if (isLeaderRole(session.role)) {
           if (!leaderAllowed.includes(requestedTarget)) {
             return NextResponse.json(
               { error: 'FORBIDDEN: target bukan anggota team leader' },
@@ -128,7 +129,7 @@ export async function POST(req: Request) {
             { status: 404 },
           )
         }
-        if (u.role !== 'SALES' && u.role !== 'LEADER') {
+        if (u.role !== 'SALES' && !isLeaderRole(u.role)) {
           return NextResponse.json(
             {
               error: 'FORBIDDEN: SUPERADMIN hanya boleh assign ke SALES/LEADER',

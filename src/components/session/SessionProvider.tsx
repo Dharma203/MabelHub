@@ -10,6 +10,8 @@ export type SessionUser = {
   role: Role;
   username: string;
   fullName: string;
+  /** Ada bila superadmin sedang Login As akun ini. */
+  impersonatedBy?: { userId: string; username: string; fullName: string };
 };
 
 type SessionState = {

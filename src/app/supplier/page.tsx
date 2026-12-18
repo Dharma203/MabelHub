@@ -1,5 +1,6 @@
 "use client";
 
+import { hasSuperView } from "@/lib/roles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Download, Loader2, Pencil, Plus, Upload, X } from "lucide-react";
@@ -26,7 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFilterState } from "@/hooks/use-filter-state";
 import { fmtDateTime } from "@/lib/format-date";
 import { isRecord } from "@/lib/json";
-import type { SupplierFields, SupplierSortKey } from "@/lib/supplier";
+import { SUPPLIER_KATEGORI, type SupplierFields, type SupplierSortKey } from "@/lib/supplier";
 import { downloadSupplierTemplate, parseSupplierExcelFile } from "@/lib/supplier-excel";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,7 @@ type SupplierRow = {
   name: string;
   tahun: string;
   sumber: string | null;
+  kategori: string | null;
   pic_name: string | null;
   no_telepon: string | null;
   alamat: string | null;
@@ -104,6 +106,7 @@ function supplierRow(value: unknown): SupplierRow | null {
     name: text(value.name),
     tahun: text(value.tahun),
     sumber: optionalText(value.sumber),
+    kategori: optionalText(value.kategori),
     pic_name: optionalText(value.pic_name),
     no_telepon: optionalText(value.no_telepon),
     alamat: optionalText(value.alamat),
@@ -188,6 +191,7 @@ type FormState = {
   name: string;
   tahun: string;
   sumber: string;
+  kategori: string;
   pic_name: string;
   no_telepon: string;
   alamat: string;
@@ -201,6 +205,7 @@ function toFormState(row: SupplierRow | null): FormState {
     name: row?.name ?? "",
     tahun: row?.tahun ?? "",
     sumber: row?.sumber ?? "",
+    kategori: row?.kategori ?? "",
     pic_name: row?.pic_name ?? "",
     no_telepon: row?.no_telepon ?? "",
     alamat: row?.alamat ?? "",
@@ -215,6 +220,7 @@ function toPayload(form: FormState): SupplierFields {
     name: form.name.trim(),
     tahun: form.tahun.trim(),
     sumber: form.sumber.trim() || null,
+    kategori: form.kategori || null,
     pic_name: form.pic_name.trim() || null,
     no_telepon: form.no_telepon.trim() || null,
     alamat: form.alamat.trim() || null,
@@ -226,7 +232,7 @@ function toPayload(form: FormState): SupplierFields {
 export default function SupplierPage() {
   const router = useRouter();
   const { user, loading: sessionLoading } = useSession();
-  const authorized = user?.role === "SUPERADMIN";
+  const authorized = hasSuperView(user?.role);
 
   const [rows, setRows] = useState<SupplierRow[]>([]);
   const [pagination, setPagination] = useState<Pagination>(EMPTY_PAGINATION);
@@ -256,7 +262,7 @@ export default function SupplierPage() {
       router.replace("/");
       return;
     }
-    if (user.role !== "SUPERADMIN") router.replace("/dashboard");
+    if (!hasSuperView(user.role)) router.replace("/dashboard");
   }, [sessionLoading, user, router]);
 
   // Opsi perusahaan berasal dari parameter pusat, sama dengan halaman lain.
@@ -454,6 +460,14 @@ export default function SupplierPage() {
       hideOnMobile: true,
       cellClassName: "truncate",
       cell: (row) => row.sumber || "-",
+    },
+    {
+      id: "kategori",
+      title: "Kategori",
+      width: 120,
+      hideOnMobile: true,
+      cellClassName: "truncate",
+      cell: (row) => row.kategori || "-",
     },
     {
       id: "pic",
@@ -774,6 +788,7 @@ function SupplierDetailDrawer({
             <DrawerRow label="Perusahaan">{row.perusahaan}</DrawerRow>
             <DrawerRow label="Tahun">{row.tahun}</DrawerRow>
             <DrawerRow label="Sumber">{row.sumber}</DrawerRow>
+            <DrawerRow label="Kategori">{row.kategori}</DrawerRow>
             <DrawerRow label="Status TOP">
               {row.is_top ? (
                 <StatusBadge tone={TOP_TONE}>TOP {row.tahun_top || ""}</StatusBadge>
@@ -934,6 +949,21 @@ function SupplierFormDrawer({
             </DrawerFormRow>
             <DrawerFormRow label="Sumber" htmlFor="supplier-sumber">
               <Input {...bind("sumber")} placeholder="Website, referensi..." />
+            </DrawerFormRow>
+            <DrawerFormRow label="Kategori" htmlFor="supplier-kategori">
+              <Select value={form.kategori || "none"} onValueChange={(v) => setField("kategori", v === "none" ? "" : v)}>
+                <SelectTrigger id="supplier-kategori" className="w-full">
+                  <SelectValue placeholder="Pilih kategori" />
+                </SelectTrigger>
+                <SelectContent className="z-[70]">
+                  <SelectItem value="none">Belum dipilih</SelectItem>
+                  {SUPPLIER_KATEGORI.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </DrawerFormRow>
           </div>
         </DrawerSection>

@@ -130,12 +130,14 @@ describe("Sales dan Leader dibatasi per pemilik", () => {
   });
 
   it("leader melihat miliknya dan timnya", async () => {
-    Object.assign(mockSession, { userId: "leader", role: "LEADER" });
+    Object.assign(mockSession, { userId: "leader", role: "LEADER_SPECIALIST" });
     expect(await ids()).toEqual(["L", "S1"]);
     expect((await history.GET(req(), ctx("S2"))).status).toBe(403);
   });
 });
 
+// BACKUP DINONAKTIFKAN SEMENTARA (lihat src/lib/specialist-scope.ts). Tes yang membutuhkan backup
+// di-skip; ganti `it.skip` menjadi `it` saat backup diaktifkan lagi.
 describe("PIC backup Elektronik", () => {
   /** Request Home Use yang dilihat admin Office. */
   const asOffice = (over: Record<string, unknown> = {}) => {
@@ -197,7 +199,7 @@ describe("PIC backup Elektronik", () => {
     expect(fake.data.eproc_requests[0].claims).toBeUndefined();
   });
 
-  it("lewat 4 jam kerja: terlihat, boleh diambil, dan tercatat di riwayat", async () => {
+  it.skip("lewat 4 jam kerja: terlihat, boleh diambil, dan tercatat di riwayat", async () => {
     asOffice(lama);
     expect(await listed()).toEqual([["TV"], ["TV"]]);
     const body = await (await detail.GET(req(), ctx("TV"))).json();
@@ -209,7 +211,7 @@ describe("PIC backup Elektronik", () => {
     expect(fake.data.eproc_history.at(-1).action).toMatch(/backup/);
   });
 
-  it("PIC utama nonaktif: boleh diambil tanpa menunggu", async () => {
+  it.skip("PIC utama nonaktif: boleh diambil tanpa menunggu", async () => {
     asOffice(baru);
     fake.data.users[0].isActive = false;
     expect(await listed()).toEqual([["TV"], ["TV"]]);
@@ -224,7 +226,7 @@ describe("PIC backup Elektronik", () => {
     expect(fake.data.eproc_requests[0].claims.ELEKTRONIK_HOME_USE.userId).toBe(HOME);
   });
 
-  it("klaim admin nonaktif bisa diambil alih", async () => {
+  it.skip("klaim admin nonaktif bisa diambil alih", async () => {
     asOffice({ ...baru, ...klaimHome });
     fake.data.users[0].isActive = false;
     expect(await listed()).toEqual([["TV"], ["TV"]]);

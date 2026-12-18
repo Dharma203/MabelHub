@@ -4,10 +4,10 @@
  */
 import { MAX_PAGE_SIZE, MAX_SEARCH_LENGTH, escapeRegex } from "@/lib/contract-query";
 import { catalogPhotoUrl } from "@/lib/katalog-photos";
-import { QUOTATION_COMPANIES, type QuotationCompany, type QuotationLine } from "@/lib/quotation";
+import { QUOTATION_COMPANIES, type QuotationCompany, type QuotationItem, type QuotationLine } from "@/lib/quotation";
 import type { Role } from "@/lib/roles";
 
-export const PROPOSAL_ROLES: readonly Role[] = ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "LEADER", "SALES"];
+export const PROPOSAL_ROLES: readonly Role[] = ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "LEADER_SALES", "LEADER_SPECIALIST", "SALES"];
 
 /** Dokumen eproc_requests yang lahir dari halaman usulan; tidak masuk antrean Admin. */
 export const SALES_PROPOSAL_SOURCE = "SALES_PROPOSAL";
@@ -108,10 +108,10 @@ export const PROPOSAL_TERM_GROUPS: readonly TermGroup[] = [
   {
     category: "Pembayaran",
     terms: [
-      on("Pembayaran 100% di muka sebelum pengiriman"),
-      on("Pembayaran 50% DP, 50% sebelum pengiriman"),
-      on("Pembayaran 30% DP, 70% sebelum pengiriman"),
-      on("Pembayaran 50% DP, 40% sebelum pengiriman, 10% setelah instalasi selesai"),
+      off("Pembayaran 100% di muka sebelum pengiriman"),
+      off("Pembayaran 50% DP, 50% sebelum pengiriman"),
+      off("Pembayaran 30% DP, 70% sebelum pengiriman"),
+      off("Pembayaran 50% DP, 40% sebelum pengiriman, 10% setelah instalasi selesai"),
     ],
   },
   {
@@ -125,9 +125,9 @@ export const PROPOSAL_TERM_GROUPS: readonly TermGroup[] = [
   {
     category: "Instalasi",
     terms: [
-      on("Harga belum termasuk instalasi"),
-      on("Harga sudah termasuk instalasi"),
-      on("Harga sudah termasuk instalasi standar"),
+      off("Harga belum termasuk instalasi"),
+      off("Harga sudah termasuk instalasi"),
+      off("Harga sudah termasuk instalasi standar"),
     ],
   },
   {
@@ -140,17 +140,17 @@ export const PROPOSAL_TERM_GROUPS: readonly TermGroup[] = [
   {
     category: "Garansi",
     terms: [
-      on("Garansi produk 1 Tahun"),
-      on("Garansi produk 2 Tahun"),
-      on("Garansi mengikuti ketentuan pabrikan"),
+      off("Garansi produk 1 Tahun"),
+      off("Garansi produk 2 Tahun"),
+      off("Garansi mengikuti ketentuan pabrikan"),
     ],
   },
   {
     category: "Maintenance",
     terms: [
-      on("Free maintenance 1 Tahun"),
-      on("Free maintenance 2 Tahun"),
-      on("Free maintenance sesuai paket penawaran"),
+      off("Free maintenance 1 Tahun"),
+      off("Free maintenance 2 Tahun"),
+      off("Free maintenance sesuai paket penawaran"),
     ],
   },
   {
@@ -167,6 +167,11 @@ export const PROPOSAL_TERM_GROUPS: readonly TermGroup[] = [
 export function defaultTerms(): string[] {
   return PROPOSAL_TERM_GROUPS.flatMap((g) => g.terms.filter((t) => t.isDefault).map((t) => t.text));
 }
+
+export const PRICE_MODES = [
+  { value: "srp", label: "SRP" },
+  { value: "partner", label: "Harga Partner" },
+];
 
 export type PriceMode = "srp" | "partner";
 export type ImagePlacement = "lampiran" | "inline" | "";
@@ -206,6 +211,10 @@ export type ProposalItem = {
   id: string;
   /** Asal dari items[] request. */
   sourceItemId?: string;
+  /** Kategori, sub-kategori, dan link e-commerce diisi dari SPH Mandiri (QMS); `link` adalah link produk tayang. */
+  kategori?: string;
+  subKategori?: string;
+  linkEcom?: string;
   /** Asal dari katalog_produk. */
   produkId?: string;
   isManual: boolean;
@@ -311,6 +320,9 @@ function parseItem(input: unknown, index: number): Parsed<ProposalItem> {
     value: {
       id: text(raw.id) || `item-${index + 1}`,
       ...(sourceItemId ? { sourceItemId } : {}),
+      ...(text(raw.kategori) ? { kategori: text(raw.kategori) } : {}),
+      ...(text(raw.subKategori) ? { subKategori: text(raw.subKategori) } : {}),
+      ...(text(raw.linkEcom) ? { linkEcom: text(raw.linkEcom) } : {}),
       ...(produkId ? { produkId } : {}),
       isManual: !produkId,
       nama,
@@ -412,8 +424,8 @@ export function toCatalogProduct(item: ProposalItem, perusahaan: string, created
   return {
     namaProduk: item.nama,
     spesifikasiProduk: item.spesifikasi || item.nama,
-    kategori: "Umum",
-    subKategori: "",
+    kategori: item.kategori || "Umum",
+    subKategori: item.subKategori || "",
     merek: "Tanpa Merek",
     jenisProduk: "Barang",
     hargaProduk: price,
@@ -476,7 +488,7 @@ export function abbreviateEntity(entity: string): string {
   return take.map((n, i) => words[i].slice(0, n)).join("").toUpperCase();
 }
 
-const codeOf = (code: string | undefined, fallbackName: string) => {
+export const codeOf = (code: string | undefined, fallbackName: string) => {
   const clean = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
   return clean(code ?? "") || clean(fallbackName).slice(0, 3) || "NA";
 };
@@ -531,6 +543,7 @@ type RequestItem = {
   hargaTayang?: number | string;
   linkInaproc?: string;
   linkEcom?: string;
+  tayangInaprocAdmin?: string;
   statusBarangAdmin?: string;
 };
 
@@ -538,15 +551,46 @@ type RequestItem = {
 export function prefillFromRequest(items: readonly RequestItem[]): ProposalItem[] {
   return items
     .filter((it) => Number(it.qty) > 0 && text(it.statusBarangAdmin).toLowerCase() !== "cancel")
-    .map((it, index) => ({
-      ...emptyItem(`req-${it.id || index + 1}`),
-      ...(it.id ? { sourceItemId: it.id } : {}),
-      nama: text(it.merek) || text(it.subKategori),
-      spesifikasi: text(it.spesifikasi),
-      qty: Number(it.qty),
-      harga: Number(it.hargaTayang) || 0,
-      link: text(it.linkInaproc) || text(it.linkEcom),
-    }));
+    .map((it, index) => {
+      const tayang = text(it.tayangInaprocAdmin).toLowerCase() === "ya";
+      return {
+        ...emptyItem(`req-${it.id || index + 1}`),
+        ...(it.id ? { sourceItemId: it.id } : {}),
+        nama: text(it.merek) || text(it.subKategori),
+        spesifikasi: text(it.spesifikasi),
+        qty: Number(it.qty),
+        harga: Number(it.hargaTayang) || 0,
+        // Link Inaproc dan harga tayang hanya dipakai bila barang sudah tayang di Inaproc.
+        link: (tayang && text(it.linkInaproc)) || "",
+        ...(text(it.linkEcom) ? { linkEcom: text(it.linkEcom) } : {}),
+        hargaTayang: tayang && Number(it.hargaTayang) > 0 ? Number(it.hargaTayang) : "",
+      };
+    });
+}
+
+/** Barang usulan sebagai bahan surat penawaran (SPH): hanya penawaran utama, penyedianya perusahaan penerbit. */
+export function proposalQuotationItems(proposal: SalesProposal): QuotationItem[] {
+  return proposal.items
+    .filter((it) => it.opsi === "utama")
+    .map((it) => {
+      const { unit, status, tkdn, link, listPrice } = toQuotationLine(it, proposal);
+      return {
+        merek: it.nama,
+        spesifikasi: it.spesifikasi,
+        qty: it.qty,
+        hargaPenawaran: it.harga,
+        statusBarangAdmin: "Done",
+        perusahaanAdminItem: proposal.perusahaan,
+        extra: { unit, status, tkdn, link, listPrice },
+      };
+    });
+}
+
+/** Bahan SPH sebuah request: usulan sales murni memakai barang usulannya, selebihnya items request. */
+export function quotationItemsOf(request: object): QuotationItem[] {
+  const doc = request as { source?: unknown; usulanSales?: SalesProposal | null; items?: unknown };
+  if (doc.source === SALES_PROPOSAL_SOURCE && doc.usulanSales) return proposalQuotationItems(doc.usulanSales);
+  return Array.isArray(doc.items) ? doc.items : [];
 }
 
 /** Hanya penawaran utama yang dijumlahkan; alternatif sekadar pilihan. */
@@ -589,6 +633,15 @@ export function describeRevision(before: SalesProposal, after: SalesProposal): s
     if (before[key] !== after[key]) changes.push(`${label}: ${before[key] || "-"} -> ${after[key] || "-"}`);
   }
 
+  for (const [label, key] of [
+    ["Mode harga", "modeHarga"],
+    ["Tampilkan TKDN+BMP", "showTkdn"],
+    ["Tampilkan link produk", "showLink"],
+    ["Tampilkan harga tayang", "showHargaTayang"],
+  ] as const) {
+    if (before[key] !== after[key]) changes.push(`${label}: ${before[key]} -> ${after[key]}`);
+  }
+
   const previous = new Map(before.items.map((it) => [it.id, it]));
   for (const item of after.items) {
     const old = previous.get(item.id);
@@ -599,6 +652,7 @@ export function describeRevision(before: SalesProposal, after: SalesProposal): s
     }
     if (old.qty !== item.qty) changes.push(`${item.nama}: qty ${old.qty} -> ${item.qty}`);
     if (old.harga !== item.harga) changes.push(`${item.nama}: harga ${rupiah(old.harga)} -> ${rupiah(item.harga)}`);
+    if (stockLabel(old) !== stockLabel(item)) changes.push(`${item.nama}: status ${stockLabel(old)} -> ${stockLabel(item)}`);
   }
   for (const removed of previous.values()) changes.push(`Hapus ${removed.nama}`);
   return changes;

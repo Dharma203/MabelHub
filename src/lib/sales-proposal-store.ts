@@ -1,6 +1,10 @@
+import { ledBy } from "@/lib/team-leader";
+import { isLeaderRole } from "@/lib/roles";
 import { ObjectId, type Db } from "mongodb";
 
+import { notifyQms, teamLeaderIds } from "@/lib/qms-notifications";
 import { clampPage, totalPagesOf } from "@/lib/contract-query";
+import type { ApprovalEdit } from "@/lib/approval-edit";
 import { canViewRequest, ownerFilter } from "@/lib/eproc-access";
 import { QUOTATION_COMPANIES, formatLetterNumber } from "@/lib/quotation";
 import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
@@ -39,6 +43,7 @@ type RequestDoc = {
   pemohon?: string;
   lokasi?: string;
   statusRing?: string;
+  segmen?: string;
   catatan?: string;
   items?: Parameters<typeof prefillFromRequest>[0][number][];
   createdBy?: { userId?: string };
@@ -75,10 +80,10 @@ async function findUser(db: Db, userId: string): Promise<UserLite | null> {
 export async function listSalesOptions(db: Db, session: Session): Promise<SalesOption[]> {
   let filter: Record<string, unknown>;
   if (ANY_SALES.includes(session.role)) {
-    filter = { $or: [{ role: { $in: ["SALES", "LEADER"] } }, { _id: new ObjectId(session.userId) }] };
+    filter = { $or: [{ role: { $in: ["SALES", "LEADER_SALES", "LEADER_SPECIALIST"] } }, { _id: new ObjectId(session.userId) }] };
   } else {
     const team =
-      session.role === "LEADER" ? await db.collection("teams").findOne({ leaderId: session.userId }) : null;
+      isLeaderRole(session.role) ? await db.collection("teams").findOne(ledBy(session.userId)) : null;
     const ids = [session.userId, ...((team?.memberIds as string[] | undefined) ?? [])];
     filter = { _id: { $in: ids.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) } };
   }
@@ -229,7 +234,7 @@ export async function getProposalDetail(db: Db, session: Session, requestId: str
         pemohon: doc.pemohon ?? "",
         lokasi: doc.lokasi ?? "",
         catatan: doc.catatan ?? "",
-        segmen: PROPOSAL_SEGMENTS.find((s) => s.ring && s.ring === doc.statusRing)?.key ?? "",
+        segmen: PROPOSAL_SEGMENTS.find((s) => (s.ring && s.ring === doc.statusRing) || s.key === doc.segmen)?.key ?? "",
         salesUserId: doc.assignedTo?.userId ?? doc.createdBy?.userId ?? "",
       },
       proposal,
@@ -285,20 +290,16 @@ async function notifyProposal(db: Db, session: Session, requestId: string, propo
     .collection("users")
     .find({ role: { $in: ["SUPERADMIN", "ADMIN", "ADMIN_SALES"] } }, { projection: { _id: 1 } })
     .toArray();
-  const recipients = new Set([...admins.map((a) => String(a._id)), proposal.sales.userId]);
+  const leaders = await teamLeaderIds(db, [proposal.sales.userId]);
+  const recipients = new Set([...admins.map((a) => String(a._id)), ...leaders, proposal.sales.userId]);
   recipients.delete(session.userId);
   if (recipients.size === 0) return;
 
-  await db.collection("notifications").insertMany(
-    Array.from(recipients, (userId) => ({
-      userId,
-      title: `${proposal.revisi > 0 ? "Revisi" : "Baru"}: Usulan Sales ${proposal.pemohon}`,
-      message: `${proposal.sales.fullName} · ${requestId} · No. Surat ${proposal.noSurat}`,
-      actionUrl: `/usulan-sales/${encodeURIComponent(requestId)}`,
-      isRead: false,
-      createdAt: proposal.updatedAt,
-    })),
-  );
+  const id = encodeURIComponent(requestId);
+  const title = `${proposal.revisi > 0 ? "Revisi" : "Baru"}: SPH Mandiri ${proposal.pemohon}`;
+  const message = `${proposal.sales.fullName} · ${requestId} · No. Surat ${proposal.noSurat}`;
+  await notifyQms(db, [proposal.sales.userId].filter((u) => recipients.has(u)), { title, message, link: `/qms/sales/usulan/${id}`, requestId, kind: "proposal" });
+  await notifyQms(db, [...recipients].filter((u) => u !== proposal.sales.userId), { title, message, link: `/qms/leader/approval-usulan/${id}`, requestId, kind: "proposal" });
 }
 
 /** requestId null = usulan tanpa request: dibuatkan dokumen baru berakhiran -SLS. */
@@ -424,24 +425,32 @@ export async function updateOfferPrices(
   db: Db,
   session: Session,
   requestId: string,
-  offers: ReadonlyArray<{ id: string; harga: number }>,
+  edit: Pick<Extract<ApprovalEdit, { kind: "offers" }>, "offers" | "settings" | "statuses">,
 ): Promise<Failure | { ok: true; proposal: SalesProposal }> {
+  const { offers, settings, statuses } = edit;
   const col = db.collection<RequestDoc>(REQUESTS);
   const previous = (await col.findOne({ requestId }))?.usulanSales;
   if (!previous) return fail(404, "Usulan sales tidak ditemukan");
 
   const prices = new Map(offers.map((o) => [o.id, o.harga]));
   if (offers.some((o) => !previous.items.some((it) => it.id === o.id))) return fail(404, "Barang tidak ditemukan");
-  const items = previous.items.map((it) => ({ ...it, harga: prices.get(it.id) ?? it.harga }));
+  const stock = new Map(statuses.map((st) => [st.id, st]));
+  if (statuses.some((st) => !previous.items.some((it) => it.id === st.id))) return fail(404, "Barang tidak ditemukan");
+  const items = previous.items.map((it) => ({
+    ...it,
+    harga: prices.get(it.id) ?? it.harga,
+    ...(stock.has(it.id) ? { statusStok: stock.get(it.id)!.statusStok, indentHari: stock.get(it.id)!.indentHari } : {}),
+  }));
 
+  const next = { ...previous, ...settings, items };
+  if (describeRevision(previous, next).length === 0) return { ok: true, proposal: previous };
   const changed = items.filter((it, i) => it.harga !== previous.items[i].harga);
-  if (changed.length === 0) return { ok: true, proposal: previous };
   const catalog = await findCatalogPrices(db, changed);
   const priceError = belowPartnerPrice(changed, new Map(Array.from(catalog, ([id, p]) => [id, p.partner])));
   if (priceError) return fail(400, priceError);
 
   const now = new Date();
-  const proposal: SalesProposal = { ...previous, items, revisi: previous.revisi + 1, updatedAt: now };
+  const proposal: SalesProposal = { ...next, revisi: previous.revisi + 1, updatedAt: now };
   await col.updateOne({ requestId }, { $set: { usulanSales: proposal, updatedAt: now } });
   await db.collection("eproc_history").insertOne({
     requestId,

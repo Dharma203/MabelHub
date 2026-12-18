@@ -6,13 +6,11 @@
 export type Signer = { name: string; title: string };
 
 export type QuotationCompany = {
-  key: "mabel" | "ardit" | "mekar" | "bahtera";
+  key: "mabel" | "ardit" | "mekar" | "efisien" | "bahtera";
   /** Kode pada nomor surat. */
   code: string;
   name: string;
   kopPath: string;
-  /** null: nama diambil dari requestor. */
-  signer: Signer | null;
   /** Gambar di folder public; surat tanpa footer/watermark bila tidak diisi. */
   footerPath?: string;
   watermarkPath?: string;
@@ -27,28 +25,31 @@ export const QUOTATION_COMPANIES: readonly QuotationCompany[] = [
     code: "MBL",
     name: "Mabel Solusi Mandiri",
     kopPath: "/images/kop/Mabel Solusi Mandiri.png",
-    signer: { name: "Arie Muhamad Fajar", title: "Account Manager" },
   },
   {
     key: "ardit",
     code: "ARD",
     name: "Ardit Solusi Nusantara",
     kopPath: "/images/kop/Kop Ardit.png",
-    signer: null,
   },
   {
     key: "mekar",
     code: "MKM",
     name: "Mekar Kreasi Mandiri",
     kopPath: "/images/kop/Mekar Kreasi Mandiri.png",
-    signer: null,
+  },
+  // Harus di atas "bahtera": findQuotationCompany mencocokkan key pertama yang terkandung di nama.
+  {
+    key: "efisien",
+    code: "BEF",
+    name: "Bahtera Efisien",
+    kopPath: "/images/kop/Bahtera Efisien.png",
   },
   {
     key: "bahtera",
     code: "BAN",
     name: "Bahtera Arta Niaga",
     kopPath: "/images/kop/Bahtera Arta Niaga.png",
-    signer: null,
   },
 ];
 
@@ -72,10 +73,15 @@ export type QuotationItem = {
   subKategori?: string;
   spesifikasi?: string;
   qty?: number | string;
-  hargaTayang?: number | string;
+  hargaPenawaran?: number | string;
   realisasiPengajuan?: number | string;
   statusBarangAdmin?: string;
   perusahaanAdminItem?: string;
+  hargaTayang?: number | string;
+  linkInaproc?: string;
+  tayangInaprocAdmin?: string;
+  /** Isian siap pakai (usulan sales); menimpa turunan dari Inaproc. */
+  extra?: Partial<QuotationLine>;
 };
 
 export type QuotationLine = {
@@ -100,7 +106,7 @@ export type QuotationGroup = {
   company: QuotationCompany | null;
   lines: QuotationLine[];
   total: number;
-  /** Barang yang belum punya harga tayang atau jumlah; surat tidak boleh terbit. */
+  /** Barang yang belum punya harga penawaran atau jumlah; surat tidak boleh terbit. */
   incomplete: string[];
 };
 
@@ -128,13 +134,26 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
     const name = String(item.merek || item.subKategori || "Barang tanpa nama").trim();
     const realisasi = item.realisasiPengajuan;
     const qty = Number(realisasi === "" || realisasi == null ? item.qty : realisasi) || 0;
-    const price = Number(item.hargaTayang) || 0;
+    const price = Number(item.hargaPenawaran) || 0;
     if (qty <= 0 || price <= 0) {
       group.incomplete.push(name);
       continue;
     }
 
-    group.lines.push({ name, spec: String(item.spesifikasi ?? "").trim(), qty, price, subtotal: qty * price });
+    // Barang yang sudah tayang di Inaproc menampilkan link dan harga tayangnya di surat.
+    const tayang = String(item.tayangInaprocAdmin ?? "").trim().toLowerCase() === "ya";
+    const link = tayang ? String(item.linkInaproc ?? "").trim() : "";
+    const listPrice = tayang ? Number(item.hargaTayang) || 0 : 0;
+    group.lines.push({
+      name,
+      spec: String(item.spesifikasi ?? "").trim(),
+      qty,
+      price,
+      subtotal: qty * price,
+      ...(link ? { link } : {}),
+      ...(listPrice > 0 ? { listPrice } : {}),
+      ...item.extra,
+    });
     group.total += qty * price;
   }
 
@@ -156,14 +175,28 @@ export function toTitleCase(text: string): string {
     .join(" ");
 }
 
-/** Penanda tangan dari requestor; jabatannya mengikuti role-nya. */
+/** Penanda tangan selalu requestor (tidak ada penanda tangan tetap per perusahaan); jabatannya mengikuti role-nya. */
 export function signerFor(company: QuotationCompany, requestor: string, role?: string): Signer {
-  return (
-    company.signer ?? {
-      name: toTitleCase(requestor) || company.name,
-      title: toTitleCase(role ?? "") || DEFAULT_SIGNER_TITLE,
-    }
-  );
+  return {
+    name: toTitleCase(requestor) || company.name,
+    title: toTitleCase(role ?? "") || DEFAULT_SIGNER_TITLE,
+  };
+}
+
+type RequestActor = { userId?: string; fullName?: string; role?: string };
+
+/**
+ * Penanda tangan SPH e-proc = requestor. Nama memakai kolom `requestor` (cadangan: nama akun); jabatan dan TTD
+ * (Manajemen TTD) dari akun pemilik request: penerima tugas, atau pembuat bila tidak ada.
+ * Leader yang membuat untuk dirinya sendiri berarti Leader itu yang menandatangani.
+ */
+export function requestSalesOf(request: { requestor?: string; createdBy?: RequestActor; assignedTo?: RequestActor }) {
+  const owner = request.assignedTo?.userId ? request.assignedTo : request.createdBy;
+  return {
+    userId: owner?.userId ?? "",
+    name: request.requestor || owner?.fullName || "",
+    role: owner?.role,
+  };
 }
 
 const ROMAN_MONTHS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];

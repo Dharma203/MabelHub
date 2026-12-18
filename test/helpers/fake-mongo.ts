@@ -179,8 +179,9 @@ export function createFakeDb(seed: Record<string, any[]> = {}) {
         let hit = docs.find((d) => matches(d, filter));
         if (!hit && opts.upsert) docs.push((hit = structuredClone(filter)));
         if (!hit) return null;
+        const before = opts.returnDocument === "before" ? structuredClone(hit) : null;
         applyUpdate(hit, update);
-        return project(hit, opts.projection);
+        return project(before ?? hit, opts.projection);
       },
       bulkWrite: async (ops: any[], opts: any) => {
         log("bulkWrite", ops, opts);

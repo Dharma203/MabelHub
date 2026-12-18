@@ -1,4 +1,4 @@
-import { SPECIALIST_CATEGORIES } from "@/lib/roles";
+import { categoryLabel, SPECIALIST_CATEGORIES } from "@/lib/roles";
 
 export const MAX_BRAND_PHOTO_BYTES = 2 * 1024 * 1024;
 export const MAX_TOTAL_BRAND_PHOTO_BYTES = 4 * 1024 * 1024;
@@ -31,7 +31,8 @@ export function requestorFieldsForKlpd(
   return isSwastaKlpd(klpd)
     ? {
         pemohon: swastaEntity,
-        segmen: "RING 4",
+        // Swasta B2B/B2C (Form Quotation QMS) tidak memakai ring; segmennya jenis swastanya.
+        segmen: /\bb2[bc]\b/i.exec(klpd)?.[0].toUpperCase() ?? "RING 4",
       }
     : { pemohon: institution, segmen: satuanKerja };
 }
@@ -147,4 +148,33 @@ export function validateBrandPhotos(
   }
 
   return { ok: true, photos: Object.fromEntries(photos) };
+}
+
+/** Pilihan KLPD Form Quotation: "Swasta" dipecah menjadi B2B dan B2C. */
+export function splitSwastaKlpd(suggestions: readonly string[], query: string) {
+  const needle = query.trim().toLowerCase();
+  const swasta = ["Swasta B2B", "Swasta B2C"].filter((v) => v.toLowerCase().includes(needle));
+  return [...suggestions.filter((v) => !/^swasta$/i.test(v.trim())), ...swasta];
+}
+
+/** Baris template Excel Form Quotation: Kategori, Sub-Kategori, Merk, Qty, Spesifikasi, Pagu, Harga Tayang, Link Inaproc, Link E-Commerce. */
+export function parseQuotationRows(rows: readonly unknown[][], categories: readonly string[]) {
+  const cell = (v: unknown) => String(v ?? "").trim();
+  const money = (v: unknown): number | "" => (cell(v) && Number.isFinite(Number(v)) ? Number(v) : "");
+  return rows
+    .map((row) => {
+      const name = cell(row[0]).toLowerCase();
+      return {
+        kategori: categories.find((c) => c.toLowerCase() === name || categoryLabel(c).toLowerCase() === name) ?? "",
+        subKategori: cell(row[1]),
+        merek: cell(row[2]),
+        qty: Math.max(1, Number(row[3]) || 1),
+        spesifikasi: cell(row[4]),
+        paguPerItem: money(row[5]),
+        hargaTayang: money(row[6]),
+        linkInaproc: cell(row[7]),
+        linkEcom: cell(row[8]),
+      };
+    })
+    .filter((item) => item.merek || item.subKategori || item.spesifikasi);
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
+import { portalFilter } from "@/lib/qms-notifications";
 import { assertLoggedIn } from "@/lib/auth-server";
 
 export async function POST(req: Request) {
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
     await db
       .collection("notifications")
       .updateMany(
-        { userId: auth.session.userId, isRead: false },
+        { userId: auth.session.userId, ...portalFilter(req), isRead: false },
         { $set: { isRead: true, updatedAt: new Date() } },
       );
 

@@ -25,7 +25,7 @@ Baca bagian **Alur Pengerjaan** sebelum mulai, dan **Standarisasi Kode** sebelum
 
 ```
 src/app/            Halaman (App Router) + API route (src/app/api/**/route.ts)
-src/components/     Komponen UI; src/components/ui = primitif shadcn
+src/components/     Komponen UI; src/components/ui + layout = komponen global portal (utama) dan primitif shadcn
 src/lib/            Logika domain murni + helper (banyak file *.test.ts berdampingan)
 src/hooks/          Custom React hook
 src/utils/          Utilitas lintas modul
@@ -78,25 +78,29 @@ docs/               Dokumen kontrak & roadmap
 
 ### UI (React / Next)
 - Halaman interaktif: `"use client"` di baris pertama; data sesi lewat `useSession()` dari `@/components/session/SessionProvider`.
-- **Wajib pakai komponen yang sudah ada** setiap kali ngoding. Komponen custom hanya boleh bila prompt/tugas secara khusus memintanya. Sebelum menulis markup baru, cari dulu di `src/components/ui`, `src/components/metronic`, `src/components/data-grid`, dan `src/components/reui`. Bila tidak ada yang cocok, tanyakan dulu sebelum membuat yang baru.
-- **Halaman acuan standar: `src/app/supplier/page.tsx`.** Samakan struktur dan ukurannya:
+- **Utamakan komponen global portal** untuk semua UI baru, di modul/portal mana pun. Urutan mencari: (1) komponen portal di `src/components/ui` dan `src/components/layout` (tabel di bawah), (2) primitif shadcn lain di `src/components/ui`, (3) `src/components/data-grid`, `metronic`, `reui` hanya bila komponen portal tidak mencakup kebutuhannya atau halaman yang diubah sudah memakainya. Komponen custom hanya boleh bila prompt/tugas secara khusus memintanya; bila tidak ada yang cocok, tanyakan dulu.
+- **Komponen portal** diimpor per file (`@/components/ui/<nama>`), dan gayanya di-scope ke kelas `.qms`. Halaman di luar shell QMS harus dibungkus `PortalScope` (`@/components/layout/portal-scope`, sekaligus memuat CSS-nya); shell QMS sudah melakukannya sendiri.
 
-  | Kebutuhan | Komponen |
+  | Kebutuhan | Komponen (file) |
   |---|---|
-  | Bingkai halaman | `min-h-screen bg-blue-50` + `mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6` |
-  | Judul & aksi halaman | `PageHeader` (`metronic/page-header`) |
-  | Panel/kartu | `ContentCard` (`metronic/content-card`) |
-  | Bagian form berjudul | `DrawerSection` (`metronic/drawer`) |
-  | Label + isian + error | `DrawerFormRow` (`metronic/drawer`), grid `gap-4 sm:grid-cols-2` |
-  | Form/detail di panel samping | `Drawer`; footer: `Button variant="outline"` lalu tombol utama |
-  | Tabel data | `components/data-grid` |
-  | Kontrol | `Button`, `Input`, `Textarea`, `Select`, `DateField` |
-  | Dropdown dengan pencarian | `MultiSelectFilter`; isian satu pilihan pakai prop `single` |
-  | State | `EmptyState`, `ErrorNotice`, `Loader2`, `Toast`, `ConfirmModal` |
+  | Pembungkus gaya (wajib di luar shell QMS) | `PortalScope` (`layout/portal-scope`) |
+  | Panel/kartu berjudul + aksi, kondisi kosong | `Panel`, `EmptyRow` (`ui/panel`) |
+  | Tabel data (pagination, baris bisa diklik via `rowHref`/`onRowClick`) | `DataTable`, `Pager`, `usePagination` (`ui/data-table`) |
+  | Kotak cari | `SearchBox` (`ui/search-box`) |
+  | Lencana status berwarna (pemetaan status domain → `tone` oleh pemanggil) | `ToneBadge` (`ui/tone-badge`) |
+  | Tab | `Tabs` (`ui/tabs`) |
+  | Saklar tampilan/jenis data | `ViewSwitch` (`ui/view-switch`) |
+  | Dialog | `Modal` (`ui/modal`) |
+  | Loading / error + "Coba lagi" | `AsyncState`, `ErrorBox` (`ui/async-state`) |
+  | Kartu ringkasan angka | `StatGrid` (`ui/stat-grid`) |
+  | Membungkus halaman Tailwind/shadcn lama di dalam portal | `LegacyEmbed` (`ui/legacy-embed`) |
+
+- **Menambah komponen global**: komponen UI yang bisa dipakai lintas modul ditaruh di `src/components/ui/` (atau `layout/` bila berupa kerangka halaman), satu file per komponen, bukan di `src/app/<modul>/`. Isinya presentasional murni: data & aksi lewat props, tanpa mengimpor context/hook domain. Gaya tambahan masuk ke `layout/portal-base.css`/`portal-extra.css` dengan awalan `.qms`. Komponen terikat domain (mis. `TaskTable`, `PortalDashboard`) tetap di `src/app/qms/` dan menyusun komponen global.
+- Halaman lama (mis. `src/app/supplier/page.tsx`) memakai `PageHeader`, `ContentCard`, `DrawerSection`, `DrawerFormRow`, `Drawer`, dan `components/data-grid`. Pertahankan pola itu saat memperbaiki halaman tersebut; jangan mencampur dua gaya dalam satu halaman.
 
 - **Ukuran seragam**: pakai ukuran bawaan (tinggi 36px). Jangan memberi `size="lg"`/`variant="lg"` atau menimpa tinggi, radius, dan font kontrol lewat `className`. Ikon di tombol `size-4`.
 - Gabungkan class dengan `cn` dari `@/lib/utils`. Tema terang saja (tanpa varian `dark:`).
-- State loading/error/kosong wajib ditangani (pakai `Loader2`, `ErrorNotice`, `EmptyState`).
+- State loading/error/kosong wajib ditangani (halaman portal: `AsyncState`, `ErrorBox`, `EmptyRow`; halaman lama: `Loader2`, `ErrorNotice`, `EmptyState`).
 - Fetch ke API: tangani `!res.ok` dan JSON kosong (`await res.json().catch(() => ({}))`).
 
 ### Aksesibilitas & UX

@@ -1,3 +1,4 @@
+import { isLeaderRole } from "@/lib/roles";
 import { NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import clientPromise, { getDbName } from '@/lib/mongodb'
@@ -166,7 +167,7 @@ export async function GET(
         return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
       }
     }
-  } else if (session.role === 'LEADER') {
+  } else if (isLeaderRole(session.role)) {
     const allowed = await getLeaderAllowedUserIds(db, session.userId)
     if (hasUserId) {
       if (!allowed.includes(ownerUserId)) {
@@ -234,7 +235,7 @@ export async function PUT(
         return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
       }
     }
-  } else if (session.role === 'LEADER') {
+  } else if (isLeaderRole(session.role)) {
     const allowed = await getLeaderAllowedUserIds(db, session.userId)
     if (hasUserId) {
       if (!allowed.includes(ownerUserId)) {
@@ -513,7 +514,7 @@ export async function DELETE(
         return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
       }
     }
-  } else if (session.role === 'LEADER') {
+  } else if (isLeaderRole(session.role)) {
     const allowed = await getLeaderAllowedUserIds(db, session.userId)
     if (hasUserId) {
       if (!allowed.includes(ownerUserId)) {
