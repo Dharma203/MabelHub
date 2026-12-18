@@ -12,7 +12,7 @@ export default function EprocInboxPage() {
       tipe="request"
       approvalColumns
       kicker="Workspace"
-      title="E-Procurement Inbox"
+      title="Quotation Inbox"
       detailBase="/qms/leader/eproc-inbox"
       filter={isOpen}
       empty="Tidak ada e-procurement yang baru masuk atau masih drafting."

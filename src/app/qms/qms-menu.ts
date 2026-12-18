@@ -106,7 +106,7 @@ const LEADER_WORKSPACE: QmsMenuGroup = {
   ...DASHBOARD,
   items: [
     ...DASHBOARD.items,
-    { label: "E-Procurement Inbox", href: "/qms/leader/eproc-inbox", title: "E-Procurement Inbox", icon: I.request },
+    { label: "Quotation Inbox", href: "/qms/leader/eproc-inbox", title: "Quotation Inbox", icon: I.request },
     { label: "SPH Mandiri Inbox", href: "/qms/leader/sph-mandiri-inbox", title: "SPH Mandiri Inbox", icon: I.proposal },
   ],
 };
