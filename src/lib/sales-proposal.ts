@@ -7,7 +7,7 @@ import { catalogPhotoUrl } from "@/lib/katalog-photos";
 import { QUOTATION_COMPANIES, type QuotationCompany, type QuotationItem, type QuotationLine } from "@/lib/quotation";
 import type { Role } from "@/lib/roles";
 
-export const PROPOSAL_ROLES: readonly Role[] = ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "LEADER", "SALES"];
+export const PROPOSAL_ROLES: readonly Role[] = ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "LEADER_SALES", "LEADER_SPECIALIST", "SALES"];
 
 /** Dokumen eproc_requests yang lahir dari halaman usulan; tidak masuk antrean Admin. */
 export const SALES_PROPOSAL_SOURCE = "SALES_PROPOSAL";
@@ -481,7 +481,7 @@ export function abbreviateEntity(entity: string): string {
   return take.map((n, i) => words[i].slice(0, n)).join("").toUpperCase();
 }
 
-const codeOf = (code: string | undefined, fallbackName: string) => {
+export const codeOf = (code: string | undefined, fallbackName: string) => {
   const clean = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
   return clean(code ?? "") || clean(fallbackName).slice(0, 3) || "NA";
 };

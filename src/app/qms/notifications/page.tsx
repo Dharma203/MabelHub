@@ -64,7 +64,7 @@ export default function NotificationsPage() {
       refreshUnread();
     }
     // Notifikasi lama belum menyimpan requestId; ambil dari teksnya.
-    const requestId = n.requestId ?? /REQ-[\w-]+/.exec(`${n.title} ${n.message}`)?.[0];
+    const requestId = n.requestId ?? /\d{3,}-[A-Z0-9]+-\d{8}-[A-Z]{2,4}/.exec(`${n.title} ${n.message}`)?.[0];
     const kind = n.kind ?? (n.title?.includes("Usulan Sales") ? "proposal" : "request");
     const href = requestId ? notificationHref(portalOf(user?.role), { requestId, kind }) : n.link;
     if (href) router.push(href);

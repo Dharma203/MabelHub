@@ -330,7 +330,7 @@ describe('TrackingSatuanKerja', () => {
 
   it('allows LEADER access', async () => {
     setupFetchMock()
-    renderWithSession('LEADER')
+    renderWithSession('LEADER_SPECIALIST')
 
     await waitFor(() => {
       expect(screen.getAllByText('Dinas Kesehatan').length).toBeGreaterThanOrEqual(1)

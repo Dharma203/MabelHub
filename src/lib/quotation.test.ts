@@ -113,8 +113,8 @@ describe("requestSalesOf", () => {
   });
 
   it("Leader yang membuat untuk dirinya sendiri menjadi penanda tangan", () => {
-    const leader = { userId: "arie", fullName: "Arie Fajar", role: "LEADER" };
-    expect(requestSalesOf({ requestor: "Arie Fajar", createdBy: leader, assignedTo: leader })).toEqual({ userId: "arie", name: "Arie Fajar", role: "LEADER" });
+    const leader = { userId: "arie", fullName: "Arie Fajar", role: "LEADER_SPECIALIST" };
+    expect(requestSalesOf({ requestor: "Arie Fajar", createdBy: leader, assignedTo: leader })).toEqual({ userId: "arie", name: "Arie Fajar", role: "LEADER_SPECIALIST" });
   });
 
   it("tanpa penerima tugas memakai pembuat; tanpa requestor memakai nama akun", () => {

@@ -305,7 +305,7 @@ describe('PlanActivityPage', () => {
 
   it('allows LEADER role access without redirecting', async () => {
     setupFetchMock()
-    renderWithSession('LEADER')
+    renderWithSession('LEADER_SPECIALIST')
 
     await waitFor(() => {
       expect(screen.getByText('PLAN ACTIVITY')).toBeInTheDocument()

@@ -122,3 +122,16 @@ describe("supplierKategoriFor", () => {
     expect(supplierKategoriFor("")).toBe("");
   });
 });
+
+describe("Tahun TOP", () => {
+  const base = { perusahaan: "PT A", name: "V", tahun: "2025", is_top: "Ya" };
+  it("harus 4 digit angka bila vendor sudah TOP", () => {
+    expect(normalizeSupplierInput({ ...base, tahun_top: "20x4" }).errors).toContain("Tahun TOP harus berupa angka 4 digit");
+    expect(normalizeSupplierInput({ ...base, tahun_top: "24" }).errors).toHaveLength(1);
+    expect(normalizeSupplierInput({ ...base, tahun_top: "2024" }).errors).toEqual([]);
+    expect(normalizeSupplierInput({ ...base, tahun_top: "" }).errors).toEqual([]);
+  });
+  it("diabaikan bila belum TOP", () => {
+    expect(normalizeSupplierInput({ ...base, is_top: "Tidak", tahun_top: "abc" })).toMatchObject({ errors: [], fields: { tahun_top: null } });
+  });
+});

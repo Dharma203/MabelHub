@@ -249,7 +249,7 @@ export default function EditVisitModal({
 
   if (!isOpen) return null
   const isOwner = ownerId === currentUserId
-  const isPrivileged = ['ADMIN', 'SUPERADMIN', 'LEADER'].includes(
+  const isPrivileged = ['ADMIN', 'SUPERADMIN', 'LEADER_SALES', 'LEADER_SPECIALIST'].includes(
     currentUserRole ?? '',
   )
 

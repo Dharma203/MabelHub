@@ -13,7 +13,7 @@ import { partialItemState, slaRemaining, type QmsTask, type TaskStatus } from "@
 
 import { useQms } from "./qms-context";
 
-const STATUS_TONE: Record<TaskStatus, BadgeTone> = {
+export const STATUS_TONE: Record<TaskStatus, BadgeTone> = {
   "Masuk": "todo",
   "Drafting": "progress",
   Hold: "pending",
@@ -21,7 +21,7 @@ const STATUS_TONE: Record<TaskStatus, BadgeTone> = {
   Cancel: "cancelled",
 };
 
-export const taskHref = (t: QmsTask) => `/qms/my-tasks/${encodeURIComponent(t.key)}`;
+export const taskHref = (t: QmsTask) => `/qms/new-task/${encodeURIComponent(t.key)}`;
 
 /** Partial item: ceklis hijau = ada barang yang realisasinya kurang dari pengajuan; X merah = semua sesuai pengajuan. */
 export function PartialItemMark({ items }: { items: { qty?: number | string; realisasiPengajuan?: number | string }[] }) {
@@ -41,13 +41,16 @@ export function PartialItemMark({ items }: { items: { qty?: number | string; rea
   );
 }
 
+/** Warna bar progres mengikuti persentase: merah rendah, kuning sedang, biru tinggi, hijau hanya saat 100%. */
+export const pctTone = (pct: number) => (pct < 34 ? "#dc5a5a" : pct < 67 ? "#e3a021" : pct < 100 ? "#3b6fd4" : "#19a974");
+
 /** Progres barang Done: per barang (bukan per kategori), dengan bar dan persentase. */
 export function ItemDoneBar({ items }: { items: { statusBarangAdmin?: string }[] }) {
   const done = items.filter((it) => it.statusBarangAdmin?.toLowerCase() === "done").length;
   const pct = items.length ? Math.round((done / items.length) * 100) : 0;
   return (
     <div style={{ minWidth: 120 }}>
-      <div className="bar" aria-label={`${pct} persen barang done`}><span style={{ width: `${pct}%` }} /></div>
+      <div className="bar" aria-label={`${pct} persen barang done`}><span style={{ width: `${pct}%`, background: pctTone(pct) }} /></div>
       <small>{done}/{items.length} done · {pct}%</small>
     </div>
   );

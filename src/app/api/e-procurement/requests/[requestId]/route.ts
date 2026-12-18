@@ -1,3 +1,5 @@
+import { ledBy } from "@/lib/team-leader";
+import { isLeaderRole } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { eprocAdminIds, notifyQms, notifyRequestParties } from "@/lib/qms-notifications";
@@ -100,7 +102,7 @@ function canAccess(session: any, doc: EProcDoc) {
 }
 
 async function getLeaderAllowedUserIds(db: any, leaderId: string) {
-  const team = await db.collection("teams").findOne({ leaderId });
+  const team = await db.collection("teams").findOne(ledBy(leaderId));
   const ids = [leaderId, ...(team?.memberIds ?? [])];
   return Array.from(new Set(ids));
 }
@@ -301,7 +303,7 @@ export async function PUT(
   let assignedTo = existing.assignedTo;
 
   if (assignedToUserIdRaw) {
-    if (auth.session.role === "LEADER") {
+    if (isLeaderRole(auth.session.role)) {
       const allowed = await getLeaderAllowedUserIds(db, auth.session.userId);
       if (!allowed.includes(assignedToUserIdRaw)) {
         return NextResponse.json(
@@ -319,7 +321,7 @@ export async function PUT(
             { error: "Target user tidak ditemukan" },
             { status: 404 },
           );
-        if (u.role !== "SALES" && u.role !== "LEADER") {
+        if (u.role !== "SALES" && !isLeaderRole(u.role)) {
           return NextResponse.json(
             {
               error: `FORBIDDEN: ${auth.session.role} hanya boleh assign ke SALES/LEADER`,
@@ -413,6 +415,14 @@ export async function PUT(
           itemChanges.push(
             `Pagu (${oItem.paguPerItem} -> ${nItem.paguPerItem})`,
           );
+        for (const [key, label] of [
+          ["spesifikasi", "Spesifikasi"],
+          ["klpd", "KLPD"],
+          ["linkInaproc", "Link Inaproc"],
+          ["linkEcom", "Link E-Commerce"],
+        ] as const) {
+          if ((oItem[key] ?? "") !== (nItem[key] ?? "")) itemChanges.push(`${label} diubah`);
+        }
 
         if (itemChanges.length > 0) {
           historyDetails.push(
@@ -435,6 +445,9 @@ export async function PUT(
     : null;
   if (photos && !photos.ok) {
     return NextResponse.json({ error: photos.error }, { status: 400 });
+  }
+  if (photos && JSON.stringify(photos.brandPhotoKeys ?? {}) !== JSON.stringify(existing.brandPhotoKeys ?? {})) {
+    historyDetails.push("Foto produk diperbarui");
   }
   const updateDoc: any = {
     $set: {
@@ -491,7 +504,7 @@ export async function PUT(
   // Notifikasi untuk revisi (jika ada perubahan)
   if (historyDetails.length > 0) {
     try {
-      await notifyQms(db, await eprocAdminIds(db), {
+      await notifyQms(db, (await eprocAdminIds(db)).filter((id) => id !== auth.session.userId), {
         title: `Revisi Request E-Procurement (${rid})`,
         message: `Ada revisi pada request e-procurement dari ${updated.requestor || "User"}. ${historyDetails.length} perubahan dicatat.`,
         link: "/qms/inbox",

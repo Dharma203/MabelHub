@@ -1,5 +1,6 @@
 'use client'
 
+import { isLeaderRole } from "@/lib/roles";
 import {
   Building2,
   LucideCopyCheck,
@@ -120,7 +121,7 @@ export default function TrackingSatuanKerja() {
       const ok =
         user.role === 'SUPERADMIN' ||
         user.role === 'ADMIN' ||
-        user.role === 'LEADER' ||
+        isLeaderRole(user.role) ||
         user.role === 'SALES' ||
         user.role === 'ADMIN_SALES'
       if (!ok) router.replace('/')

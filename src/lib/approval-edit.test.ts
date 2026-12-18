@@ -45,8 +45,8 @@ describe("isian teks di edit approval", () => {
 });
 
 describe("status akhir approval QMS", () => {
-  it("menerima RILIS SPH, REVISI, CANCEL, HOLD dan nilai lama; menolak yang lain", () => {
-    for (const s of ["RILIS SPH", "REVISI", "CANCEL", "HOLD"]) {
+  it("menerima RILIS SPH, PARTIAL SPH, REVISI, CANCEL, HOLD dan nilai lama; menolak yang lain", () => {
+    for (const s of ["RILIS SPH", "PARTIAL SPH", "REVISI", "CANCEL", "HOLD"]) {
       expect(parseApprovalEdit({ statusAkhir: s }).ok).toBe(true);
     }
     expect(parseApprovalEdit({ statusAkhir: "Rilis Kontrak" }).ok).toBe(true);
@@ -89,5 +89,14 @@ describe("edit usulan sales di approval", () => {
     expect(kind({ offers: [], statuses: [{ id: "a", statusStok: "Indent", indentHari: "" }] })).toMatch(/indent/i);
     expect(kind({ offers: [], statuses: [{ id: "a", statusStok: "Entah" }] })).toMatch(/status/i);
     expect(kind({ offers: [] })).toBe("Tidak ada perubahan");
+  });
+});
+
+describe("status approval per barang", () => {
+  const item = (statusApprovalItem: string) => parseApprovalEdit({ item: { id: "i1", statusApprovalItem } });
+
+  it("menerima Approve, Revisi, Hold, Cancel dan kosong; menolak yang lain", () => {
+    for (const s of ["Approve", "Revisi", "Hold", "Cancel", ""]) expect(item(s).ok).toBe(true);
+    expect(item("Done").ok).toBe(false);
   });
 });

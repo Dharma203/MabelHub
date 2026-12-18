@@ -36,7 +36,7 @@ beforeEach(() => {
     users: [
       { _id: ADMIN_ID, role: "SUPERADMIN", username: "root", fullName: "Root", isActive: true, passwordHash: "x" },
       { _id: SALES_ID, role: "SALES", username: "sales", fullName: "Sales Satu", isActive: true, passwordHash: "x" },
-      { _id: LEADER_ID, role: "LEADER", username: "leader", fullName: "Leader Satu", isActive: true, passwordHash: "x" },
+      { _id: LEADER_ID, role: "LEADER_SPECIALIST", username: "leader", fullName: "Leader Satu", isActive: true, passwordHash: "x" },
       { _id: OFF_ID, role: "SALES", username: "off", fullName: "Nonaktif", isActive: false, passwordHash: "x" },
       { _id: SA2_ID, role: "SUPERADMIN", username: "root2", fullName: "Root Dua", isActive: true, passwordHash: "x" },
     ],

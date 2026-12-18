@@ -1,5 +1,6 @@
 'use client'
 
+import { isLeaderRole } from "@/lib/roles";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
@@ -661,7 +662,7 @@ export default function PlanActivityPage() {
     if (!sessionLoading && user) {
       const ok =
         user.role === 'SALES' ||
-        user.role === 'LEADER' ||
+        isLeaderRole(user.role) ||
         user.role === 'ADMIN' ||
         user.role === 'SUPERADMIN' ||
         user.role === 'ADMIN_SALES'

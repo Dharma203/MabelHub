@@ -1,3 +1,4 @@
+import { isLeaderRole } from "@/lib/roles";
 import { ObjectId, type Db } from 'mongodb'
 import { flexParseDateExpr } from '@/lib/flex-date-expr'
 import { getLeaderAllowedUserIds } from '@/lib/visit-auth'
@@ -11,7 +12,7 @@ type Visit = {
 type AlertSeverity = 'warning' | 'danger' | 'critical'
 
 /** Set of roles that are tracked by missing-phone alerts */
-const TRACKED_ROLES = new Set(['SALES', 'LEADER'])
+const TRACKED_ROLES = new Set(['SALES', 'LEADER_SALES', 'LEADER_SPECIALIST'])
 
 export function isPhoneFilled(value: unknown): boolean {
   if (value == null) return false
@@ -363,7 +364,7 @@ export async function canManageMissingPhoneAlert(
   alertUserId: string,
 ) {
   if (role === 'SUPERADMIN') return true
-  if (role !== 'LEADER') return false
+  if (!isLeaderRole(role)) return false
   const allowed = await getLeaderAllowedUserIds(db, userId)
   return allowed.includes(alertUserId)
 }

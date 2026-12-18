@@ -1,3 +1,5 @@
+import { ledBy } from "@/lib/team-leader";
+import { isLeaderRole } from "@/lib/roles";
 import { ObjectId, type Db } from "mongodb";
 
 import { notifyQms, teamLeaderIds } from "@/lib/qms-notifications";
@@ -77,10 +79,10 @@ async function findUser(db: Db, userId: string): Promise<UserLite | null> {
 export async function listSalesOptions(db: Db, session: Session): Promise<SalesOption[]> {
   let filter: Record<string, unknown>;
   if (ANY_SALES.includes(session.role)) {
-    filter = { $or: [{ role: { $in: ["SALES", "LEADER"] } }, { _id: new ObjectId(session.userId) }] };
+    filter = { $or: [{ role: { $in: ["SALES", "LEADER_SALES", "LEADER_SPECIALIST"] } }, { _id: new ObjectId(session.userId) }] };
   } else {
     const team =
-      session.role === "LEADER" ? await db.collection("teams").findOne({ leaderId: session.userId }) : null;
+      isLeaderRole(session.role) ? await db.collection("teams").findOne(ledBy(session.userId)) : null;
     const ids = [session.userId, ...((team?.memberIds as string[] | undefined) ?? [])];
     filter = { _id: { $in: ids.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) } };
   }

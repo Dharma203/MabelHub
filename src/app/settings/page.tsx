@@ -1,5 +1,6 @@
 "use client";
 
+import { hasSuperView } from "@/lib/roles";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Send, ShieldAlert } from "lucide-react";
 import { Switch } from "radix-ui";
@@ -29,7 +30,7 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Permintaan 
 
 export default function SettingsPage() {
   const { user, loading: sessionLoading } = useSession();
-  const allowed = user?.role === "SUPERADMIN";
+  const allowed = hasSuperView(user?.role);
 
   const [settings, setSettings] = useState<EmailSettings | null>(null);
   const [loadError, setLoadError] = useState("");

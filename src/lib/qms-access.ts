@@ -1,11 +1,11 @@
-import type { Role } from '@/lib/roles'
+import { isLeaderRole, type Role } from '@/lib/roles'
 
 /** Portal QMS yang dilihat tiap role; menu dan halamannya berbeda per portal. */
 export type QmsPortal = 'specialist' | 'sales' | 'leader'
 
 export function portalOf(role: Role | undefined | null): QmsPortal {
   if (role === 'SALES') return 'sales'
-  if (role === 'LEADER') return 'leader'
+  if (isLeaderRole(role)) return 'leader'
   return 'specialist'
 }
 
@@ -24,7 +24,7 @@ export function canAccessQmsPath(
   pathname: string,
 ): boolean {
   if (!role) return false
-  if (role === 'SUPERADMIN') return true
+  if (role === 'SUPERADMIN' || role === 'LEADER_SALES') return true
   if (SHARED_PATHS.some((p) => isUnder(pathname, p))) return true
   const inSales = isUnder(pathname, SALES_PREFIX)
   const inLeader = isUnder(pathname, LEADER_PREFIX)

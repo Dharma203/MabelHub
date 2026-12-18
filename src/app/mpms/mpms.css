@@ -39,9 +39,3 @@
   font-size: 15px;
   overflow-wrap: anywhere;
 }
-/* Aturan ciut portal menyembunyikan span terakhir, yang pada menu berlencana adalah lencananya. */
-@media (min-width: 821px) {
-  .qms.collapsed .nav-item > span:nth-child(2) {
-    display: none;
-  }
-}

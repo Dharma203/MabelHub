@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import React, { useEffect, useMemo, useState } from "react";
 
 import { useSession } from "@/components/session/SessionProvider";
@@ -131,7 +132,7 @@ export default function RekapitulasiResponsePage() {
       return;
     }
     // Leader hanya melihat: canEdit tetap khusus Superadmin dan Admin pengambil.
-    if (!isSuperAdmin && !isAdmin && user.role !== "LEADER") {
+    if (!isSuperAdmin && !isAdmin && !isLeaderRole(user.role)) {
       router.replace("/dashboard-request");
       return;
     }

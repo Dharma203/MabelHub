@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import { use, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/session/SessionProvider";
@@ -306,7 +307,7 @@ export default function ProdukDetailPage({
     }
   };
 
-  const isSalesOrLeader = user?.role === "SALES" || user?.role === "LEADER";
+  const isSalesOrLeader = user?.role === "SALES" || isLeaderRole(user?.role);
 
   const visibleDocs = docs.filter((d) => {
     if (isSalesOrLeader && d.isLocked) return false;

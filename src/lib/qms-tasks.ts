@@ -16,6 +16,7 @@ export type QmsRequestItem = {
   realisasiPengajuan?: number | string;
   hargaPenawaran?: number | string;
   statusBarangAdmin?: string;
+  statusApprovalItem?: string;
   tayangInaprocAdmin?: string;
   perusahaanAdminItem?: string;
   vendorAdminItem?: string;
@@ -102,6 +103,9 @@ export function toTaskStatus(raw: unknown): TaskStatus {
       return "Masuk";
   }
 }
+
+/** Status akhir REVISI dari Leader: task kembali ke Admin Specialist sampai status akhirnya diganti. */
+export const isRevisionTask = (t: { request: { statusAkhir?: string } }) => (t.request.statusAkhir ?? "").trim().toUpperCase() === "REVISI";
 
 /** Status task: hasil per barang (Done/Cancel) mengalahkan status klaim kategori. */
 export function taskStatusOf(items: QmsRequestItem[], rawCategoryStatus: unknown): TaskStatus {
@@ -300,17 +304,33 @@ export function buildAdminResponseBody(task: QmsTask, edits: Record<string, Item
   };
 }
 
+const isDone = (status?: string) => status?.toLowerCase() === "done";
+
+/** Barang berstatus Done wajib lengkap kecuali catatan dan foto produk; status lain bebas. Null bila lengkap. */
+export function doneError(it: Partial<QmsRequestItem>, requirePagu = false): string | null {
+  const blank = (v: unknown) => !String(v ?? "").trim();
+  const missing = [
+    blank(it.spesifikasi) && "Spesifikasi",
+    requirePagu && !(num(it.paguPerItem) > 0) && "Pagu per Item",
+    !(num(it.hargaTayang) > 0) && "Harga Tayang",
+    blank(it.perusahaanAdminItem) && "Perusahaan",
+    blank(it.linkInaproc) && "Link Inaproc",
+    blank(it.linkEcom) && "Link E-Commerce",
+    blank(it.tayangInaprocAdmin) && "Sudah Tayang di Inaproc",
+    blank(it.vendorAdminItem) && "Vendor / Supplier",
+    !(num(it.hargaPenawaran) > 0) && "Harga Penawaran",
+    !(num(it.realisasiPengajuan) > 0) && "Realisasi Pengajuan",
+  ].filter(Boolean);
+  return missing.length ? `Merek ${it.merek || it.subKategori || "produk"} perlu mengisi data ${missing.join(", ")}` : null;
+}
+
 /** Pesan galat (Indonesia) bila task belum layak disubmit; null bila lengkap. */
 export function submitError(items: QmsRequestItem[], edits: Record<string, ItemEdit>): string | null {
   for (const it of items) {
     const e = { ...it, ...(it.id ? edits[it.id] : {}) };
-    if (e.statusBarangAdmin?.toLowerCase() === "cancel") continue;
-    const name = it.subKategori || "produk";
-    if (!(num(e.hargaTayang) > 0)) return `Harga tayang untuk "${name}" wajib diisi`;
-    if (!(e.perusahaanAdminItem ?? "").trim()) return `Perusahaan untuk "${name}" wajib diisi`;
-    if (!(e.vendorAdminItem ?? "").trim()) return `Vendor / Supplier untuk "${name}" wajib diisi`;
-    if (!(num(e.realisasiPengajuan) > 0)) return `Realisasi Pengajuan (Qty) untuk "${name}" wajib diisi`;
-    if (!(num(e.hargaPenawaran) > 0)) return `Harga Penawaran untuk "${name}" wajib diisi`;
+    if (!isDone(e.statusBarangAdmin)) continue;
+    const err = doneError(e);
+    if (err) return err;
   }
   return null;
 }

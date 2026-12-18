@@ -63,7 +63,7 @@ export function buildNewRequestEmail(
   const total = rupiah(rows.reduce((sum, r) => sum + r.amount, 0));
   // open=1: halaman detail langsung membuka request, sama seperti tombol Open di daftar.
   const url = appUrl
-    ? `${appUrl.replace(/\/+$/, "")}/qms/my-tasks/${encodeURIComponent(request.requestId)}`
+    ? `${appUrl.replace(/\/+$/, "")}/qms/new-task/${encodeURIComponent(request.requestId)}`
     : "";
   const footer = "Email ini dikirim otomatis oleh Sistem E-Procurement MabelHub. Mohon tidak membalas email ini.";
 

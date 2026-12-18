@@ -3,7 +3,7 @@ import { canAccessQmsPath, portalOf } from './qms-access'
 describe('portalOf', () => {
   it('memetakan role ke portal', () => {
     expect(portalOf('SALES')).toBe('sales')
-    expect(portalOf('LEADER')).toBe('leader')
+    expect(portalOf('LEADER_SPECIALIST')).toBe('leader')
     expect(portalOf('ADMIN_SPECIALIST')).toBe('specialist')
     expect(portalOf('SUPERADMIN')).toBe('specialist')
     expect(portalOf(undefined)).toBe('specialist')
@@ -19,10 +19,10 @@ describe('canAccessQmsPath', () => {
   })
 
   it('leader: dashboard, halaman leader, dan Pengajuan', () => {
-    expect(canAccessQmsPath('LEADER', '/qms')).toBe(true)
-    expect(canAccessQmsPath('LEADER', '/qms/leader/approval-usulan')).toBe(true)
-    expect(canAccessQmsPath('LEADER', '/qms/sales/eproc')).toBe(true)
-    expect(canAccessQmsPath('LEADER', '/qms/my-tasks')).toBe(false)
+    expect(canAccessQmsPath('LEADER_SPECIALIST', '/qms')).toBe(true)
+    expect(canAccessQmsPath('LEADER_SPECIALIST', '/qms/leader/approval-usulan')).toBe(true)
+    expect(canAccessQmsPath('LEADER_SPECIALIST', '/qms/sales/eproc')).toBe(true)
+    expect(canAccessQmsPath('LEADER_SPECIALIST', '/qms/new-task')).toBe(false)
   })
 
   it('admin specialist tidak masuk portal sales/leader', () => {

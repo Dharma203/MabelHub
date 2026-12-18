@@ -18,7 +18,7 @@ export async function POST(
   { params }: { params: Promise<{ requestId: string }> },
 ) {
   // Leader menerbitkan surat dari halaman approval; hanya untuk request miliknya dan timnya.
-  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "LEADER"], "ADMIN/LEADER only");
+  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "LEADER_SPECIALIST"], "ADMIN/LEADER only");
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

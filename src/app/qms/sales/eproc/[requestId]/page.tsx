@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { EProcurementRequestForm } from "@/components/e-procurement/request-form";
@@ -12,6 +12,7 @@ export default function RequestDetailPage() {
   const params = useParams<{ requestId: string }>();
   const rid = decodeURIComponent(params.requestId ?? "");
   const [version, setVersion] = useState(0);
+  const startEditing = useSearchParams().get("edit") === "1";
 
   return (
     <>
@@ -19,7 +20,7 @@ export default function RequestDetailPage() {
         <Link className="secondary-button" href="/qms/sales/eproc">Kembali</Link>
       </div>
       <LegacyEmbed>
-        <EProcurementRequestForm embedded key={`${rid}-${version}`} detailId={rid} onSaved={() => setVersion((v) => v + 1)} />
+        <EProcurementRequestForm embedded key={`${rid}-${version}`} detailId={rid} startEditing={startEditing} onSaved={() => setVersion((v) => v + 1)} />
       </LegacyEmbed>
     </>
   );

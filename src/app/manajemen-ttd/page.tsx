@@ -1,5 +1,6 @@
 "use client";
 
+import { hasSuperView } from "@/lib/roles";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { PortalScope } from "@/components/layout/portal-scope";
@@ -33,7 +34,7 @@ const EMPTY: Form = { userId: "", perusahaan: "", file: null };
 /** Manajemen TTD: tanda tangan per user per perusahaan penerbit, dipakai di Preview dan Generate SPH. */
 export default function ManajemenTtdPage() {
   const { user, loading: sessionLoading } = useSession();
-  const authorized = user?.role === "SUPERADMIN";
+  const authorized = hasSuperView(user?.role);
 
   const [rows, setRows] = useState<Row[]>([]);
   const [users, setUsers] = useState<UserOption[]>([]);

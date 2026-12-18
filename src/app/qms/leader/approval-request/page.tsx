@@ -1,16 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { RequestListPanel } from "../../qms-portal-ui";
-
+/** Daftar approval dipecah jadi tiga menu; alamat lama membuka yang pertama. */
 export default function LeaderApprovalRequestPage() {
-  return (
-    <RequestListPanel
-      tipe="request"
-      approvalColumns
-      kicker="Approval"
-      title="Approval Request E-Procurement"
-      detailBase="/qms/leader/approval-request"
-      empty="Belum ada request untuk di-approve."
-    />
-  );
+  redirect("/qms/leader/approval-menunggu");
 }

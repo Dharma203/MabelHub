@@ -164,6 +164,7 @@ export async function PUT(
     let countProgress = 0;
     let countHold = 0;
     let countCancel = 0;
+    let countPartial = 0;
 
     for (const it of items) {
       const st = (it.statusBarangAdmin || "").toLowerCase();
@@ -171,6 +172,7 @@ export async function PUT(
       else if (st === "progress") countProgress++;
       else if (st === "hold") countHold++;
       else if (st === "cancel") countCancel++;
+      else if (st === "partial") countPartial++;
     }
 
     if (countProgress > 0) {
@@ -186,7 +188,7 @@ export async function PUT(
     } else if (countHold === total) {
       // ✅ Jika semuanya hold
       computedStatus = "Hold";
-    } else if (countDone > 0 || countHold > 0 || countCancel > 0) {
+    } else if (countDone > 0 || countHold > 0 || countCancel > 0 || countPartial > 0) {
       // fallback if there's a mix but no progress and not matching above
       computedStatus = "Proses";
     }
@@ -214,7 +216,10 @@ export async function PUT(
   for (const group of scopeGroups ?? Object.keys(existing.claims ?? {})) {
     const groupItems = taggedItems.filter((it: any) => it.kategori === group);
     const next = categoryStatusFromItems(groupItems, categoryStatus(existing.claims ?? {}, group as SpecialistCategory));
-    if (groupItems.length > 0 && next) setPayload[`claims.${group}.status`] = next;
+    if (groupItems.length > 0 && next) {
+      setPayload[`claims.${group}.status`] = next;
+      if (next !== categoryStatus(existing.claims ?? {}, group as SpecialistCategory)) setPayload[`claims.${group}.statusAt`] = now;
+    }
   }
 
   if (scopeGroups === null) {

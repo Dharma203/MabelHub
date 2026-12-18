@@ -26,8 +26,8 @@ type Parties = { createdBy?: { userId?: string; role?: string }; assignedTo?: { 
 export async function teamLeaderIds(db: Db, memberIds: Array<string | null | undefined>): Promise<string[]> {
   const ids = memberIds.filter((id): id is string => !!id);
   if (ids.length === 0) return [];
-  const teams = await db.collection("teams").find({ memberIds: { $in: ids } }, { projection: { leaderId: 1 } }).toArray();
-  return teams.map((t) => String(t.leaderId || "")).filter(Boolean);
+  const teams = await db.collection("teams").find({ memberIds: { $in: ids } }, { projection: { leaderId: 1, specialistLeaderId: 1 } }).toArray();
+  return teams.flatMap((t) => [t.leaderId, t.specialistLeaderId]).map((id) => String(id || "")).filter(Boolean);
 }
 
 /** Pihak terkait request: pembuat, penerima tugas (sales), dan leader timnya. */
@@ -37,9 +37,16 @@ export async function requestPartyIds(db: Db, doc: object): Promise<string[]> {
   return [...new Set([...owners, ...(await teamLeaderIds(db, owners))])];
 }
 
-/** Beri tahu pihak terkait request, kecuali pelakunya sendiri. */
+/** Admin Specialist yang sudah mengambil kategori request (klaim) atau memimpin pengerjaannya. */
+export function claimantIds(doc: object): string[] {
+  const { claims, takenByAdminId } = doc as { claims?: Record<string, { userId?: string } | undefined>; takenByAdminId?: string | null };
+  const ids = [...Object.values(claims ?? {}).map((c) => c?.userId), takenByAdminId];
+  return [...new Set(ids.filter((id): id is string => !!id))];
+}
+
+/** Beri tahu pihak terkait request (termasuk Admin Specialist yang mengerjakannya), kecuali pelakunya sendiri. */
 export async function notifyRequestParties(db: Db, doc: object, actorId: string | undefined, n: Omit<QmsNotification, "kind"> & { kind?: QmsNotification["kind"] }) {
-  const ids = (await requestPartyIds(db, doc)).filter((id) => id !== actorId);
+  const ids = [...new Set([...(await requestPartyIds(db, doc)), ...claimantIds(doc)])].filter((id) => id !== actorId);
   await notifyQms(db, ids, { kind: "request", ...n });
 }
 
@@ -69,5 +76,5 @@ export function notificationHref(
   const proposal = n.kind === "proposal";
   if (portal === "sales") return proposal ? `/qms/sales/usulan/${id}` : `/qms/sales/eproc/${id}`;
   if (portal === "leader") return proposal ? `/qms/leader/approval-usulan/${id}` : `/qms/leader/approval-request/${id}`;
-  return proposal ? null : `/qms/my-tasks/${id}`;
+  return proposal ? null : `/qms/new-task/${id}`;
 }

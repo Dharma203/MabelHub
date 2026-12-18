@@ -11,7 +11,7 @@ describe('menu master sidebar', () => {
   })
 
   it('menu QMS paling atas untuk role yang punya portal QMS', () => {
-    for (const role of ['SUPERADMIN', 'ADMIN_SPECIALIST', 'LEADER', 'SALES'] as const) {
+    for (const role of ['SUPERADMIN', 'ADMIN_SPECIALIST', 'LEADER_SPECIALIST', 'SALES'] as const) {
       const first = getMenuByRole(role)[0]
       expect(first.title).toBe('QMS')
       expect(first.items.map((i) => i.href)).toEqual(['/qms'])
@@ -82,8 +82,8 @@ describe('menu master sidebar', () => {
 
     expect(hrefs('ADMIN_PROCUREMENT')).toEqual(['/mpms'])
     expect(hrefs('SUPERADMIN')).toContain('/mpms')
-    expect(hrefs('LEADER')).toContain('/mpms/persetujuan')
-    expect(hrefs('LEADER')).not.toContain('/mpms')
+    expect(hrefs('LEADER_SPECIALIST')).toContain('/mpms/persetujuan')
+    expect(hrefs('LEADER_SPECIALIST')).not.toContain('/mpms')
     expect(hrefs('ADMIN_SPECIALIST')).not.toContain('/mpms')
   })
 

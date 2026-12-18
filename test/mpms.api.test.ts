@@ -88,7 +88,7 @@ const list = async () => (await GET(new Request("http://localhost/api/mpms"))).j
 const stored = () => fake.data.procurements[0];
 
 describe("hak akses /api/mpms", () => {
-  it.each(["ADMIN_SPECIALIST", "PURCHASING", "ADMIN_SALES", "SALES", "LEADER", "LEADER_PROJECT", "ADMIN"])(
+  it.each(["ADMIN_SPECIALIST", "PURCHASING", "ADMIN_SALES", "SALES", "LEADER_SPECIALIST", "LEADER_PROJECT", "ADMIN"])(
     "menolak %s membaca dan menulis field komersial",
     async (other) => {
       role = other;
@@ -291,7 +291,7 @@ describe("persetujuan Leader", () => {
   });
 
   it("membatasi Leader pada request miliknya dan timnya", async () => {
-    const ref = await submitted("LEADER");
+    const ref = await submitted("LEADER_SPECIALIST");
     expect((await (await queue()).json()).pr).toEqual([]);
     expect((await decide({ type: "pr", ref: ref.pr, decision: "APPROVED" })).status).toBe(403);
 
@@ -334,7 +334,7 @@ describe("persetujuan SPH oleh Leader", () => {
   });
 
   it("membatasi Leader pada request timnya", async () => {
-    role = "LEADER";
+    role = "LEADER_SPECIALIST";
     expect((await approve(NEW_SPH)).status).toBe(403);
     fake.data.eproc_requests[1].createdBy = { userId: "u1" };
     const queue = await (await GET_APPROVALS(new Request("http://localhost/api/mpms/approvals"))).json();

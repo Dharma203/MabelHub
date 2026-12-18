@@ -3,7 +3,7 @@ import type { Role } from "@/lib/roles";
 import { STOCK_STATUSES, type PriceMode, type StockStatus } from "@/lib/sales-proposal";
 
 /** Leader hanya menjangkau request miliknya dan timnya (canViewRequest / ownerFilter). */
-export const APPROVAL_ROLES: Role[] = ["SUPERADMIN", "ADMIN", "LEADER"];
+export const APPROVAL_ROLES: Role[] = ["SUPERADMIN", "ADMIN", "LEADER_SPECIALIST"];
 
 const NUMBER_FIELDS = {
   paguPerItem: "Pagu per item",
@@ -17,6 +17,9 @@ const MAX_TERM_LENGTH = 500;
 
 type NumberField = keyof typeof NUMBER_FIELDS;
 
+/** Penilaian leader per barang di tab Product Details. */
+export const ITEM_APPROVAL_STATUSES = ["Approve", "Revisi", "Hold", "Cancel"] as const;
+
 /** Isian teks/pilihan yang boleh dikoreksi leader. Opsional: klien yang tidak mengirimnya tidak menghapus nilainya. */
 const TEXT_FIELDS = {
   spesifikasi: { label: "Spesifikasi", max: 5000 },
@@ -25,7 +28,8 @@ const TEXT_FIELDS = {
   linkInaproc: { label: "Link Inaproc", max: 2000, url: true },
   linkEcom: { label: "Link E-Commerce", max: 2000, url: true },
   tayangInaprocAdmin: { label: "Tayang Inaproc", max: 10, options: ["", "Ya", "Tidak"] },
-  statusBarangAdmin: { label: "Status barang", max: 10, options: ["Todo", "Progress", "Hold", "Cancel", "Done"] },
+  statusBarangAdmin: { label: "Status barang", max: 10, options: ["Todo", "Progress", "Hold", "Cancel", "Partial", "Done"] },
+  statusApprovalItem: { label: "Status approval", max: 10, options: ["", ...ITEM_APPROVAL_STATUSES] },
 } as const;
 
 export type TextField = keyof typeof TEXT_FIELDS;
@@ -46,11 +50,12 @@ export type ApprovalEdit =
   | { kind: "final"; statusAkhir: string };
 
 /** Pilihan Status Akhir di halaman approval QMS. */
-export const QMS_FINAL_STATUSES = ["RILIS SPH", "REVISI", "CANCEL", "HOLD"] as const;
+export const QMS_FINAL_STATUSES = ["RILIS SPH", "PARTIAL SPH", "REVISI", "CANCEL", "HOLD"] as const;
 
 /** Usulan sales tidak lewat Admin Specialist, jadi status usulannya mengikuti status akhir dari Leader. */
 export const PROPOSAL_STATUS_BY_FINAL: Record<string, string> = {
   "RILIS SPH": "Done",
+  "PARTIAL SPH": "Done",
   REVISI: "Revisi",
   CANCEL: "Cancel",
   HOLD: "Hold",

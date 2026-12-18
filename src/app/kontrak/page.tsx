@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import { useEffect, useState, useMemo, useRef, Fragment, Suspense } from "react";
 import { useSession } from "@/components/session/SessionProvider";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -1018,7 +1019,7 @@ function KontrakPageContent() {
 
         const users = usersJson.data || [];
         setMarketingUsers(
-          users.filter((u: any) => u.role === "SALES" || u.role === "LEADER" || u.role === "SUPERADMIN")
+          users.filter((u: any) => u.role === "SALES" || isLeaderRole(u.role) || u.role === "SUPERADMIN")
         );
         setAdminUsers(users.filter((u: any) => u.role === "ADMIN" || u.role === "SUPERADMIN"));
         setPerusahaanList(paramsJson.data?.perusahaan || []);

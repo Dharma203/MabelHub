@@ -48,7 +48,7 @@ beforeEach(() => {
     users: [
       { _id: SALES, fullName: "Hary", role: "SALES", salesCode: "HRY" },
       { _id: OTHER, fullName: "Sinta", role: "SALES" },
-      { _id: LEADER, fullName: "Arie", role: "LEADER", salesCode: "AR" },
+      { _id: LEADER, fullName: "Arie", role: "LEADER_SPECIALIST", salesCode: "AR" },
       { _id: ADMIN, fullName: "Admin", role: "ADMIN" },
     ],
     teams: [{ leaderId: LEADER, memberIds: [SALES] }],
@@ -156,7 +156,7 @@ describe("/api/e-procurement/proposals/[requestId]", () => {
   });
 
   it("Leader bisa membuka request anggota timnya", async () => {
-    session = { userId: LEADER, role: "LEADER", username: "arie", fullName: "Arie" };
+    session = { userId: LEADER, role: "LEADER_SPECIALIST", username: "arie", fullName: "Arie" };
     expect((await getDetail(request("GET"), context("REQ-1"))).status).toBe(200);
   });
 

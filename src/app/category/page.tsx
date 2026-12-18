@@ -1,5 +1,6 @@
 "use client";
 
+import { hasSuperView } from "@/lib/roles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -193,7 +194,7 @@ export default function CategoryPage() {
       router.replace("/");
       return;
     }
-    if (user.role !== "SUPERADMIN") router.replace("/dashboard");
+    if (!hasSuperView(user.role)) router.replace("/dashboard");
   }, [sessionLoading, user, router]);
 
   const load = useCallback(async (keepError = false) => {
@@ -226,7 +227,7 @@ export default function CategoryPage() {
   const reload = useCallback(() => load(true), [load]);
 
   useEffect(() => {
-    if (user?.role === "SUPERADMIN") void load();
+    if (hasSuperView(user?.role)) void load();
   }, [user, load]);
 
   /** Semua sub kategori: yang sudah dipetakan plus daftar di Parameter. */

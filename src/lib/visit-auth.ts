@@ -1,8 +1,10 @@
+import { ledBy } from "@/lib/team-leader";
+import { isLeaderRole } from "@/lib/roles";
 import { type SessionPayload } from './jwt'
 import { ObjectId } from 'mongodb'
 
 export async function getLeaderAllowedUserIds(db: any, leaderId: string) {
-  const team = await db.collection('teams').findOne({ leaderId })
+  const team = await db.collection('teams').findOne(ledBy(leaderId))
   const ids = [leaderId, ...(team?.memberIds ?? [])]
   return Array.from(new Set(ids)) as string[]
 }
@@ -74,7 +76,7 @@ export async function getVisitAuthMatch(
 
   if (session.role === 'SALES') {
     applyOwnerFilter(ownerFilter(session.userId, session.fullName || null))
-  } else if (session.role === 'LEADER') {
+  } else if (isLeaderRole(session.role)) {
     const allowed = await getLeaderAllowedUserIds(db, session.userId)
 
     if (assignedTo) {

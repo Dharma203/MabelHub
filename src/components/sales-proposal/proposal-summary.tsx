@@ -50,10 +50,13 @@ export function ProposalSummary({
   requestId,
   proposal,
   onSaved,
+  hidePreview = false,
 }: {
   requestId: string;
   proposal: SalesProposal;
   onSaved?: (proposal: SalesProposal) => void;
+  /** Tombol PDF dipindah ke header halaman pemanggil. */
+  hidePreview?: boolean;
 }) {
   const [showPreview, setShowPreview] = useState(false);
   const [edit, setEdit] = useState<Edit | null>(null);
@@ -117,7 +120,7 @@ export function ProposalSummary({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
         <h2 className="text-sm font-extrabold tracking-tight text-slate-900">Usulan Sales</h2>
         <div className="flex flex-wrap gap-2">
-          <Button
+          {hidePreview ? null : <Button
             type="button"
             variant="outline"
             onClick={() => setShowPreview(true)}
@@ -126,7 +129,7 @@ export function ProposalSummary({
           >
             <FileText className="size-4" aria-hidden />
             Lihat PDF Usulan
-          </Button>
+          </Button>}
           {!onSaved ? null : edit === null ? (
             <Button
               type="button"

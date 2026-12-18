@@ -17,7 +17,7 @@ export async function GET(
   { params }: { params: Promise<{ requestId: string }> },
 ) {
   // Leader membuka detail dari halaman approval; canViewRequest membatasinya ke timnya.
-  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "ADMIN_SPECIALIST", "LEADER"]);
+  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "ADMIN_SPECIALIST", "LEADER_SALES", "LEADER_SPECIALIST"]);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

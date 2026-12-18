@@ -28,6 +28,7 @@ export type RequestRow = {
   deadlineUsulan?: string | null;
   statusUsulan?: string | null;
   statusAkhir?: string | null;
+  categoryStatuses?: Record<string, string>;
   items?: { qty?: number | string; statusBarangAdmin?: string; realisasiPengajuan?: number | string }[];
   usulanSales?: SalesProposal;
 };
@@ -96,6 +97,11 @@ export function useProposalRows() {
   );
 }
 
+function EditAction({ href }: { href: string | null }) {
+  if (!href) return <button type="button" className="secondary-button" disabled title="Request sudah diambil admin, tidak bisa diubah">Edit</button>;
+  return <Link className="secondary-button" href={href}>Edit</Link>;
+}
+
 export function LoadState({ state, children }: { state: Loaded<unknown>; children: React.ReactNode }) {
   return <AsyncState loading={state.loading} error={state.error} onRetry={state.reload}>{children}</AsyncState>;
 }
@@ -131,6 +137,10 @@ export function RequestListPanel({
   empty,
   actions,
   approvalColumns,
+  viewHref,
+  editHref,
+  filter,
+  hideStatus,
 }: {
   tipe: "request" | "usulan";
   kicker: string;
@@ -141,15 +151,26 @@ export function RequestListPanel({
   actions?: React.ReactNode;
   /** Halaman approval request: "Status Usulan", "Status Akhir", dan "Partial Item". */
   approvalColumns?: boolean;
+  /** Tujuan klik baris/nomor request; bawaannya `${detailBase}/${id}`. */
+  viewHref?: (r: RequestRow) => string;
+  /** Menambah kolom Actions berisi tombol Edit; null = request tidak bisa diedit. */
+  editHref?: (r: RequestRow) => string | null;
+  /** Hanya baris yang lolos filter yang ditampilkan. */
+  filter?: (r: RequestRow) => boolean;
+  hideStatus?: boolean;
 }) {
   const state = useRequestRows(tipe);
+  const hrefOf = viewHref ?? (detailBase ? (r: RequestRow) => `${detailBase}/${encodeURIComponent(r.requestId)}` : undefined);
   const [q, setQ] = useState("");
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    if (!needle) return state.rows;
-    return state.rows.filter((r) =>
+    const base = filter ? state.rows.filter(filter) : state.rows;
+    if (!needle) return base;
+    return base.filter((r) =>
       [r.requestId, r.requestor, r.pemohon, r.lokasi].some((v) => norm(v).includes(needle)),
     );
+    // filter berupa fungsi modul yang stabil dari pemanggil.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.rows, q]);
 
   return (
@@ -159,12 +180,12 @@ export function RequestListPanel({
         <DataTable
           rows={rows}
           rowKey={(r) => r.requestId}
-          rowHref={detailBase ? (r) => `${detailBase}/${encodeURIComponent(r.requestId)}` : undefined}
+          rowHref={hrefOf}
           empty={empty}
-          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), ...(approvalColumns ? ["Partial Item"] : []), "Tanggal Masuk", approvalColumns ? "Status Usulan" : "Status", ...(approvalColumns ? ["Status Akhir"] : [])]}
+          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), ...(approvalColumns ? ["Partial Item"] : []), "Tanggal Masuk", ...(hideStatus ? [] : [approvalColumns ? "Status Usulan" : "Status"]), ...(approvalColumns ? ["Status Akhir"] : []), ...(editHref ? ["Actions"] : [])]}
           row={(r) => [
-            detailBase ? (
-              <Link key="id" className="mono" href={`${detailBase}/${encodeURIComponent(r.requestId)}`}>{r.requestId}</Link>
+            hrefOf ? (
+              <Link key="id" className="mono" href={hrefOf(r)}>{r.requestId}</Link>
             ) : (
               <span key="id" className="mono">{r.requestId}</span>
             ),
@@ -176,8 +197,9 @@ export function RequestListPanel({
             ...(tipe === "request" ? [<ItemDoneBar key="done" items={r.items ?? []} />] : []),
             ...(approvalColumns ? [<PartialItemMark key="partial" items={r.items ?? []} />] : []),
             fmtDate(r.tanggalSubmit ?? null),
-            <RequestStatusPill key="st" status={r.statusUsulan} />,
+            ...(hideStatus ? [] : [<RequestStatusPill key="st" status={r.statusUsulan} />]),
             ...(approvalColumns ? [r.statusAkhir || "-"] : []),
+            ...(editHref ? [<EditAction key="edit" href={editHref(r)} />] : []),
           ]}
         />
       </LoadState>
@@ -197,7 +219,7 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
   }, [state.rows, q]);
 
   return (
-    <Panel kicker="Pengajuan" title="Usulan Sales" actions={actions}>
+    <Panel kicker="Pengajuan" title="SPH Mandiri" actions={actions}>
       <LoadState state={state}>
         <SearchBox value={q} onChange={setQ} placeholder="Cari nomor usulan, pemohon, sales" />
         <DataTable

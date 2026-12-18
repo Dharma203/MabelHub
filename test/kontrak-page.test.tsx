@@ -69,7 +69,7 @@ const USERS = [
   { _id: "u1", fullName: "Budi", role: "ADMIN" },
   { _id: "u2", fullName: "Andi", role: "ADMIN" },
   { _id: "u3", fullName: "Sari", role: "SALES" },
-  { _id: "u4", fullName: "Rina", role: "LEADER" },
+  { _id: "u4", fullName: "Rina", role: "LEADER_SPECIALIST" },
 ];
 
 /** Field yang SELALU ada pada dokumen kontrak sungguhan (diisi server saat dibuat). */

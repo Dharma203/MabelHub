@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Modal } from "@/components/ui/modal";
-import { SUPPLIER_KATEGORI } from "@/lib/supplier";
+import { SUPPLIER_KATEGORI, type SupplierFields } from "@/lib/supplier";
 
 type Form = {
   perusahaan: string;
@@ -18,11 +18,12 @@ type Form = {
   tahun_top: string;
 };
 
-/** Tambah vendor dari detail request; isian sama dengan menu Vendor di MabelHub. */
+/** Tambah vendor (atau ubah, bila `vendor` diberikan); isian sama dengan menu Vendor di MabelHub. */
 export function VendorModal({
   companies,
   company,
   kategori,
+  vendor,
   onClose,
   onSaved,
 }: {
@@ -30,21 +31,38 @@ export function VendorModal({
   /** Perusahaan awal (milik barang yang sedang dibuka). */
   company: string;
   kategori: string;
+  /** Vendor yang diubah; kosong = vendor baru. */
+  vendor?: SupplierFields & { _id: string };
   onClose: () => void;
   onSaved: (vendor: { perusahaan: string; name: string }) => void;
 }) {
-  const [form, setForm] = useState<Form>({
-    perusahaan: company,
-    kategori,
-    name: "",
-    tahun: String(new Date().getFullYear()),
-    sumber: "",
-    pic_name: "",
-    no_telepon: "",
-    alamat: "",
-    is_top: "Tidak",
-    tahun_top: "",
-  });
+  const [form, setForm] = useState<Form>(
+    vendor
+      ? {
+          perusahaan: vendor.perusahaan,
+          kategori: vendor.kategori ?? "",
+          name: vendor.name,
+          tahun: vendor.tahun,
+          sumber: vendor.sumber ?? "",
+          pic_name: vendor.pic_name ?? "",
+          no_telepon: vendor.no_telepon ?? "",
+          alamat: vendor.alamat ?? "",
+          is_top: vendor.is_top ? "Ya" : "Tidak",
+          tahun_top: vendor.tahun_top ?? "",
+        }
+      : {
+          perusahaan: company,
+          kategori,
+          name: "",
+          tahun: String(new Date().getFullYear()),
+          sumber: "",
+          pic_name: "",
+          no_telepon: "",
+          alamat: "",
+          is_top: "Tidak",
+          tahun_top: "",
+        },
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
@@ -56,8 +74,8 @@ export function VendorModal({
     setSaving(true);
     setError("");
     try {
-      const res = await fetch("/api/supplier", {
-        method: "POST",
+      const res = await fetch(vendor ? `/api/supplier/${vendor._id}` : "/api/supplier", {
+        method: vendor ? "PUT" : "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, is_top: form.is_top === "Ya", kategori: form.kategori || null }),
@@ -76,7 +94,7 @@ export function VendorModal({
   const wide: React.CSSProperties = { gridColumn: "1 / -1" };
 
   return (
-    <Modal title="Tambah Vendor" kicker="Vendor / Supplier" onClose={onClose} busy={saving}>
+    <Modal title={vendor ? "Edit Vendor" : "Tambah Vendor"} kicker="Vendor / Supplier" onClose={onClose} busy={saving}>
       <form onSubmit={submit} noValidate>
         {error && <div className="error-box" role="alert" style={{ marginBottom: 14 }}>{error}</div>}
         <div style={grid}>
@@ -124,7 +142,7 @@ export function VendorModal({
           {form.is_top === "Ya" && (
             <div className="field">
               <label htmlFor="vm-tahun-top">Tahun TOP</label>
-              <input id="vm-tahun-top" inputMode="numeric" value={form.tahun_top} placeholder="2024" onChange={(e) => set({ tahun_top: e.target.value })} />
+              <input id="vm-tahun-top" inputMode="numeric" maxLength={4} value={form.tahun_top} placeholder="2024" onChange={(e) => set({ tahun_top: e.target.value.replace(/\D/g, "") })} />
             </div>
           )}
           <div className="field" style={wide}>

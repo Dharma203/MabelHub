@@ -17,6 +17,7 @@ type QmsState = {
   notify: (message: string, tone?: ToastTone) => void;
   toast: string;
   toastTone: ToastTone;
+  holdToast: (hold: boolean) => void;
   /** Notifikasi QMS belum dibaca (badge sidebar & navbar). */
   unread: number;
   refreshUnread: () => void;
@@ -81,6 +82,7 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
   const [toast, setToastText] = useState("");
   const [toastTone, setToastTone] = useState<ToastTone>("success");
+  const [toastHeld, holdToast] = useState(false);
   const setToast = useCallback((message: string, tone: ToastTone = "success") => {
     setToastTone(tone);
     setToastText(message);
@@ -155,10 +157,11 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUnread, pathname, sessionLoading, user]);
 
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToastText(""), 2600);
+    if (!toast || toastHeld) return;
+    // Galat lebih lama agar sempat dibaca; kursor di atas pesan menahannya.
+    const t = setTimeout(() => setToastText(""), toastTone === "error" ? 8000 : 2600);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [toast, toastTone, toastHeld]);
 
   const tasks = useMemo(() => deriveTasks(requests, nowMs), [requests, nowMs]);
   const reload = useCallback(() => {
@@ -201,7 +204,7 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ tasks, nowMs, loading, error, reload, notify, toast, toastTone, unread, refreshUnread, act }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ tasks, nowMs, loading, error, reload, notify, toast, toastTone, holdToast, unread, refreshUnread, act }}>{children}</Ctx.Provider>
   );
 }
 

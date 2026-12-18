@@ -313,7 +313,7 @@ describe("POST /api/contracts/bulk", () => {
     { fullName: "Budi", role: "ADMIN" },
     { fullName: "Andi", role: "ADMIN" },
     { fullName: "Sari", role: "SALES" },
-    { fullName: "Rina", role: "LEADER" },
+    { fullName: "Rina", role: "LEADER_SPECIALIST" },
   ];
   const contracts = () => [
     { nomorKontrak: "K-1", pic: "Andi", marketing: "Sari", history: [{ id: "old" }] },
