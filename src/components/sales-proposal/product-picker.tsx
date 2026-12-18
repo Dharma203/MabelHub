@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { ImagePlus, Loader2, Plus, X } from "lucide-react";
 
+import { useQmsUi } from "@/components/sales-proposal/form-ui";
 import { MoneyInput } from "@/components/sales-proposal/money-input";
+import { SelectField, toOptions } from "@/components/sales-proposal/select-field";
 import { DrawerFormRow } from "@/components/metronic/drawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +16,9 @@ import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format-rupiah";
+import { subcategoriesForGroup, type SubCategoryMapping } from "@/lib/eproc-product-fields";
 import { catalogThumbUrl, isPlaceholderPhoto } from "@/lib/katalog-photos";
+import { SPECIALIST_CATEGORIES, categoryLabel } from "@/lib/roles";
 import { uploadProposalPhoto } from "@/lib/proposal-photo-client";
 import {
   attachmentThumbUrl,
@@ -40,7 +44,20 @@ export type CatalogProduct = {
   fotoUtama?: string;
 };
 
-export function CatalogPicker({ mode, onAdd }: { mode: PriceMode; onAdd: (product: CatalogProduct) => void }) {
+export function CatalogPicker({
+  mode,
+  onAdd,
+  kategori = "",
+  excludeKategori = "",
+  label = "",
+}: {
+  mode: PriceMode;
+  onAdd: (product: CatalogProduct) => void;
+  /** Batasi ke satu kategori katalog, atau keluarkan satu kategori. */
+  kategori?: string;
+  excludeKategori?: string;
+  label?: string;
+}) {
   const [search, setSearch] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ key: string; items: CatalogProduct[]; error: string } | null>(null);
@@ -51,7 +68,7 @@ export function CatalogPicker({ mode, onAdd }: { mode: PriceMode; onAdd: (produc
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ search, limit: "20", sort: "nama_asc" });
+        const params = new URLSearchParams({ search, limit: "20", sort: "nama_asc", ...(kategori ? { kategori } : {}), ...(excludeKategori ? { excludeKategori } : {}) });
         const res = await fetch(`/api/katalog-produk?${params}`, { cache: "no-store" });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error ?? "Gagal memuat katalog");
@@ -66,13 +83,13 @@ export function CatalogPicker({ mode, onAdd }: { mode: PriceMode; onAdd: (produc
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [key, search]);
+  }, [key, search, kategori, excludeKategori]);
 
   return (
     <div className="flex flex-col gap-3">
       <Input
         type="search"
-        aria-label="Cari produk katalog"
+        aria-label={label ? `Cari ${label}` : "Cari produk katalog"}
         placeholder="Cari nama, merek, atau kategori produk"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
@@ -134,7 +151,7 @@ export function CatalogPicker({ mode, onAdd }: { mode: PriceMode; onAdd: (produc
   );
 }
 
-const EMPTY_MANUAL = { nama: "", spesifikasi: "", tkdn: "", link: "" };
+const EMPTY_MANUAL = { nama: "", spesifikasi: "", tkdn: "", link: "", linkEcom: "", kategori: "", subKategori: "" };
 
 export function ManualProductForm({
   history,
@@ -151,6 +168,19 @@ export function ManualProductForm({
   const [uploading, setUploading] = useState(false);
   const [imageError, setImageError] = useState("");
   const [error, setError] = useState("");
+  // SPH Mandiri (QMS) juga mencatat kategori, sub-kategori, dan link e-commerce.
+  const qms = useQmsUi();
+  const [mappings, setMappings] = useState<SubCategoryMapping[]>([]);
+  useEffect(() => {
+    if (!qms) return;
+    fetch("/api/category-mappings/options", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((json) => setMappings(json?.data ?? []))
+      .catch(() => setError("Gagal memuat sub-kategori."));
+  }, [qms]);
+  const categories = [...new Set<string>([...SPECIALIST_CATEGORIES, ...mappings.map((m) => m.group)])];
+  // Yang disimpan label kategori, sama seperti di katalog.
+  const group = categories.find((c) => categoryLabel(c) === fields.kategori) ?? "";
 
   const pickImage = async (file: File | undefined) => {
     if (!file) return;
@@ -168,7 +198,15 @@ export function ManualProductForm({
   const setName = (nama: string) => {
     const match = history.find((h) => h.nama.toLowerCase() === nama.toLowerCase());
     if (!match) return setFields((f) => ({ ...f, nama }));
-    setFields({ nama: match.nama, spesifikasi: match.spesifikasi, tkdn: match.tkdn, link: match.link });
+    setFields({
+      nama: match.nama,
+      spesifikasi: match.spesifikasi,
+      tkdn: match.tkdn,
+      link: match.link,
+      linkEcom: match.linkEcom ?? "",
+      kategori: match.kategori ?? "",
+      subKategori: match.subKategori ?? "",
+    });
     setHarga(match.harga);
     setHargaTayang(match.hargaTayang);
   };
@@ -213,6 +251,29 @@ export function ManualProductForm({
           </datalist>
         </DrawerFormRow>
       </div>
+      {qms ? (
+        <>
+          <DrawerFormRow label="Kategori" htmlFor="manual-kategori">
+            <SelectField
+              id="manual-kategori"
+              placeholder="Pilih kategori"
+              value={fields.kategori}
+              onChange={(kategori) => setFields((f) => ({ ...f, kategori, subKategori: "" }))}
+              options={toOptions(categories.map(categoryLabel))}
+            />
+          </DrawerFormRow>
+          <DrawerFormRow label="Sub Kategori" htmlFor="manual-sub">
+            <SelectField
+              id="manual-sub"
+              placeholder={group ? "Pilih sub kategori" : "Pilih kategori dahulu"}
+              disabled={!group}
+              value={fields.subKategori}
+              onChange={(subKategori) => setFields((f) => ({ ...f, subKategori }))}
+              options={toOptions(subcategoriesForGroup(mappings, group))}
+            />
+          </DrawerFormRow>
+        </>
+      ) : null}
       <DrawerFormRow label="Harga Tayang (Rp)" htmlFor="manual-tayang">
         <MoneyInput
           id="manual-tayang"
@@ -243,7 +304,7 @@ export function ManualProductForm({
           onChange={(e) => setFields((f) => ({ ...f, tkdn: e.target.value }))}
         />
       </DrawerFormRow>
-      <DrawerFormRow label="Link Produk (Opsional)" htmlFor="manual-link">
+      <DrawerFormRow label={qms ? "Link Produk Tayang (Opsional)" : "Link Produk (Opsional)"} htmlFor="manual-link">
         <Input
           id="manual-link"
           type="url"
@@ -252,6 +313,17 @@ export function ManualProductForm({
           placeholder="https://..."
         />
       </DrawerFormRow>
+      {qms ? (
+        <DrawerFormRow label="Link Ecommerce (Opsional)" htmlFor="manual-ecom">
+          <Input
+            id="manual-ecom"
+            type="url"
+            value={fields.linkEcom}
+            onChange={(e) => setFields((f) => ({ ...f, linkEcom: e.target.value }))}
+            placeholder="https://..."
+          />
+        </DrawerFormRow>
+      ) : null}
       <div className="sm:col-span-2">
         <DrawerFormRow
           label="Gambar Produk (Opsional)"

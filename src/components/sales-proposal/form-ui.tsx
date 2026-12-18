@@ -13,7 +13,7 @@ import { Panel } from "@/components/ui/panel";
 /** Form usulan dipakai di portal lama (Metronic) dan portal QMS; kerangkanya mengikuti nilai ini. */
 const FormUiContext = createContext<"legacy" | "qms">("legacy");
 export const FormUiProvider = FormUiContext.Provider;
-const useQmsUi = () => useContext(FormUiContext) === "qms";
+export const useQmsUi = () => useContext(FormUiContext) === "qms";
 
 type Crumb = { label: string; href?: string };
 
@@ -35,7 +35,7 @@ export function FormHeader({
   }
   return (
     <Panel
-      kicker="Usulan Sales"
+      kicker="SPH Mandiri"
       title={title}
       actions={
         <div style={{ display: "flex", gap: 8 }}>

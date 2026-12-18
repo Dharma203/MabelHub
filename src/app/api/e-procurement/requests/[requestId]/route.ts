@@ -93,7 +93,7 @@ async function getParams<T>(ctx: { params: T | Promise<T> }) {
 }
 
 function canAccess(session: any, doc: EProcDoc) {
-  if (session.role === "SUPERADMIN" || session.role === "ADMIN") return true;
+  if (["SUPERADMIN", "ADMIN", "ADMIN_SALES"].includes(session.role)) return true;
   if (doc.createdBy?.userId === session.userId) return true;
   if (doc.assignedTo?.userId === session.userId) return true;
   return false;
@@ -199,7 +199,9 @@ export async function PUT(
   const items: ProductItem[] = Array.isArray(body?.items) ? body.items : [];
   const klpd = String(header.klpd ?? items.find((item) => item.klpd)?.klpd ?? "").trim();
   const statusRing = String(header.statusRing ?? "").trim();
-  if (!isValidStatusRing(klpd, statusRing)) {
+  // Form Quotation (QMS) tidak punya isian ring; nilai yang dikirim tetap harus cocok dengan KLPD.
+  const fromQms = header.portal === "qms";
+  if (!(fromQms && !statusRing) && !isValidStatusRing(klpd, statusRing)) {
     return NextResponse.json(
       { error: "Status Ring tidak sesuai dengan KLPD" },
       { status: 400 },
@@ -257,9 +259,10 @@ export async function PUT(
 
   const diffTime = dlDate.getTime() - today.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  if (diffDays < 3) {
+  const minDays = fromQms ? 0 : 3;
+  if (diffDays < minDays) {
     return NextResponse.json(
-      { error: "Deadline usulan minimal 3 hari dari hari ini" },
+      { error: minDays ? "Deadline usulan minimal 3 hari dari hari ini" : "Deadline usulan tidak boleh sebelum hari ini" },
       { status: 400 },
     );
   }
@@ -311,7 +314,7 @@ export async function PUT(
       }
     }
 
-    if (auth.session.role === "SUPERADMIN" || auth.session.role === "ADMIN") {
+    if (["SUPERADMIN", "ADMIN", "ADMIN_SALES"].includes(auth.session.role)) {
       if (assignedToUserIdRaw !== auth.session.userId) {
         const u = await getUserLite(db, assignedToUserIdRaw);
         if (!u)

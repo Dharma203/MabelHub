@@ -8,7 +8,7 @@ export default function LeaderApprovalRequestPage() {
       tipe="request"
       approvalColumns
       kicker="Approval"
-      title="Approval Request E-Procurement"
+      title="Approval Form Quotation"
       detailBase="/qms/leader/approval-request"
       empty="Belum ada request untuk di-approve."
     />

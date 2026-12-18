@@ -72,8 +72,8 @@ export function QmsProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading: sessionLoading } = useSession();
   // Portal sales/leader memuat datanya sendiri; antrean task hanya untuk specialist/admin,
-  // kecuali halaman bersama yang membacanya (harga, aktivitas). API membatasi isinya per role.
-  const needsTasks = portalOf(user?.role) === "specialist" || pathname.startsWith("/qms/prices") || pathname.startsWith("/qms/activity");
+  // kecuali halaman bersama yang membacanya (harga). API membatasi isinya per role.
+  const needsTasks = portalOf(user?.role) === "specialist" || pathname.startsWith("/qms/prices");
   const fetchTasks = !sessionLoading && !!user && needsTasks;
   const [requests, setRequests] = useState<QmsRequest[]>([]);
   const [nowMs, setNowMs] = useState(0);

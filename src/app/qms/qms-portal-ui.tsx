@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -16,6 +17,7 @@ import { summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
 import { proposalTotal, type SalesProposal } from "@/lib/sales-proposal";
 
 import { ItemDoneBar, PartialItemMark } from "./qms-ui";
+import { RequestRecap } from "./request-recap";
 
 
 export type RequestRow = {
@@ -28,8 +30,23 @@ export type RequestRow = {
   deadlineUsulan?: string | null;
   statusUsulan?: string | null;
   statusAkhir?: string | null;
-  items?: { qty?: number | string; statusBarangAdmin?: string; realisasiPengajuan?: number | string }[];
+  items?: {
+    id?: string;
+    kategori?: string;
+    subKategori?: string;
+    merek?: string;
+    spesifikasi?: string;
+    paguPerItem?: number | string;
+    qty?: number | string;
+    statusBarangAdmin?: string;
+    realisasiPengajuan?: number | string;
+  }[];
   usulanSales?: SalesProposal;
+  klpd?: string;
+  catatan?: string;
+  bendera?: string;
+  sphReleasedAt?: string | null;
+  updatedAt?: string | null;
 };
 
 export type ProposalRow = { requestId: string; source: string; proposal: SalesProposal };
@@ -41,6 +58,7 @@ type Loaded<T> = { rows: T[]; loading: boolean; error: string; reload: () => voi
 
 /** Ambil semua halaman (maks. 500 baris) dari endpoint daftar yang mengembalikan `data` + `pagination`. */
 function useAllPages<T>(buildUrl: (page: number) => string, key: string): Loaded<T> {
+  // key kosong = tidak perlu memuat apa pun.
   const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -49,6 +67,7 @@ function useAllPages<T>(buildUrl: (page: number) => string, key: string): Loaded
   useEffect(() => {
     const controller = new AbortController();
     (async () => {
+      if (!key) return setLoading(false);
       setLoading(true);
       setError("");
       try {
@@ -82,10 +101,10 @@ function useAllPages<T>(buildUrl: (page: number) => string, key: string): Loaded
 }
 
 /** Request (`tipe=request`) atau usulan sales (`tipe=usulan`) yang terlihat oleh pengguna ini. */
-export function useRequestRows(tipe: "request" | "usulan") {
+export function useRequestRows(tipe: "request" | "usulan", enabled = true) {
   return useAllPages<RequestRow>(
     (page) => `/api/e-procurement/requests?${new URLSearchParams({ paginated: "1", tipe, ...(tipe === "usulan" ? { includeProposals: "1" } : {}), page: String(page), pageSize: String(PAGE_SIZE) })}`,
-    `requests:${tipe}`,
+    enabled ? `requests:${tipe}` : "",
   );
 }
 
@@ -131,6 +150,7 @@ export function RequestListPanel({
   empty,
   actions,
   approvalColumns,
+  expandable,
 }: {
   tipe: "request" | "usulan";
   kicker: string;
@@ -141,6 +161,8 @@ export function RequestListPanel({
   actions?: React.ReactNode;
   /** Halaman approval request: "Status Usulan", "Status Akhir", dan "Partial Item". */
   approvalColumns?: boolean;
+  /** Baris membuka rekap data di tempat; halaman detail/revisi lewat ikon edit. */
+  expandable?: boolean;
 }) {
   const state = useRequestRows(tipe);
   const [q, setQ] = useState("");
@@ -159,11 +181,12 @@ export function RequestListPanel({
         <DataTable
           rows={rows}
           rowKey={(r) => r.requestId}
-          rowHref={detailBase ? (r) => `${detailBase}/${encodeURIComponent(r.requestId)}` : undefined}
+          rowHref={detailBase && !expandable ? (r) => `${detailBase}/${encodeURIComponent(r.requestId)}` : undefined}
+          expand={expandable ? (r) => <RequestRecap row={r} /> : undefined}
           empty={empty}
-          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), ...(approvalColumns ? ["Partial Item"] : []), "Tanggal Masuk", approvalColumns ? "Status Usulan" : "Status", ...(approvalColumns ? ["Status Akhir"] : [])]}
+          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), ...(approvalColumns ? ["Partial Item"] : []), "Tanggal Masuk", approvalColumns ? "Status Usulan" : "Status", ...(approvalColumns ? ["Status Akhir"] : []), ...(expandable ? ["Aksi"] : [])]}
           row={(r) => [
-            detailBase ? (
+            detailBase && !expandable ? (
               <Link key="id" className="mono" href={`${detailBase}/${encodeURIComponent(r.requestId)}`}>{r.requestId}</Link>
             ) : (
               <span key="id" className="mono">{r.requestId}</span>
@@ -178,6 +201,13 @@ export function RequestListPanel({
             fmtDate(r.tanggalSubmit ?? null),
             <RequestStatusPill key="st" status={r.statusUsulan} />,
             ...(approvalColumns ? [r.statusAkhir || "-"] : []),
+            ...(expandable
+              ? [
+                  <Link key="edit" className="icon-button" href={`${detailBase}/${encodeURIComponent(r.requestId)}?ubah=1`} aria-label={`Revisi data ${r.requestId}`} title="Revisi data">
+                    <Pencil className="size-4" aria-hidden />
+                  </Link>,
+                ]
+              : []),
           ]}
         />
       </LoadState>
@@ -197,14 +227,14 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
   }, [state.rows, q]);
 
   return (
-    <Panel kicker="Pengajuan" title="Usulan Sales" actions={actions}>
+    <Panel kicker="SPH" title="SPH Mandiri" actions={actions}>
       <LoadState state={state}>
-        <SearchBox value={q} onChange={setQ} placeholder="Cari nomor usulan, pemohon, sales" />
+        <SearchBox value={q} onChange={setQ} placeholder="Cari nomor, pemohon, sales" />
         <DataTable
           rows={rows}
           rowKey={(r) => r.requestId}
           rowHref={(r) => `/qms/sales/usulan/${encodeURIComponent(r.requestId)}`}
-          empty="Belum ada usulan sales."
+          empty="Belum ada SPH Mandiri."
           head={["No. Request", "No. Surat", "Pemohon", "Sales", "Produk", "Total", "Diubah"]}
           row={(r) => [
             <Link key="id" className="mono" href={`/qms/sales/usulan/${encodeURIComponent(r.requestId)}`}>{r.requestId}</Link>,

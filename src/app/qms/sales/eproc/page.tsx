@@ -9,9 +9,10 @@ export default function SalesEprocPage() {
     <RequestListPanel
       tipe="request"
       kicker="Pengajuan"
-      title="Request E-Procurement"
+      title="Form Quotation"
       detailBase="/qms/sales/eproc"
-      empty="Belum ada request e-procurement."
+      empty="Belum ada form quotation."
+      expandable
       actions={<Link className="primary-button" href="/qms/sales/eproc/baru">+ Request baru</Link>}
     />
   );

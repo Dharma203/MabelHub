@@ -71,7 +71,7 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">P</div>
             <div>
-              <strong>MPMS</strong>
+              <strong>PMS</strong>
               <span>{canOpen(role) ? "Admin Procurement" : "Leader"}</span>
             </div>
           </div>

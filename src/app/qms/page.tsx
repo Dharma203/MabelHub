@@ -9,23 +9,27 @@ import { LeaderDashboard } from "./qms-leader-dashboard";
 import { PortalDashboard } from "./qms-portal-ui";
 import { Panel } from "@/components/ui/panel";
 import { SpecialistDashboard } from "./qms-specialist-dashboard";
+import { SphChart } from "./sph-chart";
 
 function SalesDashboard() {
   return (
+    <>
     <PortalDashboard
       tipe="request"
-      label="Request E-Procurement"
+      label="Form Quotation"
       listTitle="Request Saya"
       listHref="/qms/sales/eproc"
       extra={
         <Panel kicker="Pintasan" title="Buat Pengajuan">
           <div className="panel-body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <Link className="link-button" href="/qms/sales/eproc/baru">+ Request E-Procurement baru</Link>
-            <Link className="link-button" href="/qms/sales/usulan/tambah">+ Usulan Sales baru</Link>
+            <Link className="link-button" href="/qms/sales/eproc/baru">+ Form Quotation baru</Link>
+            <Link className="link-button" href="/qms/sales/usulan/tambah">+ SPH Mandiri baru</Link>
           </div>
         </Panel>
       }
     />
+    <SphChart />
+    </>
   );
 }
 

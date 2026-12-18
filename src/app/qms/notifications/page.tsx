@@ -10,6 +10,9 @@ import { portalOf } from "@/lib/qms-access";
 import { notificationHref } from "@/lib/qms-notifications";
 
 import { useQms } from "../qms-context";
+import { useRequestRows } from "../qms-portal-ui";
+import { ItemDoneBar } from "../qms-ui";
+import { SphDownloadButton } from "../sph-download-button";
 import { SearchBox } from "@/components/ui/search-box";
 import { Pager } from "@/components/ui/data-table";
 import { EmptyRow, Panel } from "@/components/ui/panel";
@@ -29,6 +32,8 @@ export default function NotificationsPage() {
   const [term, setTerm] = useState("");
   const [total, setTotal] = useState(0);
   const [error, setError] = useState("");
+  // Sales melihat progres item dan unduhan SPH langsung di notifikasinya.
+  const requests = useRequestRows("request", portalOf(user?.role) === "sales");
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -65,7 +70,7 @@ export default function NotificationsPage() {
     }
     // Notifikasi lama belum menyimpan requestId; ambil dari teksnya.
     const requestId = n.requestId ?? /REQ-[\w-]+/.exec(`${n.title} ${n.message}`)?.[0];
-    const kind = n.kind ?? (n.title?.includes("Usulan Sales") ? "proposal" : "request");
+    const kind = n.kind ?? (/Usulan Sales|SPH Mandiri/.test(n.title ?? "") ? "proposal" : "request");
     const href = requestId ? notificationHref(portalOf(user?.role), { requestId, kind }) : n.link;
     if (href) router.push(href);
   }, [router, refreshUnread, user?.role]);
@@ -92,13 +97,24 @@ export default function NotificationsPage() {
       ) : items.length === 0 ? (
         <EmptyRow text={term ? "Tidak ada notifikasi yang cocok." : "Belum ada notifikasi."} />
       ) : (
-        items.map((n) => (
-          <button type="button" className={`list-row${n.isRead ? "" : " unread"}`} key={n.id} onClick={() => void open(n)}>
-            <span className={`list-dot${n.isRead ? " read" : ""}`} />
-            <div><strong>{n.title ?? n.type ?? "Notifikasi"}</strong><p>{n.message}</p></div>
-            <time>{fmtDateTime(n.createdAt)}</time>
-          </button>
-        ))
+        items.map((n) => {
+          const request = requests.rows.find((r) => r.requestId === n.requestId);
+          return (
+            <div key={n.id}>
+              <button type="button" className={`list-row${n.isRead ? "" : " unread"}`} onClick={() => void open(n)}>
+                <span className={`list-dot${n.isRead ? " read" : ""}`} />
+                <div>
+                  <strong>{n.title ?? n.type ?? "Notifikasi"}</strong><p>{n.message}</p>
+                  {request ? <ItemDoneBar items={request.items ?? []} /> : null}
+                </div>
+                <time>{fmtDateTime(n.createdAt)}</time>
+              </button>
+              {request?.statusAkhir === "RILIS SPH" ? (
+                <div style={{ padding: "0 16px 12px" }}><SphDownloadButton requestId={request.requestId} /></div>
+              ) : null}
+            </div>
+          );
+        })
       )}
       <Pager page={page} setPage={setPage} total={total} totalPages={Math.max(1, Math.ceil(total / LIMIT))} />
     </Panel>

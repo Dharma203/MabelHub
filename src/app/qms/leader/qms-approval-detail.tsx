@@ -80,7 +80,7 @@ const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "l
 
 const withoutKey = <T,>(o: Record<string, T>, k: string) => Object.fromEntries(Object.entries(o).filter(([key]) => key !== k));
 
-/** T&C surat penawaran (SPH) request ini; pilihannya sama dengan Usulan Sales dan tersimpan di request. */
+/** T&C surat penawaran (SPH) request ini; pilihannya sama dengan SPH Mandiri dan tersimpan di request. */
 function TermsTab({ detail, saved, onSaved, notify }: { detail: Detail; saved: string[]; onSaved: (terms: string[]) => void; notify: (m: string, tone?: "success" | "error") => void }) {
   const [terms, setTerms] = useState<string[]>(saved);
   const [saving, setSaving] = useState(false);
@@ -113,7 +113,7 @@ function TermsTab({ detail, saved, onSaved, notify }: { detail: Detail; saved: s
   return (
     <div className="panel-body">
       <h3 className="form-section">Term &amp; Condition Surat Penawaran</h3>
-      <p className="section-note">Dipakai di surat penawaran (tab Generate SPH). Pilihannya sama dengan Usulan Sales.</p>
+      <p className="section-note">Dipakai di surat penawaran (tab Generate SPH). Pilihannya sama dengan SPH Mandiri.</p>
       <LegacyEmbed>
         <TermsPicker value={terms} onChange={setTerms} />
       </LegacyEmbed>
@@ -278,9 +278,9 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
 
   const proposalOnly = detail.source === SALES_PROPOSAL_SOURCE;
   const tabs = proposalOnly
-    ? ["Overview", "Usulan Sales", "Term & Condition", "Approval", "Generate SPH"]
+    ? ["Overview", "SPH Mandiri", "Term & Condition", "Approval", "Generate SPH"]
     : ["Overview", "Product Details", "Term & Condition", "Approval", "Generate SPH"];
-  // Usulan sales murni: barang dan T&C surat penawaran berasal dari usulannya.
+  // SPH Mandiri murni: barang dan T&C surat penawaran berasal dari usulannya.
   const sphTerms = (proposalOnly ? detail.usulanSales?.terms : detail.termsSph) ?? defaultTerms();
   const sphRequest = proposalOnly && detail.usulanSales
     ? { ...detail, items: proposalQuotationItems(detail.usulanSales), termsSph: sphTerms }
@@ -336,7 +336,7 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
     ["Pemohon", dash(detail.pemohon)],
     ["Segmen", formatSegmen(detail.segmen)],
     ["Lokasi", dash(detail.lokasi)],
-    ["Tipe", proposalOnly ? "Usulan Sales" : "Request E-Procurement"],
+    ["Tipe", proposalOnly ? "SPH Mandiri" : "Form Quotation"],
   ];
 
   return (
@@ -401,10 +401,11 @@ export function QmsApprovalDetail({ listHref, listLabel }: { listHref: string; l
         </>
       )}
 
-      {tab === "Usulan Sales" && detail.usulanSales && (
+      {tab === "SPH Mandiri" && detail.usulanSales && (
         <div className="panel-body">
           <LegacyEmbed>
             <ProposalSummary
+              title="SPH Mandiri"
               requestId={detail.requestId}
               proposal={detail.usulanSales}
               onSaved={(usulanSales) => {

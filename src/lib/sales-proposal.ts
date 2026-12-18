@@ -211,6 +211,10 @@ export type ProposalItem = {
   id: string;
   /** Asal dari items[] request. */
   sourceItemId?: string;
+  /** Kategori, sub-kategori, dan link e-commerce diisi dari SPH Mandiri (QMS); `link` adalah link produk tayang. */
+  kategori?: string;
+  subKategori?: string;
+  linkEcom?: string;
   /** Asal dari katalog_produk. */
   produkId?: string;
   isManual: boolean;
@@ -316,6 +320,9 @@ function parseItem(input: unknown, index: number): Parsed<ProposalItem> {
     value: {
       id: text(raw.id) || `item-${index + 1}`,
       ...(sourceItemId ? { sourceItemId } : {}),
+      ...(text(raw.kategori) ? { kategori: text(raw.kategori) } : {}),
+      ...(text(raw.subKategori) ? { subKategori: text(raw.subKategori) } : {}),
+      ...(text(raw.linkEcom) ? { linkEcom: text(raw.linkEcom) } : {}),
       ...(produkId ? { produkId } : {}),
       isManual: !produkId,
       nama,
@@ -417,8 +424,8 @@ export function toCatalogProduct(item: ProposalItem, perusahaan: string, created
   return {
     namaProduk: item.nama,
     spesifikasiProduk: item.spesifikasi || item.nama,
-    kategori: "Umum",
-    subKategori: "",
+    kategori: item.kategori || "Umum",
+    subKategori: item.subKategori || "",
     merek: "Tanpa Merek",
     jenisProduk: "Barang",
     hargaProduk: price,
@@ -554,7 +561,8 @@ export function prefillFromRequest(items: readonly RequestItem[]): ProposalItem[
         qty: Number(it.qty),
         harga: Number(it.hargaTayang) || 0,
         // Link Inaproc dan harga tayang hanya dipakai bila barang sudah tayang di Inaproc.
-        link: (tayang && text(it.linkInaproc)) || text(it.linkEcom),
+        link: (tayang && text(it.linkInaproc)) || "",
+        ...(text(it.linkEcom) ? { linkEcom: text(it.linkEcom) } : {}),
         hargaTayang: tayang && Number(it.hargaTayang) > 0 ? Number(it.hargaTayang) : "",
       };
     });

@@ -13,7 +13,7 @@ const SALES_PREFIX = '/qms/sales'
 const LEADER_PREFIX = '/qms/leader'
 
 /** Halaman yang dipakai semua role (Product & Data, Activity). */
-const SHARED_PATHS = ['/qms/catalog', '/qms/prices', '/qms/activity', '/qms/notifications']
+const SHARED_PATHS = ['/qms/catalog', '/qms/prices', '/qms/notifications']
 
 const isUnder = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -26,6 +26,8 @@ export function canAccessQmsPath(
   if (!role) return false
   if (role === 'SUPERADMIN') return true
   if (SHARED_PATHS.some((p) => isUnder(pathname, p))) return true
+  // Admin Sales mendistribusikan Form Quotation dan menyusun SPH Mandiri atas nama sales mana pun.
+  if (role === 'ADMIN_SALES' && isUnder(pathname, SALES_PREFIX)) return true
   const inSales = isUnder(pathname, SALES_PREFIX)
   const inLeader = isUnder(pathname, LEADER_PREFIX)
   switch (portalOf(role)) {

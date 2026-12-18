@@ -59,6 +59,11 @@ export async function GET(req: Request) {
       query.kategori = { $regex: escapeRegex(kategori), $options: "i" };
     }
 
+    const excludeKategori = searchParams.get("excludeKategori") || "";
+    if (excludeKategori && !query.kategori) {
+      query.kategori = { $ne: excludeKategori };
+    }
+
     if (merek && merek !== "all") {
       query.merek = { $regex: `^${escapeRegex(merek.trim())}$`, $options: "i" };
     }

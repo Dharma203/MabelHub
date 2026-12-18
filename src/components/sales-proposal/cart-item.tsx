@@ -13,6 +13,7 @@ import {
   NumberFieldInput,
 } from "@/components/reui/number-field";
 import { SortableItemHandle } from "@/components/reui/sortable";
+import { useQmsUi } from "@/components/sales-proposal/form-ui";
 import { MoneyInput } from "@/components/sales-proposal/money-input";
 import { SelectField, toOptions } from "@/components/sales-proposal/select-field";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,7 @@ export function CartItem({
   onChange: (patch: Partial<ProposalItem>) => void;
   onRemove: () => void;
 }) {
+  const qms = useQmsUi();
   const [imageError, setImageError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [customIndent, setCustomIndent] = useState(
@@ -144,7 +146,7 @@ export function CartItem({
             </DrawerFormRow>
           </Cell>
           <Cell className="col-span-4">
-            <DrawerFormRow label="Link Produk" htmlFor={id("link")}>
+            <DrawerFormRow label={qms ? "Link Produk Tayang" : "Link Produk"} htmlFor={id("link")}>
               <Input
                 id={id("link")}
                 type="url"
@@ -154,6 +156,19 @@ export function CartItem({
               />
             </DrawerFormRow>
           </Cell>
+          {qms ? (
+            <Cell className="col-span-6">
+              <DrawerFormRow label="Link Ecommerce" htmlFor={id("ecom")}>
+                <Input
+                  id={id("ecom")}
+                  type="url"
+                  placeholder="https://..."
+                  value={item.linkEcom ?? ""}
+                  onChange={(e) => onChange({ linkEcom: e.target.value })}
+                />
+              </DrawerFormRow>
+            </Cell>
+          ) : null}
 
           <div className="col-span-6 flex flex-col items-start gap-2">
             {item.foto ? (
