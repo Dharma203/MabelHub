@@ -19,6 +19,8 @@ export type CategoryClaim = {
   draftingStartedAt: Date | null;
   /** Status kategori ini; kosong berarti Drafting bila sudah dibuka (ada timer). */
   status?: ClaimStatus;
+  /** Kapan `status` terakhir berubah; klaim lama belum punya. */
+  statusAt?: Date;
 };
 
 export type Claims = Partial<Record<SpecialistCategory, CategoryClaim>>;
@@ -306,7 +308,10 @@ export async function claimRequest(
         const c = claims[g];
         // Kategori yang sudah dibatalkan tidak dibuka lagi; Hold dilanjutkan.
         if (c?.status === "Cancel") continue;
-        if (c?.status === "Hold") set[`claims.${g}.status`] = "Drafting";
+        if (c?.status === "Hold") {
+          set[`claims.${g}.status`] = "Drafting";
+          set[`claims.${g}.statusAt`] = now;
+        }
         // Sekali saja per kategori: buka ulang melanjutkan hitungan yang sama.
         if (c?.draftingStartedAt) continue;
         filter[`claims.${g}.draftingStartedAt`] = null;
@@ -406,6 +411,7 @@ export async function takeOverCategory(
     takenAt: now,
     draftingStartedAt: old?.draftingStartedAt ?? now,
     ...(old?.status ? { status: old.status } : {}),
+    ...(old?.statusAt ? { statusAt: old.statusAt } : {}),
   };
   const key = `claims.${action.group}`;
   const set: Record<string, unknown> = { updatedAt: now, [key]: claim };

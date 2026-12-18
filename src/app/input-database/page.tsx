@@ -1,5 +1,6 @@
 'use client'
 
+import { isLeaderRole } from "@/lib/roles";
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import { useState, useEffect, Suspense, useMemo, useRef } from 'react'
 import { useSession } from '@/components/session/SessionProvider'
@@ -245,7 +246,7 @@ function InputDatabaseContent() {
   }, [searchParams])
 
   const canPickAssignee =
-    user?.role === 'LEADER' ||
+    isLeaderRole(user?.role) ||
     user?.role === 'SUPERADMIN' ||
     user?.role === 'ADMIN'
   const [assigneeOptions, setAssigneeOptions] = useState<TeamMember[]>([])

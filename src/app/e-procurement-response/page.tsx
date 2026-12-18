@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -146,7 +147,7 @@ export default function EProcurementResponsePage() {
     user?.role === "SUPERADMIN" ||
     user?.role === "ADMIN" ||
     user?.role === "ADMIN_SPECIALIST" ||
-    user?.role === "LEADER";
+    isLeaderRole(user?.role);
 
   useEffect(() => {
     if (!sessionLoading && user && !isAdmin) router.replace("/dashboard-request");
@@ -339,7 +340,7 @@ export default function EProcurementResponsePage() {
               cell: (r) => (
                 <RowAction
                   // Leader hanya memantau, jadi selalu "Lihat".
-                  row={user?.role === "LEADER" ? { ...r, openable: false } : r}
+                  row={isLeaderRole(user?.role) ? { ...r, openable: false } : r}
                   isOpening={openingId === r.requestId}
                   onOpen={() => handleOpen(r.requestId)}
                 />

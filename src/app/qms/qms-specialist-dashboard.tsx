@@ -14,7 +14,7 @@ import {
 
 import { useQms } from "./qms-context";
 import { EmptyRow, Panel } from "@/components/ui/panel";
-import { PageState, TaskTable } from "./qms-ui";
+import { PageState, TaskTable, pctTone } from "./qms-ui";
 
 const KPIS = [
   { key: "Masuk", label: "Masuk", hint: "Belum dikerjakan", tone: "amber", path: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 5v5.4l4 2.4-1 1.7-5-3V7h2Z" },
@@ -73,10 +73,10 @@ export function SpecialistDashboard() {
       </section>
 
       <div className="content-grid">
-        <Panel kicker="Hari ini" title="My Workload" actions={<Link className="text-button" href="/qms/my-tasks">Lihat semua</Link>}>
+        <Panel kicker="Hari ini" title="My Workload" actions={<Link className="text-button" href="/qms/new-task">Lihat semua</Link>}>
           <TaskTable
             tasks={data.workload}
-            cols={["request", "customer", "category", "items", "deadline", "status"]}
+            cols={["request", "requestor", "customer", "category", "items", "deadline", "status"]}
             empty="Tidak ada task yang perlu dikerjakan."
           />
         </Panel>
@@ -86,7 +86,7 @@ export function SpecialistDashboard() {
               <div className="kv"><dt>Mendekati deadline</dt><dd>{data.soon.length} task</dd></div>
               <div className="kv"><dt>Lewat deadline</dt><dd style={{ color: data.overdue.length ? "#a63d3d" : undefined }}>{data.overdue.length} task</dd></div>
             </dl>
-            <div className="bar" style={{ margin: "18px 0 6px" }} aria-label={`${data.rate} persen selesai`}><span style={{ width: `${data.rate}%` }} /></div>
+            <div className="bar" style={{ margin: "18px 0 6px" }} aria-label={`${data.rate} persen selesai`}><span style={{ width: `${data.rate}%`, background: pctTone(data.rate) }} /></div>
             <p className="page-lead" style={{ margin: 0 }}>{data.rate}% task sudah selesai</p>
           </div>
           <div style={{ borderTop: "1px solid var(--slate-100)" }}>

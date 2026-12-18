@@ -8,6 +8,7 @@ import {
   partialItemState,
   remainingLabel,
   slaRemaining,
+  doneError,
   submitError,
   taskKey,
   toTaskStatus,
@@ -79,19 +80,17 @@ describe("qms-tasks", () => {
     expect(body.items[2]).toMatchObject({ id: "c", statusBarangAdmin: "Done" });
   });
 
-  it("validasi submit meminta harga tayang, perusahaan, vendor, realisasi, dan harga penawaran", () => {
-    const items = [{ id: "a", subKategori: "IFP" }];
-    const full = { hargaTayang: 5, perusahaanAdminItem: "PT X", vendorAdminItem: "V", realisasiPengajuan: 2, hargaPenawaran: 7 };
-    expect(submitError(items, {})).toMatch(/Harga tayang/);
-    expect(submitError(items, { a: { hargaTayang: 5 } })).toMatch(/Perusahaan/);
-    expect(submitError(items, { a: { hargaTayang: 5, perusahaanAdminItem: "PT X" } })).toMatch(/Vendor/);
-    expect(submitError(items, { a: { ...full, realisasiPengajuan: "" } })).toMatch(/Realisasi/);
-    expect(submitError(items, { a: { ...full, hargaPenawaran: "" } })).toMatch(/Harga Penawaran/);
-    expect(submitError(items, { a: full })).toBeNull();
-  });
-
-  it("validasi submit melewati barang Cancel", () => {
-    expect(submitError([{ id: "a", statusBarangAdmin: "Cancel" }], {})).toBeNull();
+  it("barang Done wajib lengkap kecuali catatan dan foto; status lain bebas", () => {
+    const done = { id: "a", subKategori: "IFP", statusBarangAdmin: "Done" };
+    const full = {
+      spesifikasi: "s", hargaTayang: 5, perusahaanAdminItem: "PT X", vendorAdminItem: "V", realisasiPengajuan: 2,
+      hargaPenawaran: 7, linkInaproc: "https://a", linkEcom: "https://b", tayangInaprocAdmin: "Ya",
+    };
+    expect(submitError([done], {})).toMatch(/Harga Tayang.*Perusahaan.*Vendor/);
+    expect(submitError([done], { a: { ...full, linkEcom: "" } })).toMatch(/Link E-Commerce/);
+    expect(submitError([done], { a: full })).toBeNull();
+    expect(submitError([{ ...done, statusBarangAdmin: "Progress" }], {})).toBeNull();
+    expect(doneError({ ...full, paguPerItem: 0 }, true)).toMatch(/Pagu per Item/);
   });
 
   it("tanpa klaim, status task mengikuti status request (open oleh ADMIN/SUPERADMIN)", () => {
@@ -126,5 +125,14 @@ describe("partialItemState", () => {
     expect(partialItemState([{ qty: 10, realisasiPengajuan: 0 }])).toBeNull();
     expect(partialItemState([{ qty: 10, realisasiPengajuan: 10 }, { qty: 3 }])).toBeNull();
     expect(partialItemState([])).toBeNull();
+  });
+});
+
+describe("isRevisionTask", () => {
+  it("hanya status akhir REVISI, dan lepas setelah status akhir berubah", async () => {
+    const { isRevisionTask } = await import("@/lib/qms-tasks");
+    expect(isRevisionTask({ request: { statusAkhir: "REVISI" } })).toBe(true);
+    expect(isRevisionTask({ request: { statusAkhir: "RILIS SPH" } })).toBe(false);
+    expect(isRevisionTask({ request: {} })).toBe(false);
   });
 });

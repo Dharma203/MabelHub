@@ -27,7 +27,7 @@ export type Actor = Role | "SYSTEM";
 
 // Revisi Leader tidak punya status sendiri: request kembali ke IN_PROGRESS,
 // hanya task yang dikembalikan berstatus REVISION, dan versi dinaikkan (sph_versions).
-const SALES_SIDE: Actor[] = ["SALES", "LEADER", "ADMIN_SALES", "SUPERADMIN"];
+const SALES_SIDE: Actor[] = ["SALES", "LEADER_SALES", "LEADER_SPECIALIST", "ADMIN_SALES", "SUPERADMIN"];
 const ADMIN_SALES: Actor[] = ["ADMIN_SALES", "SUPERADMIN"];
 const APPROVER: Actor[] = ["LEADER_PROJECT", "SUPERADMIN"]; // PLACEHOLDER: ikut keputusan #5 (kewenangan Leader)
 

@@ -14,7 +14,7 @@ import { grossMarginPct } from "@/lib/sph/model";
 
 export const PROCUREMENT_COLLECTION = "procurements";
 export const PROCUREMENT_ROLES = ["SUPERADMIN", "ADMIN_PROCUREMENT"] as const;
-export const PROCUREMENT_APPROVER_ROLES = ["SUPERADMIN", "LEADER"] as const;
+export const PROCUREMENT_APPROVER_ROLES = ["SUPERADMIN", "LEADER_SPECIALIST"] as const;
 export const ACTIVITY_LIMIT = 200;
 export const MAX_ITEMS = 200;
 

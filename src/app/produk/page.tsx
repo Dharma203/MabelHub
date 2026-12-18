@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/session/SessionProvider";
@@ -380,7 +381,7 @@ export default function ProdukPage() {
     setShowDeleteModal(true);
   };
 
-  const isSalesOrLeader = user?.role === "SALES" || user?.role === "LEADER";
+  const isSalesOrLeader = user?.role === "SALES" || isLeaderRole(user?.role);
 
   // Filter categories by role, lock status & search
   const visibleCategories = categories.filter((cat) => {

@@ -1,5 +1,6 @@
 'use client'
 
+import { hasSuperView } from "@/lib/roles";
 import { useEffect, useState } from 'react'
 
 import { useSession } from '@/components/session/SessionProvider'
@@ -150,7 +151,7 @@ export default function AddUserPage() {
 
   // ✅ Guard UI: kalau bukan superadmin, jangan kasih akses halaman
   useEffect(() => {
-    if (!loading && user && user.role !== 'SUPERADMIN') {
+    if (!loading && user && !hasSuperView(user.role)) {
       router.replace('/dashboard-request') // atau halaman lain yang kamu mau
     }
   }, [loading, user, router])
@@ -193,7 +194,7 @@ export default function AddUserPage() {
     ;(async () => {
       if (loading) return
       if (!user) return // middleware biasanya sudah handle
-      if (user.role !== 'SUPERADMIN') return
+      if (!hasSuperView(user.role)) return
 
       setListLoading(true)
       setErr('')

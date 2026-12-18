@@ -17,13 +17,13 @@ export const runtime = "nodejs";
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 /** Role yang selalu menerima SPH; Leader dan Sales hanya yang terkait request. */
 const ALWAYS_NOTIFIED = ["ADMIN_PROCUREMENT", "ADMIN_PURCHASING"];
-const RELATED_ROLES = ["LEADER", "SALES"];
+const RELATED_ROLES = ["LEADER_SALES", "LEADER_SPECIALIST", "SALES"];
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 /** Kirim PDF SPH yang baru diterbitkan ke Leader, Sales, Admin Procurement, dan Admin Purchasing terkait. */
 export async function POST(req: Request, { params }: { params: Promise<{ requestId: string }> }) {
-  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "LEADER"], "ADMIN/LEADER only");
+  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "LEADER_SPECIALIST"], "ADMIN/LEADER only");
   if (!auth.ok) return fail(auth.error, auth.status);
 
   const form = await req.formData().catch(() => null);

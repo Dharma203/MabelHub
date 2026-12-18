@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { PortalScope } from "@/components/layout/portal-scope";
 import { useSession } from "@/components/session/SessionProvider";
+import { isLeaderRole } from "@/lib/roles";
 import { canAccessQmsPath, portalOf } from "@/lib/qms-access";
 import { countByStatus } from "@/lib/qms-tasks";
 
@@ -33,9 +34,8 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading: sessionLoading } = useSession();
-  const { tasks, toast, toastTone, notify, unread } = useQms();
+  const { tasks, toast, toastTone, holdToast, notify, unread } = useQms();
   const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [loginAsOpen, setLoginAsOpen] = useState(false);
@@ -92,12 +92,12 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const name = user?.fullName ?? "Pengguna";
 
   return (
-    <PortalScope className={collapsed ? "collapsed" : undefined}>
+    <PortalScope>
       <div className="app-shell">
         <aside className="sidebar" id="sidebar" style={open ? { transform: "translateX(0)" } : undefined}>
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">Q</div>
-            <div>
+            <div className="brand-text">
               <strong>QMS ONE</strong>
               <span>{role === "SUPERADMIN" ? "Superadmin Workspace" : SUBTITLE[portalOf(role)]}</span>
             </div>
@@ -121,7 +121,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
                       <span className="nav-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><path d={item.icon} /></svg>
                       </span>
-                      <span>{item.label}</span>
+                      <span className="nav-label">{item.label}</span>
                       {count > 0 && <span className="nav-badge">{count}</span>}
                     </Link>
                   );
@@ -141,10 +141,10 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
                 <span className="nav-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.3 0-8 1.7-8 5v1h9.1a6 6 0 0 1 .9-5.9A12 12 0 0 0 12 14Zm7 0v3h-3v2h3v3l4-4-4-4Z" /></svg>
                 </span>
-                <span>Login As</span>
+                <span className="nav-label">Login As</span>
               </button>
             )}
-            {(role === "LEADER" || role === "SUPERADMIN") && (
+            {(isLeaderRole(role) || role === "SUPERADMIN") && (
               <button
                 type="button"
                 className="nav-item"
@@ -155,7 +155,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
                 <span className="nav-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z" /></svg>
                 </span>
-                <span>Portal</span>
+                <span className="nav-label">Portal</span>
               </button>
             )}
             <button
@@ -169,7 +169,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
               <span className="nav-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-5ZM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5Z" /></svg>
               </span>
-              <span>{loggingOut ? "Keluar…" : "Logout"}</span>
+              <span className="nav-label">{loggingOut ? "Keluar…" : "Logout"}</span>
             </button>
           </div>
         </aside>
@@ -179,9 +179,6 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
           <header className="topbar">
             <button className="menu-toggle" type="button" aria-label="Buka menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h18v2H3v-2Z" /></svg>
-            </button>
-            <button className="icon-button sidebar-toggle-desktop" type="button" aria-label="Ciutkan sidebar" title="Ciutkan / lebarkan sidebar" onClick={() => setCollapsed((v) => !v)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6Zm0 5h12v2H3v-2Zm0 5h18v2H3v-2Z" /></svg>
             </button>
             <div>
               <p className="eyebrow" suppressHydrationWarning>{dateLabel}</p>
@@ -217,7 +214,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
       </div>
       {portalOpen && <Modal title="Pilih Portal" kicker={user?.fullName ? `Halo, ${user.fullName}` : undefined} onClose={() => setPortalOpen(false)}><PortalChoices /></Modal>}
       {loginAsOpen && <LoginAsModal onClose={() => setLoginAsOpen(false)} notify={notify} />}
-      <div className={`toast ${toastTone}${toast ? " show" : ""}`} role="status">{toast}</div>
+      <div className={`toast ${toastTone}${toast ? " show" : ""}`} role="status" onMouseEnter={() => holdToast(true)} onMouseLeave={() => holdToast(false)}>{toast}</div>
     </PortalScope>
   );
 }

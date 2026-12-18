@@ -110,7 +110,10 @@ export async function POST(
       );
     }
     const set: Record<string, unknown> = { updatedAt: now, statusUsulan: next };
-    for (const g of Object.keys(claims)) set[`claims.${g}.status`] = next;
+    for (const g of Object.keys(claims)) {
+      set[`claims.${g}.status`] = next;
+      set[`claims.${g}.statusAt`] = now;
+    }
     // Sama seperti admin-response: waktu selesai dipakai dashboard untuk rata-rata
     // respons; kembali ke Drafting menghapusnya.
     set.statusUsulanResolvedAt =
@@ -149,7 +152,10 @@ export async function POST(
   }
 
   const set: Record<string, unknown> = { updatedAt: now };
-  for (const g of applicable) set[`claims.${g}.status`] = next;
+  for (const g of applicable) {
+    set[`claims.${g}.status`] = next;
+    set[`claims.${g}.statusAt`] = now;
+  }
   const updated = await col.findOneAndUpdate(
     { requestId: rid },
     { $set: set },

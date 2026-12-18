@@ -18,7 +18,7 @@ export const BULK_FIELD_LABEL: Record<BulkField, string> = { pic: "PIC", marketi
 /** Peran pengguna yang boleh dipilih untuk tiap kolom — sama dengan daftar pilihan di form kontrak. */
 export const BULK_ALLOWED_ROLES: Record<BulkField, string[]> = {
   pic: ["ADMIN", "SUPERADMIN"],
-  marketing: ["SALES", "LEADER", "SUPERADMIN"],
+  marketing: ["SALES", "LEADER_SALES", "LEADER_SPECIALIST", "SUPERADMIN"],
 };
 
 export type BulkParse =

@@ -40,6 +40,11 @@ const nextConfig = {
   },
   allowedDevOrigins: ['192.168.1.21'],
 
+  // URL lama (bookmark, email, notifikasi tersimpan) tetap bekerja.
+  async redirects() {
+    return [{ source: '/qms/my-tasks/:path*', destination: '/qms/new-task/:path*', permanent: true }]
+  },
+
   // ✅ FIX #1: matikan source map di production
   productionBrowserSourceMaps: false,
 

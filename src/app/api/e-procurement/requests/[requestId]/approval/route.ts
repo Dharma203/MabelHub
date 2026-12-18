@@ -58,12 +58,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
 
     if (parsed.value.kind === "final") {
       const { statusAkhir } = parsed.value;
-      const allDone =
-        proposalOnly ||
-        items.length > 0 && items.every((it) => String(it.statusBarangAdmin ?? "").toLowerCase() === "done");
-      if (statusAkhir && !allDone) {
-        return NextResponse.json({ error: "Semua barang harus Done dulu" }, { status: 409 });
-      }
       if (statusAkhir !== String(doc.statusAkhir ?? "")) {
         const now = new Date();
         const statusUsulan = proposalOnly ? (PROPOSAL_STATUS_BY_FINAL[statusAkhir] ?? null) : undefined;

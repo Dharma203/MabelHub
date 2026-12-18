@@ -24,6 +24,7 @@ const I = {
   request: "M6 2h9l5 5v15H6V2Zm8 1.5V8h4.5L14 3.5ZM8 12h8v2H8v-2Zm0 4h8v2H8v-2Z",
   proposal: "M4 4h16v12H8l-4 4V4Zm4 4v2h8V8H8Zm0 4v2h5v-2H8Z",
   approval: "M12 1 3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4Zm-1 14-4-4 1.4-1.4L11 12.2l4.6-4.6L17 9l-6 6Z",
+  vendor: "M3 21V9l9-6 9 6v12h-7v-6h-4v6H3Zm2-2h3v-6h8v6h3v-9l-7-4.7L5 10v9Z",
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 11h4a2 2 0 0 1-4 0Z",
 };
 
@@ -35,6 +36,10 @@ const PRODUCT_DATA: QmsMenuGroup = {
     { label: "Price Database", href: "/qms/prices", title: "Price Database", icon: I.price },
   ],
 };
+
+/** Master vendor: Admin Specialist dan Superadmin. */
+const VENDOR_ITEM: QmsMenuItem = { label: "Vendor", href: "/qms/vendor", title: "Vendor", icon: I.vendor };
+const PRODUCT_DATA_VENDOR: QmsMenuGroup = { ...PRODUCT_DATA, items: [...PRODUCT_DATA.items, VENDOR_ITEM] };
 
 const ACTIVITY: QmsMenuGroup = {
   title: "Activity",
@@ -49,12 +54,13 @@ const SPECIALIST_MENU: QmsMenuGroup[] = [
     items: [
       { label: "Dashboard", href: "/qms", title: "Dashboard", icon: I.dashboard },
       { label: "Task Inbox", href: "/qms/inbox", title: "Task Inbox", icon: I.inbox, badge: "inbox" },
-      { label: "My Tasks", href: "/qms/my-tasks", title: "My Tasks", icon: I.tasks },
+      { label: "New Task", href: "/qms/new-task", title: "New Task", icon: I.tasks },
       { label: "Pending Tasks", href: "/qms/pending", title: "Pending Tasks", icon: I.pending, badge: "pending" },
+      { label: "Revision Task", href: "/qms/revision", title: "Revision Task", icon: I.approval },
       { label: "Completed Tasks", href: "/qms/completed", title: "Completed Tasks", icon: I.done },
     ],
   },
-  PRODUCT_DATA,
+  PRODUCT_DATA_VENDOR,
   ACTIVITY,
 ];
 
@@ -87,20 +93,43 @@ const SALES_MENU: QmsMenuGroup[] = [
 const APPROVAL: QmsMenuGroup = {
   title: "Approval",
   items: [
-    { label: "Approval Request", href: "/qms/leader/approval-request", title: "Approval Request", icon: I.approval },
+    { label: "Menunggu Approval", href: "/qms/leader/approval-menunggu", title: "Menunggu Approval", icon: I.approval },
+    { label: "Partial Approval", href: "/qms/leader/approval-partial", title: "Partial Approval", icon: I.pending },
+    { label: "Completed Approval", href: "/qms/leader/approval-selesai", title: "Completed Approval", icon: I.done },
     { label: "Approval SPH Mandiri", href: "/qms/leader/approval-usulan", title: "Approval SPH Mandiri", icon: I.proposal },
   ],
 };
 
-const LEADER_MENU: QmsMenuGroup[] = [DASHBOARD, PENGAJUAN, APPROVAL, PRODUCT_DATA, ACTIVITY, SPH];
+const LEADER_APPROVAL: QmsMenuGroup = { ...APPROVAL, items: APPROVAL.items.filter((i) => i.href !== "/qms/leader/approval-usulan") };
 
-const SUPERADMIN_MENU: QmsMenuGroup[] = [SPECIALIST_MENU[0], PENGAJUAN, APPROVAL, PRODUCT_DATA, ACTIVITY, SPH];
+const LEADER_WORKSPACE: QmsMenuGroup = {
+  ...DASHBOARD,
+  items: [
+    ...DASHBOARD.items,
+    { label: "Quotation Inbox", href: "/qms/leader/eproc-inbox", title: "Quotation Inbox", icon: I.request },
+    { label: "SPH Mandiri Inbox", href: "/qms/leader/sph-mandiri-inbox", title: "SPH Mandiri Inbox", icon: I.proposal },
+  ],
+};
+
+const LEADER_MENU: QmsMenuGroup[] = [LEADER_WORKSPACE, LEADER_APPROVAL, PRODUCT_DATA, ACTIVITY];
+
+const SUPERADMIN_MENU: QmsMenuGroup[] = [SPECIALIST_MENU[0], PENGAJUAN, APPROVAL, PRODUCT_DATA_VENDOR, ACTIVITY, SPH];
 
 const ADMIN_SALES_MENU: QmsMenuGroup[] = [SPECIALIST_MENU[0], PENGAJUAN, PRODUCT_DATA, ACTIVITY, SPH];
+
+/** Leader Sales: Dashboard, pengajuan (bisa buat/edit), katalog, dan aktivitas; menu kerja specialist dan approval tidak ditampilkan. */
+const LEADER_SALES_MENU: QmsMenuGroup[] = [
+  DASHBOARD,
+  PENGAJUAN,
+  { ...PRODUCT_DATA, items: PRODUCT_DATA.items.filter((i) => i.href === "/qms/catalog") },
+  ACTIVITY,
+  SPH,
+];
 
 /** Menu sidebar sesuai role; Login As superadmin ada di footer sidebar sebagai modal. */
 export function getQmsMenu(role: Role | undefined | null): QmsMenuGroup[] {
   if (role === "SUPERADMIN") return SUPERADMIN_MENU;
+  if (role === "LEADER_SALES") return LEADER_SALES_MENU;
   if (role === "ADMIN_SALES") return ADMIN_SALES_MENU;
   switch (portalOf(role)) {
     case "sales":
@@ -113,7 +142,9 @@ export function getQmsMenu(role: Role | undefined | null): QmsMenuGroup[] {
 }
 
 export function titleFor(pathname: string): string {
-  if (pathname.startsWith("/qms/my-tasks/")) return "Task Detail";
+  if (pathname.startsWith("/qms/new-task/")) return "Task Detail";
+  if (pathname.startsWith("/qms/vendor/")) return "Detail Vendor";
+  if (pathname.startsWith("/qms/leader/eproc-inbox/") || pathname.startsWith("/qms/leader/sph-mandiri-inbox/")) return "Detail Request";
   if (pathname.startsWith("/qms/sales/eproc/")) return "Form Quotation";
   if (pathname.startsWith("/qms/sales/usulan/")) return "SPH Mandiri";
   if (pathname.startsWith("/qms/leader/approval-request/") || pathname.startsWith("/qms/leader/approval-usulan/")) {

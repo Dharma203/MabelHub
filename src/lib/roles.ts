@@ -2,7 +2,8 @@ export const ROLE_LABELS: Record<Role, string> = {
   SUPERADMIN: "Superadmin",
   ADMIN: "Admin",
   LEADER_PROJECT: "Leader Project",
-  LEADER: "Leader",
+  LEADER_SALES: "Leader Sales",
+  LEADER_SPECIALIST: "Leader Specialist",
   SALES: "Sales",
   TELEMARKETING: "Telemarketing",
   ADMIN_SALES: "Admin Sales",
@@ -16,7 +17,8 @@ export const ROLES = [
   'SUPERADMIN',
   'ADMIN', // legacy: belum dipetakan (keputusan: dibiarkan dulu)
   'LEADER_PROJECT',
-  'LEADER',
+  'LEADER_SALES',
+  'LEADER_SPECIALIST',
   'SALES',
   'TELEMARKETING',
   'ADMIN_SALES', 
@@ -27,6 +29,18 @@ export const ROLES = [
 ] as const
 
 export type Role = (typeof ROLES)[number]
+
+/** Dua jenis Leader: Specialist (approval, hak lama Leader) dan Sales (hanya lihat, kecuali E-Procurement dan Usulan Sales). */
+export const LEADER_ROLES = ['LEADER_SALES', 'LEADER_SPECIALIST'] as const
+
+export function isLeaderRole(role: unknown): role is (typeof LEADER_ROLES)[number] {
+  return role === 'LEADER_SALES' || role === 'LEADER_SPECIALIST'
+}
+
+/** Superadmin dan Leader Sales boleh membuka semua halaman; yang menulis tetap dibatasi di server. */
+export function hasSuperView(role: unknown): boolean {
+  return role === 'SUPERADMIN' || role === 'LEADER_SALES'
+}
 
 export function isRole(value: unknown): value is Role {
   return (

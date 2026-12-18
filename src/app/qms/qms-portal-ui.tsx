@@ -30,6 +30,7 @@ export type RequestRow = {
   deadlineUsulan?: string | null;
   statusUsulan?: string | null;
   statusAkhir?: string | null;
+  categoryStatuses?: Record<string, string>;
   items?: {
     id?: string;
     kategori?: string;
@@ -115,6 +116,11 @@ export function useProposalRows() {
   );
 }
 
+function EditAction({ href }: { href: string | null }) {
+  if (!href) return <button type="button" className="secondary-button" disabled title="Request sudah diambil admin, tidak bisa diubah">Edit</button>;
+  return <Link className="secondary-button" href={href}>Edit</Link>;
+}
+
 export function LoadState({ state, children }: { state: Loaded<unknown>; children: React.ReactNode }) {
   return <AsyncState loading={state.loading} error={state.error} onRetry={state.reload}>{children}</AsyncState>;
 }
@@ -150,6 +156,10 @@ export function RequestListPanel({
   empty,
   actions,
   approvalColumns,
+  viewHref,
+  editHref,
+  filter,
+  hideStatus,
   expandable,
 }: {
   tipe: "request" | "usulan";
@@ -161,17 +171,28 @@ export function RequestListPanel({
   actions?: React.ReactNode;
   /** Halaman approval request: "Status Usulan", "Status Akhir", dan "Partial Item". */
   approvalColumns?: boolean;
+  /** Tujuan klik baris/nomor request; bawaannya `${detailBase}/${id}`. */
+  viewHref?: (r: RequestRow) => string;
+  /** Menambah kolom Actions berisi tombol Edit; null = request tidak bisa diedit. */
+  editHref?: (r: RequestRow) => string | null;
+  /** Hanya baris yang lolos filter yang ditampilkan. */
+  filter?: (r: RequestRow) => boolean;
+  hideStatus?: boolean;
   /** Baris membuka rekap data di tempat; halaman detail/revisi lewat ikon edit. */
   expandable?: boolean;
 }) {
   const state = useRequestRows(tipe);
+  const hrefOf = viewHref ?? (detailBase ? (r: RequestRow) => `${detailBase}/${encodeURIComponent(r.requestId)}` : undefined);
   const [q, setQ] = useState("");
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    if (!needle) return state.rows;
-    return state.rows.filter((r) =>
+    const base = filter ? state.rows.filter(filter) : state.rows;
+    if (!needle) return base;
+    return base.filter((r) =>
       [r.requestId, r.requestor, r.pemohon, r.lokasi].some((v) => norm(v).includes(needle)),
     );
+    // filter berupa fungsi modul yang stabil dari pemanggil.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.rows, q]);
 
   return (
@@ -181,13 +202,13 @@ export function RequestListPanel({
         <DataTable
           rows={rows}
           rowKey={(r) => r.requestId}
-          rowHref={detailBase && !expandable ? (r) => `${detailBase}/${encodeURIComponent(r.requestId)}` : undefined}
+          rowHref={expandable ? undefined : hrefOf}
           expand={expandable ? (r) => <RequestRecap row={r} /> : undefined}
           empty={empty}
-          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), ...(approvalColumns ? ["Partial Item"] : []), "Tanggal Masuk", approvalColumns ? "Status Usulan" : "Status", ...(approvalColumns ? ["Status Akhir"] : []), ...(expandable ? ["Aksi"] : [])]}
+          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), ...(approvalColumns ? ["Partial Item"] : []), "Tanggal Masuk", ...(hideStatus ? [] : [approvalColumns ? "Status Usulan" : "Status"]), ...(approvalColumns ? ["Status Akhir"] : []), ...(editHref ? ["Actions"] : []), ...(expandable ? ["Aksi"] : [])]}
           row={(r) => [
-            detailBase && !expandable ? (
-              <Link key="id" className="mono" href={`${detailBase}/${encodeURIComponent(r.requestId)}`}>{r.requestId}</Link>
+            hrefOf && !expandable ? (
+              <Link key="id" className="mono" href={hrefOf(r)}>{r.requestId}</Link>
             ) : (
               <span key="id" className="mono">{r.requestId}</span>
             ),
@@ -199,11 +220,12 @@ export function RequestListPanel({
             ...(tipe === "request" ? [<ItemDoneBar key="done" items={r.items ?? []} />] : []),
             ...(approvalColumns ? [<PartialItemMark key="partial" items={r.items ?? []} />] : []),
             fmtDate(r.tanggalSubmit ?? null),
-            <RequestStatusPill key="st" status={r.statusUsulan} />,
+            ...(hideStatus ? [] : [<RequestStatusPill key="st" status={r.statusUsulan} />]),
             ...(approvalColumns ? [r.statusAkhir || "-"] : []),
-            ...(expandable
+            ...(editHref ? [<EditAction key="edit" href={editHref(r)} />] : []),
+            ...(expandable && detailBase
               ? [
-                  <Link key="edit" className="icon-button" href={`${detailBase}/${encodeURIComponent(r.requestId)}?ubah=1`} aria-label={`Revisi data ${r.requestId}`} title="Revisi data">
+                  <Link key="revisi" className="icon-button" href={`${detailBase}/${encodeURIComponent(r.requestId)}?ubah=1`} aria-label={`Revisi data ${r.requestId}`} title="Revisi data">
                     <Pencil className="size-4" aria-hidden />
                   </Link>,
                 ]

@@ -18,7 +18,7 @@ const KIND: Record<Kind, { label: string; detailBase: string; listHref: string; 
   request: {
     label: "Request",
     detailBase: "/qms/leader/approval-request",
-    listHref: "/qms/leader/approval-request",
+    listHref: "/qms/leader/approval-menunggu",
     empty: "Tidak ada request yang menunggu.",
   },
   usulan: {

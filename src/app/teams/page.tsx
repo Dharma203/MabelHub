@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 
 import { useSession } from "@/components/session/SessionProvider";
 import SearchableSelect from "@/components/ui/SearchableSelect";
+import { hasSuperView } from "@/lib/roles";
 
 type TeamDoc = {
   _id: string;
   name: string;
   leaderId: string;
   leaderName?: string;
+  specialistLeaderName?: string;
   memberIds: string[];
 };
 
@@ -19,7 +21,7 @@ type UserLite = {
   _id: string;
   fullName?: string;
   username?: string;
-  role: "SUPERADMIN" | "ADMIN" | "LEADER" | "SALES";
+  role: "SUPERADMIN" | "ADMIN" | "LEADER_SALES" | "LEADER_SPECIALIST" | "SALES";
   teamId?: string | null;
 };
 
@@ -47,6 +49,7 @@ export default function TeamsPage() {
   // create form
   const [name, setName] = useState("");
   const [leaderId, setLeaderId] = useState("");
+  const [specialistLeaderId, setSpecialistLeaderId] = useState("");
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [err, setErr] = useState("");
@@ -55,17 +58,21 @@ export default function TeamsPage() {
   useEffect(() => {
     if (sessionLoading) return;
     if (!user) return void router.replace("/");
-    if (user.role !== "SUPERADMIN") return void router.replace("/dashboard");
+    if (!hasSuperView(user.role)) return void router.replace("/dashboard");
   }, [sessionLoading, user, router]);
 
   const leaders = useMemo(
-    () => users.filter((u) => u.role === "LEADER"),
+    () => users.filter((u) => u.role === "LEADER_SALES"),
+    [users],
+  );
+  const specialists = useMemo(
+    () => users.filter((u) => u.role === "LEADER_SPECIALIST"),
     [users],
   );
   const sales = useMemo(() => users.filter((u) => u.role === "SALES"), [users]);
 
   async function loadAll() {
-    if (!user || user.role !== "SUPERADMIN") return;
+    if (!user || !hasSuperView(user.role)) return;
 
     setLoading(true);
     setErr("");
@@ -99,6 +106,7 @@ export default function TeamsPage() {
           name: String(t.name || ""),
           leaderId: String(t.leaderId || ""),
           leaderName: t.leaderName ? String(t.leaderName) : undefined,
+          specialistLeaderName: t.specialistLeaderName ? String(t.specialistLeaderName) : undefined,
           memberIds: Array.isArray(t.memberIds) ? t.memberIds.map(String) : [],
         })),
       );
@@ -133,7 +141,7 @@ export default function TeamsPage() {
   }
 
   async function createTeam() {
-    if (!user || user.role !== "SUPERADMIN") return;
+    if (!user || !hasSuperView(user.role)) return;
 
     setErr("");
     const nm = name.trim();
@@ -145,7 +153,7 @@ export default function TeamsPage() {
       const res = await fetch("/api/teams", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: nm, leaderId, memberIds }),
+        body: JSON.stringify({ name: nm, leaderId, specialistLeaderId, memberIds }),
       });
 
       const json = await res.json().catch(() => ({}));
@@ -156,6 +164,7 @@ export default function TeamsPage() {
 
       setName("");
       setLeaderId("");
+      setSpecialistLeaderId("");
       setMemberIds([]);
       await loadAll();
     } catch (e: any) {
@@ -166,7 +175,7 @@ export default function TeamsPage() {
   }
 
   if (sessionLoading) return null;
-  if (!user || user.role !== "SUPERADMIN") return null;
+  if (!user || !hasSuperView(user.role)) return null;
 
   return (
     <div className="min-h-screen bg-blue-50">
@@ -207,7 +216,7 @@ export default function TeamsPage() {
 
                 <div>
                   <div className="text-xs font-semibold text-gray-700">
-                    Leader
+                    Leader Sales
                   </div>
                   <SearchableSelect
                     value={leaderId}
@@ -216,7 +225,23 @@ export default function TeamsPage() {
                       value: u._id,
                       label: `${displayName(u)} (${u.username})${u.teamId ? " • sudah punya team" : ""}`,
                     }))}
-                    placeholder="-- pilih leader --"
+                    placeholder="-- pilih leader sales --"
+                    className="mt-2 border-0"
+                  />
+                </div>
+
+                <div>
+                  <div className="text-xs font-semibold text-gray-700">
+                    Leader Specialist (opsional)
+                  </div>
+                  <SearchableSelect
+                    value={specialistLeaderId}
+                    onChange={(val: string) => setSpecialistLeaderId(val)}
+                    options={specialists.map((u) => ({
+                      value: u._id,
+                      label: `${displayName(u)} (${u.username})${u.teamId ? " • sudah punya team" : ""}`,
+                    }))}
+                    placeholder="-- pilih leader specialist --"
                     className="mt-2 border-0"
                   />
                 </div>
@@ -295,7 +320,8 @@ export default function TeamsPage() {
                 <thead className="bg-white font-semibold text-black hidden lg:table-header-group">
                   <tr>
                     <th className="px-5 py-3">Nama</th>
-                    <th className="px-5 py-3">Leader</th>
+                    <th className="px-5 py-3">Leader Sales</th>
+                    <th className="px-5 py-3">Leader Specialist</th>
                     <th className="px-5 py-3">Jumlah Sales</th>
                     <th className="px-5 py-3">Aksi</th>
                   </tr>
@@ -310,6 +336,10 @@ export default function TeamsPage() {
                       <td className="px-5 py-2 lg:py-3 flex justify-between lg:table-cell border-b border-dashed border-gray-200 lg:border-0 items-center">
                         <span className="lg:hidden font-bold text-gray-500 uppercase text-[10px]">Leader</span>
                         <span className="text-right lg:text-left">{t.leaderName || t.leaderId}</span>
+                      </td>
+                      <td className="px-5 py-2 lg:py-3 flex justify-between lg:table-cell border-b border-dashed border-gray-200 lg:border-0 items-center">
+                        <span className="lg:hidden font-bold text-gray-500 uppercase text-[10px]">Leader Specialist</span>
+                        <span className="text-right lg:text-left">{t.specialistLeaderName || "-"}</span>
                       </td>
                       <td className="px-5 py-2 lg:py-3 flex justify-between lg:table-cell border-b border-dashed border-gray-200 lg:border-0 items-center">
                         <span className="lg:hidden font-bold text-gray-500 uppercase text-[10px]">Jumlah Sales</span>

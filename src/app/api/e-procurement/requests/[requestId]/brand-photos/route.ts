@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn, assertRole } from "@/lib/auth-server";
 import { canViewRequest } from "@/lib/eproc-access";
+import { notifyRequestParties } from "@/lib/qms-notifications";
 import { normalizeBrandKey } from "@/lib/eproc-product-fields";
 import { deletePhotos, isOwnUpload, photoView, type PhotoKeys } from "@/lib/eproc-photos";
 
@@ -63,7 +64,7 @@ export async function PUT(
   { params }: { params: Promise<{ requestId: string }> },
 ) {
   // Admin e-proc dan Leader (approval); jangkauan request tetap dicek canViewRequest.
-  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "ADMIN_SPECIALIST", "LEADER"]);
+  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "ADMIN_SPECIALIST", "LEADER_SALES", "LEADER_SPECIALIST"]);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -101,6 +102,12 @@ export async function PUT(
     { $set: { [`brandPhotoKeys.${brand}`]: keys, updatedAt: new Date() }, $unset: { [`brandPhotos.${brand}`]: "" } },
   );
   if (old) await deletePhotos([old]);
+  await notifyRequestParties(db, doc, auth.session.userId, {
+    title: "Foto Produk Diperbarui",
+    message: `${rid} · foto merek ${body.brand} diganti oleh ${auth.session.fullName || "User"}`,
+    link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,
+    requestId: rid,
+  });
 
   return NextResponse.json(
     photoView({

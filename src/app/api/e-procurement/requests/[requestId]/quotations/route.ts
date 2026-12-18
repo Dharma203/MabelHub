@@ -13,7 +13,7 @@ import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-sto
 
 /** Sales dan Admin Sales hanya boleh mengunduh SPH setelah Leader menetapkan RILIS SPH. */
 const DOWNLOAD_ONLY: readonly string[] = ["SALES", "ADMIN_SALES"];
-const SPH_ROLES: readonly Role[] = ["SUPERADMIN", "ADMIN", "LEADER", "SALES", "ADMIN_SALES"];
+const SPH_ROLES: readonly Role[] = ["SUPERADMIN", "ADMIN", "LEADER_SPECIALIST", "SALES", "ADMIN_SALES"];
 const released = (doc: Record<string, unknown>) => doc.statusAkhir === "RILIS SPH";
 
 /** Bahan surat penawaran untuk tombol Download PDF; hanya field yang dipakai di surat. */

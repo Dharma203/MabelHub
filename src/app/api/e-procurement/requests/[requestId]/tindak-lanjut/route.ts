@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
+import { notifyRequestParties } from "@/lib/qms-notifications";
 
 export async function PUT(
   req: Request,
@@ -112,6 +113,13 @@ export async function PUT(
       { status: 500 },
     );
   }
+
+  await notifyRequestParties(db, updated, auth.session.userId, {
+    title: "Tindak Lanjut Request",
+    message: `${rid} · ${actionString}`,
+    link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,
+    requestId: rid,
+  });
 
   return NextResponse.json({ data: updated });
 }

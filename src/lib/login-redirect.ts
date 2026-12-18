@@ -7,7 +7,7 @@ export function mabelHubPath(role: string | undefined | null): string {
 
 /** Halaman awal MPMS: Leader hanya punya Persetujuan, role lain di dashboard. */
 export function mpmsPath(role: string | undefined | null): string {
-  return role === 'LEADER' ? '/mpms/persetujuan' : '/mpms'
+  return role === 'LEADER_SPECIALIST' ? '/mpms/persetujuan' : '/mpms'
 }
 
 /**
@@ -16,7 +16,7 @@ export function mpmsPath(role: string | undefined | null): string {
  */
 export function postLoginPath(role: string | undefined | null): string {
   if (role === 'ADMIN_SPECIALIST' || role === 'SALES') return '/qms'
-  if (role === 'LEADER' || role === 'SUPERADMIN') return '/portal'
+  if (role === 'LEADER_SALES' || role === 'LEADER_SPECIALIST' || role === 'SUPERADMIN') return '/portal'
   if (role === 'ADMIN_PROCUREMENT') return '/mpms'
   return mabelHubPath(role)
 }

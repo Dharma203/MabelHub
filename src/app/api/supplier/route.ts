@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { assertLoggedIn, assertRole } from "@/lib/auth-server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { ensureSupplierIndexes } from "@/lib/supplier-indexes";
+import { pickSupplierFields, recordSupplierHistory } from "@/lib/supplier-history";
 import {
   SUPPLIER_COLLECTION,
   buildSupplierFilter,
@@ -69,7 +70,7 @@ export async function GET(req: Request) {
 
 // Admin Specialist dan Leader menambah vendor dari detail request; mengubah/menghapus tetap Superadmin.
 export async function POST(req: Request) {
-  const gate = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SPECIALIST", "LEADER"]);
+  const gate = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SPECIALIST", "LEADER_SALES", "LEADER_SPECIALIST"]);
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
@@ -100,6 +101,13 @@ export async function POST(req: Request) {
     const result = await db
       .collection<SupplierDoc>(SUPPLIER_COLLECTION)
       .insertOne(doc);
+    await recordSupplierHistory(db, {
+      supplierId: String(result.insertedId),
+      action: "create",
+      changed: [],
+      snapshot: pickSupplierFields(fields),
+      by,
+    });
 
     return NextResponse.json(
       { ok: true, data: { ...doc, _id: result.insertedId } },

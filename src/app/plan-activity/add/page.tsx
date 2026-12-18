@@ -1,5 +1,6 @@
 'use client'
 
+import { isLeaderRole } from "@/lib/roles";
 import { useEffect, useMemo, useState, Suspense, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 
@@ -279,7 +280,7 @@ function AddPlansContent() {
     if (!sessionLoading && user) {
       const ok =
         user.role === 'SALES' ||
-        user.role === 'LEADER' ||
+        isLeaderRole(user.role) ||
         user.role === 'ADMIN' ||
         user.role === 'SUPERADMIN' ||
         user.role === 'ADMIN_SALES'
@@ -290,7 +291,7 @@ function AddPlansContent() {
   // Assignee Logic for Leader/Admin
   const canPickAssignee = useMemo(() => {
     return (
-      user?.role === 'LEADER' ||
+      isLeaderRole(user?.role) ||
       user?.role === 'SUPERADMIN' ||
       user?.role === 'ADMIN' ||
       user?.role === 'ADMIN_SALES'
@@ -304,7 +305,7 @@ function AddPlansContent() {
     if (sessionLoading || !user || !canPickAssignee) return
     ;(async () => {
       try {
-        if (user.role === 'LEADER') {
+        if (isLeaderRole(user.role)) {
           const res = await fetch('/api/teams/me/members', {
             cache: 'no-store',
           })
@@ -345,7 +346,7 @@ function AddPlansContent() {
             })
             .filter(
               (x: AssigneeOption) =>
-                x.userId && (x.role === 'SALES' || x.role === 'LEADER'),
+                x.userId && (x.role === 'SALES' || isLeaderRole(x.role)),
             )
 
           setAssigneeOptions(list)

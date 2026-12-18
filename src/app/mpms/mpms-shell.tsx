@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -34,7 +35,6 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
   const { user, loading: sessionLoading } = useSession();
   const { data } = useMpms();
   const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -65,12 +65,12 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <PortalScope className={collapsed ? "collapsed" : undefined}>
+    <PortalScope>
       <div className="app-shell">
         <aside className="sidebar" style={open ? { transform: "translateX(0)" } : undefined}>
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">P</div>
-            <div>
+            <div className="brand-text">
               <strong>PMS</strong>
               <span>{canOpen(role) ? "Admin Procurement" : "Leader"}</span>
             </div>
@@ -91,7 +91,7 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
                       onClick={() => setOpen(false)}
                     >
                       <span className="nav-icon"><Icon d={item.icon} /></span>
-                      <span>{item.label}</span>
+                      <span className="nav-label">{item.label}</span>
                       {count > 0 && <span className="nav-badge">{count}</span>}
                     </Link>
                   );
@@ -100,10 +100,10 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <div className="sidebar-footer">
-            {(role === "SUPERADMIN" || role === "LEADER") && (
-              <Link className="nav-item" href={role === "LEADER" ? "/dashboard-request" : "/dashboard-response"} title="Kembali ke MabelHub">
+            {(role === "SUPERADMIN" || isLeaderRole(role)) && (
+              <Link className="nav-item" href={isLeaderRole(role) ? "/dashboard-request" : "/dashboard-response"} title="Kembali ke MabelHub">
                 <span className="nav-icon"><Icon d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z" /></span>
-                <span>Kembali ke MabelHub</span>
+                <span className="nav-label">Kembali ke MabelHub</span>
               </Link>
             )}
             <button
@@ -115,7 +115,7 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
               onClick={() => post("/api/auth/logout", () => router.replace("/"))}
             >
               <span className="nav-icon"><Icon d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-5ZM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5Z" /></span>
-              <span>Logout</span>
+              <span className="nav-label">Logout</span>
             </button>
           </div>
         </aside>
@@ -130,9 +130,6 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
           <header className="topbar">
             <button className="menu-toggle" type="button" aria-label="Buka menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
               <Icon d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h18v2H3v-2Z" />
-            </button>
-            <button className="icon-button sidebar-toggle-desktop" type="button" aria-label="Ciutkan sidebar" title="Ciutkan / lebarkan sidebar" onClick={() => setCollapsed((v) => !v)}>
-              <Icon d="M3 6h18v2H3V6Zm0 5h12v2H3v-2Zm0 5h18v2H3v-2Z" />
             </button>
             <div>
               <p className="eyebrow" suppressHydrationWarning>{dateLabel}</p>

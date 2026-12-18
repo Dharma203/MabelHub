@@ -52,7 +52,7 @@ describe("POST /api/e-procurement/requests/[requestId]/quotations", () => {
   });
 
   it("Leader hanya boleh menerbitkan untuk request miliknya atau timnya", async () => {
-    role = "LEADER";
+    role = "LEADER_SPECIALIST";
     fake = createFakeDb({
       teams: [{ leaderId: "u1", memberIds: ["s1"] }],
       eproc_requests: [

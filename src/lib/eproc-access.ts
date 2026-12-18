@@ -1,3 +1,5 @@
+import { ledBy } from "@/lib/team-leader";
+import { isLeaderRole } from "@/lib/roles";
 import type { Db } from "mongodb";
 import { withKategori } from "./category-mapping";
 import { visibleGroups } from "./e-procurement-backup";
@@ -16,8 +18,8 @@ const SEE_ALL = ["SUPERADMIN", "ADMIN", "ADMIN_SALES"];
 
 /** Pemilik yang request-nya boleh dilihat: Leader = diri + tim, selain itu diri sendiri. */
 async function ownerIds(db: Db, session: Session): Promise<string[]> {
-  if (session.role !== "LEADER") return [session.userId];
-  const team = await db.collection("teams").findOne({ leaderId: session.userId });
+  if (!isLeaderRole(session.role)) return [session.userId];
+  const team = await db.collection("teams").findOne(ledBy(session.userId));
   return [...new Set<string>([session.userId, ...(team?.memberIds ?? [])])];
 }
 

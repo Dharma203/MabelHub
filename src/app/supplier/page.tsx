@@ -1,5 +1,6 @@
 "use client";
 
+import { hasSuperView } from "@/lib/roles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Download, Loader2, Pencil, Plus, Upload, X } from "lucide-react";
@@ -231,7 +232,7 @@ function toPayload(form: FormState): SupplierFields {
 export default function SupplierPage() {
   const router = useRouter();
   const { user, loading: sessionLoading } = useSession();
-  const authorized = user?.role === "SUPERADMIN";
+  const authorized = hasSuperView(user?.role);
 
   const [rows, setRows] = useState<SupplierRow[]>([]);
   const [pagination, setPagination] = useState<Pagination>(EMPTY_PAGINATION);
@@ -261,7 +262,7 @@ export default function SupplierPage() {
       router.replace("/");
       return;
     }
-    if (user.role !== "SUPERADMIN") router.replace("/dashboard");
+    if (!hasSuperView(user.role)) router.replace("/dashboard");
   }, [sessionLoading, user, router]);
 
   // Opsi perusahaan berasal dari parameter pusat, sama dengan halaman lain.

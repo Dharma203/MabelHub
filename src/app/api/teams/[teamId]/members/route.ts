@@ -4,7 +4,7 @@ import { assertSuperadmin } from "@/lib/auth-server";
 import { ObjectId } from "mongodb";
 import { getParams, toObjectId } from "@/lib/api-helpers";
 
-type UserRole = "SUPERADMIN" | "ADMIN" | "LEADER" | "SALES";
+type UserRole = "SUPERADMIN" | "ADMIN" | "LEADER_SALES" | "LEADER_SPECIALIST" | "SALES";
 type UserDoc = {
   role: UserRole;
   teamId?: string | null;
@@ -16,6 +16,7 @@ type TeamDoc = {
   name: string;
   leaderId: string;
   leaderName: string;
+  specialistLeaderId?: string;
   memberIds: string[];
   createdAt: Date;
   updatedAt: Date;
@@ -51,7 +52,7 @@ export async function PUT(
       { status: 404 },
     );
 
-  const cleaned = memberIds.filter((x) => x && x !== team.leaderId);
+  const cleaned = memberIds.filter((x) => x && x !== team.leaderId && x !== team.specialistLeaderId);
   const memberOids = cleaned
     .map((x) => (ObjectId.isValid(x) ? new ObjectId(x) : null))
     .filter(Boolean) as ObjectId[];

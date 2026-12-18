@@ -18,6 +18,8 @@ import {
 import type { LetterLine } from "@/lib/quotation-pdf";
 import { defaultTerms } from "@/lib/sales-proposal";
 
+import { TermsPicker } from "@/components/sales-proposal/terms-picker";
+import { LegacyEmbed } from "@/components/ui/legacy-embed";
 import { EmptyRow } from "@/components/ui/panel";
 
 export type SphRequest = {
@@ -27,10 +29,11 @@ export type SphRequest = {
   assignedTo?: { role?: string; userId?: string; fullName?: string };
   pemohon?: string;
   lokasi?: string;
+  statusAkhir?: string | null;
   items?: QuotationItem[];
   brandPhotos?: Record<string, string>;
   brandThumbs?: Record<string, string>;
-  /** T&C surat penawaran dari tab Term & Condition; kosong = bawaan usulan sales. */
+  /** T&C surat penawaran; kosong = bawaan usulan sales. */
   termsSph?: string[];
 };
 
@@ -209,7 +212,7 @@ function ProviderCard({
 }
 
 /** Tab Generate SPH: surat penawaran per penyedia dari barang Done, dengan pengaturan gambar seperti Usulan Sales. */
-export function SphTab({ request, notify }: { request: SphRequest; notify: (m: string, tone?: "success" | "error") => void }) {
+export function SphTab({ request, notify, onTermsSaved }: { request: SphRequest; notify: (m: string, tone?: "success" | "error") => void; onTermsSaved: (terms: string[]) => void }) {
   const groups = useMemo(() => groupQuotationItems(request.items ?? []), [request.items]);
   const [placement, setPlacement] = useState<Placement>("lampiran");
   const [columns, setColumns] = useState<Columns>(1);
@@ -218,6 +221,8 @@ export function SphTab({ request, notify }: { request: SphRequest; notify: (m: s
   const [busyKey, setBusyKey] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const urls = useRef<string[]>([]);
+  const savedTerms = request.termsSph ?? defaultTerms();
+  const [terms, setTerms] = useState<string[]>(savedTerms);
 
   useEffect(() => {
     const held = urls.current;
@@ -253,7 +258,20 @@ export function SphTab({ request, notify }: { request: SphRequest; notify: (m: s
     setBusyKey(group.key);
     setErrors((e) => ({ ...e, [group.key]: "" }));
     try {
-      const letter = await buildLetter(request, group, {
+      // T&C tersimpan otomatis saat surat dibuat; tidak ada tombol simpan terpisah.
+      const clean = terms.map((t) => t.trim()).filter(Boolean);
+      if (JSON.stringify(clean) !== JSON.stringify(savedTerms)) {
+        const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(request.requestId)}/approval`, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ terms: clean }),
+        });
+        const json = (await res.json().catch(() => ({}))) as { data?: { terms: string[] }; error?: string };
+        if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan Term & Condition");
+        onTermsSaved(json.data.terms);
+      }
+      const letter = await buildLetter({ ...request, termsSph: clean }, group, {
         placement,
         columns: selected < 2 ? 1 : columns,
         skipPhotos,
@@ -275,13 +293,40 @@ export function SphTab({ request, notify }: { request: SphRequest; notify: (m: s
     }
   }
 
-  if (groups.length === 0) {
-    return <EmptyRow text="Belum ada barang Done yang punya penyedia, jadi surat penawaran belum bisa dibuat." />;
-  }
+  const items = request.items ?? [];
+  const total = groups.reduce((sum, g) => sum + g.total, 0);
+  const overview: [string, string][] = [
+    ["Request Number", request.requestId],
+    ["Pemohon", request.pemohon || "-"],
+    ["Lokasi", request.lokasi || "-"],
+    ["Status Akhir", request.statusAkhir || "-"],
+    ["Penyedia", String(groups.length)],
+    ["Total Penawaran", formatRupiah(total)],
+  ];
 
   return (
-    <div>
+    <div className="sph-tab">
       <div className="panel-body">
+        <h3 className="form-section">Overview</h3>
+        <dl className="kv-grid">
+          {overview.map(([k, v]) => <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+        <p className="section-note" style={{ marginTop: 12 }}>{items.length} barang di request, {groups.reduce((n, g) => n + g.lines.length, 0)} masuk surat (hanya yang Done).</p>
+      </div>
+
+      {groups.length === 0 ? (
+        <div className="section-divider"><EmptyRow text="Belum ada barang Done yang punya penyedia, jadi surat penawaran belum bisa dibuat." /></div>
+      ) : (
+      <>
+      <div className="panel-body section-divider">
+        <h3 className="form-section">Term &amp; Condition</h3>
+        <p className="section-note">Tertulis di surat penawaran dan tersimpan otomatis saat Preview atau Generate SPH.</p>
+        <LegacyEmbed>
+          <TermsPicker value={terms} onChange={setTerms} />
+        </LegacyEmbed>
+      </div>
+
+      <div className="panel-body section-divider">
         <h3 className="form-section">Pengaturan Gambar</h3>
         <p className="section-note">
           Berlaku untuk semua surat di bawah. Hanya barang berstatus Done yang masuk surat, satu surat per penyedia.
@@ -343,6 +388,8 @@ export function SphTab({ request, notify }: { request: SphRequest; notify: (m: s
           />
         ))}
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -183,7 +184,7 @@ export default function EProcurementDetailPage() {
     user?.role === "SUPERADMIN" ||
     user?.role === "ADMIN" ||
     user?.role === "ADMIN_SPECIALIST" ||
-    user?.role === "LEADER";
+    isLeaderRole(user?.role);
 
   useEffect(() => {
     if (!sessionLoading && user && !isAdmin) router.replace("/dashboard-request");
@@ -283,7 +284,7 @@ export default function EProcurementDetailPage() {
   // "Proses" = status lama admin-response untuk barang yang sedang dikerjakan.
   const isWorking = status === "Drafting" || status === "Proses";
   // Leader hanya memantau; pengerjaan request milik Admin.
-  const canAct = !row?.viewOnly && user?.role !== "LEADER";
+  const canAct = !row?.viewOnly && !isLeaderRole(user?.role);
   const canHold = canAct && isWorking;
   const canResume = canAct && status === "Hold";
   const canCancel = canAct && (status === "Masuk" || isWorking || status === "Hold");

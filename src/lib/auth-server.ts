@@ -28,7 +28,9 @@ export function assertRole(
 ) {
   const auth = assertLoggedIn(req)
   if (!auth.ok) return auth
-  if (!allowed.includes(auth.session.role)) {
+  // Leader Sales: semua endpoint baca terbuka; tulis dibatasi di middleware (leaderSalesMayCall).
+  const viewOnlyPass = auth.session.role === 'LEADER_SALES' && ['GET', 'HEAD'].includes(req.method)
+  if (!viewOnlyPass && !allowed.includes(auth.session.role)) {
     return {
       ok: false as const,
       status: 403,
@@ -62,7 +64,7 @@ export function assertEProcAdmin(req: Request) {
 export function assertLeaderOrSales(req: Request) {
   return assertRole(
     req,
-    ['LEADER', 'SALES'],
+    ['LEADER_SALES', 'LEADER_SPECIALIST', 'SALES'],
     'LEADER/SALES only',
   )
 }

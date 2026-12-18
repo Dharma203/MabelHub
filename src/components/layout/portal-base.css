@@ -239,7 +239,6 @@
   color: var(--navy-950);
 }
 .qms .dashboard{
-  max-width: 1500px;
   margin: 0 auto;
   padding: 26px 32px 40px;
 }
@@ -680,17 +679,19 @@
 .qms .toast{
   position: fixed;
   z-index: 50;
-  right: 24px;
   bottom: 24px;
-  max-width: 320px;
-  padding: 12px 16px;
+  left: 50%;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 14px 20px;
+  text-align: center;
   border-radius: 8px;
   color: #fff;
   background: var(--navy-950);
   box-shadow: 0 10px 30px rgba(8, 26, 51, .22);
   font-size: 13px;
   opacity: 0;
-  transform: translateY(12px);
+  transform: translate(-50%, 12px);
   pointer-events: none;
   transition: .22s ease;
 }
@@ -698,7 +699,8 @@
 .qms .toast.error{background:#b91c1c}
 .qms .toast.show{
   opacity: 1;
-  transform: translateY(0);
+  transform: translate(-50%, 0);
+  pointer-events: auto;
 }
 .qms .sidebar-overlay{
   display: none;

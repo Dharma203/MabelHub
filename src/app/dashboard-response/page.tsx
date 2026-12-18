@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import { useEffect, useMemo, useState, useCallback } from "react";
 
 import { useSession } from "@/components/session/SessionProvider";
@@ -257,7 +258,7 @@ export default function DashboardResponsePage() {
     if (!sessionLoading) {
       if (!user) {
         router.replace("/");
-      } else if (!["SUPERADMIN", "ADMIN", "ADMIN_SPECIALIST", "LEADER"].includes(user.role)) {
+      } else if (!["SUPERADMIN", "ADMIN", "ADMIN_SPECIALIST", "LEADER_SALES", "LEADER_SPECIALIST"].includes(user.role)) {
         router.replace("/dashboard-request");
       }
     }
@@ -878,7 +879,7 @@ export default function DashboardResponsePage() {
                         row={r}
                         taking={takingId === r.requestId}
                         // Leader hanya memantau; API take khusus Admin.
-                        onTake={user?.role === "LEADER" ? undefined : () => onTake(r.requestId)}
+                        onTake={isLeaderRole(user?.role) ? undefined : () => onTake(r.requestId)}
                       />
                     ))
                 ) : (

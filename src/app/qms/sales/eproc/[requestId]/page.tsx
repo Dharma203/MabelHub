@@ -15,8 +15,9 @@ export default function RequestDetailPage() {
   const rid = decodeURIComponent(params.requestId ?? "");
   const [version, setVersion] = useState(0);
   const router = useRouter();
-  // Ikon edit di daftar membuka halaman ini langsung dalam mode revisi.
-  const startEditing = useSearchParams().get("ubah") === "1";
+  // Ikon edit di daftar membuka halaman ini langsung dalam mode revisi (?ubah=1; Leader Sales memakai ?edit=1).
+  const searchParams = useSearchParams();
+  const startEditing = searchParams.get("ubah") === "1" || searchParams.get("edit") === "1";
 
   return (
     <>

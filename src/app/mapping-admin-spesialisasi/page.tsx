@@ -1,5 +1,6 @@
 "use client";
 
+import { hasSuperView } from "@/lib/roles";
 import { useEffect, useState, type FormEvent } from "react";
 import { Loader2, Pencil, Plus, ShieldAlert } from "lucide-react";
 
@@ -63,7 +64,7 @@ function CategoryBadges({ categories }: { categories: SpecialistCategory[] }) {
 
 export default function AdminSpecialistMappingPage() {
   const { user, loading: sessionLoading } = useSession();
-  const allowed = user?.role === "SUPERADMIN";
+  const allowed = hasSuperView(user?.role);
 
   const [sort, setSort] = useState(DEFAULT_SORT);
   const [page, setPage] = useState(1);

@@ -7,12 +7,15 @@ import { useParams, useRouter } from "next/navigation";
 
 import { useSession } from "@/components/session/SessionProvider";
 import ConfirmModal from "@/components/modals/ConfirmModal";
+import { hasSuperView } from "@/lib/roles";
 
 type TeamDoc = {
   _id: string;
   name: string;
   leaderId: string;
   leaderName?: string;
+  specialistLeaderId?: string;
+  specialistLeaderName?: string;
   memberIds: string[];
 };
 
@@ -55,6 +58,7 @@ export default function TeamDetailPage() {
   const [err, setErr] = useState("");
   const [info, setInfo] = useState("");
 
+  const [specialistPick, setSpecialistPick] = useState("");
   const [toAdd, setToAdd] = useState<string[]>([]);
   const [toRemove, setToRemove] = useState<string[]>([]);
   const [confirmSave, setConfirmSave] = useState(false);
@@ -69,11 +73,11 @@ export default function TeamDetailPage() {
   useEffect(() => {
     if (sessionLoading) return;
     if (!user) return void router.replace("/");
-    if (user.role !== "SUPERADMIN") return void router.replace("/dashboard");
+    if (!hasSuperView(user.role)) return void router.replace("/dashboard");
   }, [sessionLoading, user, router]);
 
   async function load() {
-    if (!user || user.role !== "SUPERADMIN") return;
+    if (!user || !hasSuperView(user.role)) return;
 
     setLoading(true);
     setErr("");
@@ -102,9 +106,12 @@ export default function TeamDetailPage() {
         name: String(t.name || ""),
         leaderId: String(t.leaderId || ""),
         leaderName: t.leaderName ? String(t.leaderName) : undefined,
+        specialistLeaderId: t.specialistLeaderId ? String(t.specialistLeaderId) : undefined,
+        specialistLeaderName: t.specialistLeaderName ? String(t.specialistLeaderName) : undefined,
         memberIds: Array.isArray(t.memberIds) ? t.memberIds.map(String) : [],
       };
       setTeam(nextTeam);
+      setSpecialistPick(nextTeam.specialistLeaderId ?? "");
 
       const uArr = pickUsers(uJson);
       setUsers(
@@ -158,6 +165,31 @@ export default function TeamDetailPage() {
 
   function toggle(arr: string[], setArr: (v: string[]) => void, id: string) {
     setArr(arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
+  }
+
+  async function saveSpecialist() {
+    if (!team || !user || user.role !== "SUPERADMIN") return;
+    setErr("");
+    setInfo("");
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/teams/${encodeURIComponent(team._id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ specialistLeaderId: specialistPick }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErr(json?.error || "Gagal menyimpan Leader Specialist");
+        return;
+      }
+      setInfo("Leader Specialist diperbarui.");
+      await load();
+    } catch (e: any) {
+      setErr(e?.message || "Gagal menyimpan");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function saveMembers() {
@@ -230,7 +262,7 @@ export default function TeamDetailPage() {
   }
 
   if (sessionLoading) return null;
-  if (!user || user.role !== "SUPERADMIN") return null;
+  if (!user || !hasSuperView(user.role)) return null;
 
   return (
     <div className="min-h-screen bg-blue-50">
@@ -279,7 +311,7 @@ export default function TeamDetailPage() {
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/10">
                     <div className="text-xs font-semibold text-gray-700">
-                      Leader
+                      Leader Sales
                     </div>
                     <div className="mt-2 text-sm font-semibold">
                       {leader
@@ -288,6 +320,36 @@ export default function TeamDetailPage() {
                     </div>
                     <div className="mt-1 text-xs text-gray-600">
                       {team.leaderId}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/10">
+                    <div className="text-xs font-semibold text-gray-700">
+                      Leader Specialist
+                    </div>
+                    <div className="mt-2 text-sm font-semibold">{team.specialistLeaderName || "-"}</div>
+                    <div className="mt-2 flex gap-2">
+                      <select
+                        aria-label="Pilih Leader Specialist"
+                        value={specialistPick}
+                        onChange={(e) => setSpecialistPick(e.target.value)}
+                        className="h-9 min-w-0 flex-1 rounded-lg border border-gray-300 px-2 text-sm"
+                      >
+                        <option value="">Tanpa Leader Specialist</option>
+                        {users
+                          .filter((u) => u.role === "LEADER_SPECIALIST" && (!u.teamId || u._id === team.specialistLeaderId))
+                          .map((u) => (
+                            <option key={u._id} value={u._id}>{displayName(u)}</option>
+                          ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={saving || specialistPick === (team.specialistLeaderId ?? "") || user.role !== "SUPERADMIN"}
+                        onClick={saveSpecialist}
+                        className="rounded-lg bg-blue-900 px-3 text-sm font-semibold text-white disabled:opacity-50"
+                      >
+                        Simpan
+                      </button>
                     </div>
                   </div>
 

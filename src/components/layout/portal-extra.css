@@ -46,9 +46,24 @@
 .qms .field input,.qms .field select,.qms .field textarea{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--slate-200);border-radius:7px;outline:0;color:var(--navy-950);background:#fff;font-size:12px}
 .qms .field input:focus,.qms .field select:focus,.qms .field textarea:focus{border-color:var(--blue-600)}
 .qms .field input[readonly]{background:var(--slate-100)}
+.qms .field .search-box{width:100%}
+.qms .field .search-box input{min-height:0;padding:0;border:0;border-radius:0;background:transparent}
 .qms .form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .qms .form-grid .wide{grid-column:1/-1}
+.qms select.item-status{appearance:none;-webkit-appearance:none;min-width:112px;height:32px;padding:0 32px 0 14px;border:0;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:14px}
+.qms select.item-status:disabled{cursor:not-allowed;opacity:.7;background-image:none;padding-right:14px}
+.qms select.item-status:focus-visible{outline:2px solid var(--blue-600);outline-offset:2px}
+.qms select.item-status.todo{color:#986312;background-color:#fff5df}
+.qms select.item-status.progress{color:#3730a3;background-color:#eef0fd}
+.qms select.item-status.pending{color:#475569;background-color:#eef2f6}
+.qms select.item-status.completed{color:#19765a;background-color:#eaf7f2}
+.qms select.item-status.partial{color:#6b21a8;background-color:#f3e8ff}
+.qms select.item-status.cancelled{color:#a63d3d;background-color:#fdeeee}
+.qms .item-section{margin-top:18px;padding-top:14px;border-top:1px solid var(--slate-200)}
+.qms .item-section .form-section{margin-bottom:12px}
+.qms .readonly-value{display:flex;align-items:center;min-height:38px;padding:8px 10px;border:1px solid var(--slate-200);border-radius:7px;color:var(--slate-500);background:var(--slate-100);font-size:12px}
 .qms .form-section{margin:0 0 6px;font-size:13px}
+.qms .sph-tab .form-section{font-weight:700}
 .qms .form-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:16px 20px;border-top:1px solid var(--slate-100)}
 .qms .item-card{padding:18px 20px;border-bottom:1px solid var(--slate-100)}
 .qms .item-card:last-child{border-bottom:0}
@@ -68,6 +83,26 @@
 .qms .cal-day{display:block;margin-bottom:4px;color:var(--slate-500);font-weight:700}
 .qms .cal-event{display:block;margin-bottom:3px;padding:2px 5px;border-radius:4px;color:#3730a3;background:#eef0fd;font-size:10px;font-weight:600;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qms .cal-event.late{color:#a63d3d;background:#fdeeee}
+.qms .cal-event.progress{color:#3730a3;background:#eef0fd}
+.qms .cal-event.pending{color:#475569;background:#eef2f6}
+.qms .cal-event.completed{color:#19765a;background:#eaf7f2}
+.qms .cal-event.todo{color:#986312;background:#fff5df}
+.qms .cal-event.cancel{color:#b45309;background:#ffedd5}
+.qms .cal-cell{position:relative}
+.qms .cal-more-wrap{position:static}
+.qms .cal-more{padding:0;border:0;background:none;color:var(--slate-500);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.qms .cal-more:hover,.qms .cal-more[aria-expanded="true"]{color:var(--slate-700,#334155)}
+.qms .cal-pop{position:absolute;z-index:20;top:100%;left:6px;display:flex;flex-direction:column;gap:3px;min-width:190px;max-height:220px;overflow-y:auto;margin-top:2px;padding:8px;border:1px solid var(--slate-200);border-radius:8px;background:#fff;box-shadow:0 8px 24px rgba(15,23,42,.14)}
+.qms .cal-pop.right{left:auto;right:6px}
+.qms .cal-pop .cal-event{margin:0}
+.qms .cal-dot.cancel{background:#f97316}
+.qms .cal-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:12px 16px 14px;list-style:none;font-size:12px;color:var(--slate-500)}
+.qms .cal-legend li{display:inline-flex;align-items:center;gap:7px}
+.qms .cal-dot{width:10px;height:10px;border-radius:3px}
+.qms .cal-dot.progress{background:#6366f1}
+.qms .cal-dot.pending{background:#94a3b8}
+.qms .cal-dot.completed{background:#2f9e7a}
+.qms .cal-dot.late{background:#d05a5a}
 .qms .list-row{display:flex;gap:12px;align-items:flex-start;padding:14px 20px;border-top:1px solid var(--slate-100)}
 .qms .list-row:first-child{border-top:0}
 .qms .list-row.unread{background:#eaf3fc}
@@ -84,13 +119,19 @@
 .qms .loading{display:grid;place-items:center;min-height:200px;color:var(--slate-500);font-size:13px}
 .qms .error-box{margin-bottom:16px;padding:12px 16px;border:1px solid #f2c4c4;border-radius:8px;color:#a63d3d;background:#fdeeee;font-size:12px}
 .qms .proto-note{margin-bottom:16px;padding:10px 14px;border:1px dashed #b9c9da;border-radius:8px;color:var(--navy-700);background:#f5f8fc;font-size:12px}
-.qms .sidebar-toggle-desktop{display:inline-grid}
-.qms.collapsed{--sidebar-width:72px}
-.qms.collapsed .brand>div:last-child,.qms.collapsed .nav-item>span:last-child,.qms.collapsed .nav-group,.qms.collapsed .nav-badge{display:none}
-.qms.collapsed .nav-item{justify-content:center;padding:0}
-.qms.collapsed .brand{padding:0 17px}
+/* Desktop: sidebar berupa strip ikon; saat di-hover/fokus melebar menutupi konten tanpa menggeser layout. */
+@media (min-width:821px){
+.qms{--sidebar-width:72px}
+.qms .sidebar{overflow:hidden;transition:width .2s ease,box-shadow .2s ease}
+.qms .sidebar:hover,.qms .sidebar:has(:focus-visible){width:238px;box-shadow:8px 0 28px rgba(8,26,51,.28)}
+.qms .brand{padding:0 17px}
+.qms .brand-text,.qms .nav-label,.qms .nav-badge{white-space:nowrap;opacity:0;transition:opacity .15s ease}
+.qms .nav-group{white-space:nowrap;color:transparent;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.16)) center/100% 1px no-repeat;transition:color .15s ease}
+.qms .nav-menu>div:first-child>.nav-group{background:none}
+.qms .sidebar:hover :is(.brand-text,.nav-label,.nav-badge),.qms .sidebar:has(:focus-visible) :is(.brand-text,.nav-label,.nav-badge){opacity:1;transition-delay:.08s}
+.qms .sidebar:hover .nav-group,.qms .sidebar:has(:focus-visible) .nav-group{color:#7f93ae;background:none;transition-delay:.08s}
+}
 @media (max-width:1100px){.qms .stats-grid.six{grid-template-columns:repeat(3,minmax(0,1fr))}.qms .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:820px){.qms.collapsed{--sidebar-width:238px}.qms.collapsed .brand>div:last-child,.qms.collapsed .nav-item>span:last-child,.qms.collapsed .nav-group{display:block}.qms .sidebar-toggle-desktop{display:none}}
 @media (max-width:600px){.qms .stats-grid.six,.qms .form-grid{grid-template-columns:1fr 1fr}}
 /* Scrollbar global disembunyikan di globals.css; tabel QMS butuh scroll horizontal yang terlihat. */
 .qms .main-content,.qms .panel,.qms .content-grid>*{min-width:0}
@@ -309,7 +350,7 @@ body:has(.qms){
 .qms .section-divider{border-top:1px solid var(--slate-100)}
 .qms .section-note{margin:0 0 12px;color:var(--slate-500);font-size:12px}
 .qms .field-hint{margin:2px 0 0;color:var(--slate-500);font-size:11px}
-.qms .field select:disabled{background:var(--slate-100);color:var(--slate-500);cursor:not-allowed}
+.qms .field input:disabled,.qms .field textarea:disabled,.qms .field select:disabled{background:var(--slate-100);color:var(--slate-500);-webkit-text-fill-color:var(--slate-500);opacity:1;cursor:not-allowed}
 
 /* Generate SPH */
 .qms .sph-photos{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}

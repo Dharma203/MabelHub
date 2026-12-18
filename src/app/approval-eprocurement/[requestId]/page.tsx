@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, usePathname } from "next/navigation";
 import { ExternalLink, FileText, Loader2, Pencil, Save, ShieldAlert } from "lucide-react";
@@ -106,7 +107,7 @@ export default function ApprovalEProcurementDetailPage() {
     : pathname.startsWith("/qms/leader/approval-usulan")
     ? "/qms/leader/approval-usulan"
     : pathname.startsWith("/qms/leader/")
-      ? "/qms/leader/approval-request"
+      ? "/qms/leader/approval-menunggu"
       : "/approval-eprocurement";
   const { user, loading: sessionLoading } = useSession();
   const allowed = !!user && APPROVAL_ROLES.includes(user.role);
@@ -239,7 +240,7 @@ export default function ApprovalEProcurementDetailPage() {
           backHref={listHref}
           actions={
             // Surat penawaran Admin tidak dibuat Leader (API-nya khusus Admin).
-            proposalOnly || user.role === "LEADER" ? null : (
+            proposalOnly || isLeaderRole(user.role) ? null : (
             <div className="flex flex-col items-end gap-1">
               <Button type="button" onClick={() => setShowQuotation(true)} disabled={quotationGroups.length === 0}>
                 <FileText className="size-4" aria-hidden />

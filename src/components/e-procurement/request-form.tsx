@@ -1,5 +1,6 @@
 'use client'
 
+import { isLeaderRole } from "@/lib/roles";
 import React, { useMemo, useState, useEffect, useRef } from 'react'
 
 import { useSession } from '@/components/session/SessionProvider'
@@ -278,6 +279,9 @@ export function EProcurementRequestForm({
   const [infoId, setInfoId] = useState('REQ-')
   // Revisi hanya selama request belum diambil admin (server menolak selebihnya).
   const canRevise = infoId !== 'REQ-' && ['', 'masuk'].includes(statusUsulan.trim().toLowerCase())
+  useEffect(() => {
+    if (startEditing && detailId && canRevise) setEditing(true)
+  }, [startEditing, detailId, canRevise])
 
   // ===== Products state =====
   const [items, setItems] = useState<ProductItem[]>([
@@ -320,7 +324,7 @@ export function EProcurementRequestForm({
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const canPickAssignee =
-    user?.role === 'LEADER' ||
+    isLeaderRole(user?.role) ||
     user?.role === 'SUPERADMIN' ||
     user?.role === 'ADMIN' ||
     user?.role === 'ADMIN_SALES'
@@ -348,7 +352,7 @@ export function EProcurementRequestForm({
         }
 
         // LEADER: team members (sales)
-        if (user.role === 'LEADER') {
+        if (isLeaderRole(user.role)) {
           const res = await fetch('/api/teams/me/members', {
             cache: 'no-store',
           })
@@ -395,7 +399,7 @@ export function EProcurementRequestForm({
             }))
             .filter(
               (m: TeamMember) =>
-                m.userId && (m.role === 'SALES' || m.role === 'LEADER'),
+                m.userId && (m.role === 'SALES' || isLeaderRole(m.role)),
             )
 
           setAssigneeOptions(list)

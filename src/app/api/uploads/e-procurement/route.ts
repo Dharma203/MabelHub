@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   // Sama dengan role yang boleh membuat request.
   const auth = assertRole(req, [
     "SALES",
-    "LEADER",
+    "LEADER_SALES", "LEADER_SPECIALIST",
     "SUPERADMIN",
     "ADMIN",
     "ADMIN_SPECIALIST",

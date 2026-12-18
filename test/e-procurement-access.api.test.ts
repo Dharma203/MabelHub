@@ -130,7 +130,7 @@ describe("Sales dan Leader dibatasi per pemilik", () => {
   });
 
   it("leader melihat miliknya dan timnya", async () => {
-    Object.assign(mockSession, { userId: "leader", role: "LEADER" });
+    Object.assign(mockSession, { userId: "leader", role: "LEADER_SPECIALIST" });
     expect(await ids()).toEqual(["L", "S1"]);
     expect((await history.GET(req(), ctx("S2"))).status).toBe(403);
   });

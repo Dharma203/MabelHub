@@ -85,21 +85,18 @@ it("menolak angka tidak valid dan barang tak dikenal", async () => {
 });
 
 it("Leader hanya untuk request timnya; role lain ditolak", async () => {
-  as("LEADER", "lead");
+  as("LEADER_SPECIALIST", "lead");
   expect((await patch({ item })).status).toBe(200);
-  as("LEADER", "leader-lain");
+  as("LEADER_SPECIALIST", "leader-lain");
   expect((await patch({ item })).status).toBe(403);
   as("SALES", "sales1");
   expect((await patch({ item })).status).toBe(403);
 });
 
-it("Leader mengisi status akhir hanya bila semua barang Done", async () => {
-  as("LEADER", "lead");
-  expect((await patch({ statusAkhir: "TERBIT BAST" })).status).toBe(409);
+it("Leader mengisi status akhir tanpa menunggu semua barang Done", async () => {
+  as("LEADER_SPECIALIST", "lead");
   expect((await patch({ statusAkhir: "ngawur" })).status).toBe(400);
-
-  saved().items[1].statusBarangAdmin = "Done";
-  expect((await patch({ statusAkhir: "TERBIT BAST" })).status).toBe(200);
-  expect(saved().statusAkhir).toBe("TERBIT BAST");
-  expect(fake.data.eproc_history[0].action).toBe("Status akhir: - -> TERBIT BAST");
+  expect((await patch({ statusAkhir: "RILIS SPH" })).status).toBe(200);
+  expect(saved().statusAkhir).toBe("RILIS SPH");
+  expect(fake.data.eproc_history[0].action).toBe("Status akhir: - -> RILIS SPH");
 });

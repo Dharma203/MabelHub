@@ -11,6 +11,7 @@ import {
   pendingNote,
   PENDING_REASONS,
   remainingLabel,
+  doneError,
   submitError,
   type ItemEdit,
 } from "@/lib/qms-tasks";
@@ -86,7 +87,7 @@ export default function TaskDetailPage() {
       <PageState>
         <Panel title="Task tidak ditemukan">
           <EmptyRow text="Task tidak ada atau bukan bagian dari kategori Anda." />
-          <div className="form-actions"><Link className="secondary-button" href="/qms/my-tasks">Kembali</Link></div>
+          <div className="form-actions"><Link className="secondary-button" href="/qms/new-task">Kembali</Link></div>
         </Panel>
       </PageState>
     );
@@ -120,7 +121,7 @@ export default function TaskDetailPage() {
       () => save(undefined, "Task disubmit"),
       () => {
         setEdits({});
-        router.push("/qms/my-tasks");
+        router.push("/qms/new-task");
       },
     );
   };
@@ -197,7 +198,15 @@ export default function TaskDetailPage() {
             value={(id, field, fallback) => value(id, field as keyof ItemEdit, fallback as ItemEdit[keyof ItemEdit])}
             setField={(id, patch) => setField(id, patch as ItemEdit)}
             canEdit={(f) => f !== "paguPerItem"}
-            onStatus={(id, st) => setField(id, { statusBarangAdmin: st })}
+            onStatus={(id, st) => {
+              const it = task.items.find((x) => (x.id ?? "") === id);
+              const err = st === "Done" && it ? doneError({ ...it, ...edits[id] }) : null;
+              if (err) {
+                setOpenItem(id);
+                return notify(err, "error");
+              }
+              setField(id, { statusBarangAdmin: st });
+            }}
             companies={supplier.companies}
             vendors={supplier.vendors}
             loadVendors={(c) => void supplier.loadVendors(c)}
@@ -247,7 +256,7 @@ export default function TaskDetailPage() {
         )}
 
         <div className="form-actions">
-          <Link className="secondary-button" href="/qms/my-tasks">Kembali</Link>
+          <Link className="secondary-button" href="/qms/new-task">Kembali</Link>
           {dirty && <span style={{ alignSelf: "center", fontSize: 11, color: "var(--slate-500)" }}>Ada perubahan belum disimpan</span>}
           {confirmCancel ? (
             <>

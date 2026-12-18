@@ -1,5 +1,6 @@
 'use client'
 
+import { isLeaderRole } from "@/lib/roles";
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 
 import { useSession } from '@/components/session/SessionProvider'
@@ -204,7 +205,7 @@ export default function RekapitulasiVisitPage() {
       const ok =
         user.role === 'SUPERADMIN' ||
         user.role === 'ADMIN' ||
-        user.role === 'LEADER' ||
+        isLeaderRole(user.role) ||
         user.role === 'SALES' ||
         user.role === 'ADMIN_SALES'
       if (!ok) router.replace('/')

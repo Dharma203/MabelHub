@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { jwtVerify } from 'jose'
 
+import { leaderSalesMayCall } from '@/lib/leader-sales'
+
 // /api/sph-download: tautan PDF SPH di email, keabsahannya dicek lewat tanda tangan di route-nya.
 const PUBLIC_PATHS = ['/', '/api/auth/login', '/api/sph-download']
 
@@ -110,6 +112,18 @@ export async function middleware(req: NextRequest) {
     )
   ) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  // Leader Sales hanya lihat, kecuali E-Procurement dan Usulan Sales.
+  if (
+    pathname.startsWith('/api/') &&
+    session.role === 'LEADER_SALES' &&
+    !leaderSalesMayCall(req.method, pathname)
+  ) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Leader Sales hanya dapat melihat data' },
+      { status: 403 },
+    )
   }
 
   return NextResponse.next()

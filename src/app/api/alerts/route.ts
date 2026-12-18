@@ -1,3 +1,4 @@
+import { isLeaderRole } from "@/lib/roles";
 import { NextResponse } from 'next/server'
 import { ObjectId, type Db } from 'mongodb'
 import clientPromise, { getDbName } from '@/lib/mongodb'
@@ -18,7 +19,7 @@ async function syncMissingPhoneAlerts(
 ) {
   // ponytail: scans authorized visit history per load; materialize on writes if history grows.
   let userIds = [userId]
-  if (role === 'LEADER') {
+  if (isLeaderRole(role)) {
     userIds = await getLeaderAllowedUserIds(db, userId)
   }
   const idObjects = userIds
@@ -28,10 +29,10 @@ async function syncMissingPhoneAlerts(
     .collection('users')
     .find(
       role === 'SUPERADMIN'
-        ? { role: { $in: ['SALES', 'LEADER'] } }
+        ? { role: { $in: ['SALES', 'LEADER_SALES', 'LEADER_SPECIALIST'] } }
         : {
             _id: { $in: idObjects },
-            role: { $in: ['SALES', 'LEADER'] },
+            role: { $in: ['SALES', 'LEADER_SALES', 'LEADER_SPECIALIST'] },
           },
       { projection: { _id: 1, fullName: 1, username: 1 } },
     )
@@ -147,7 +148,7 @@ export async function GET(req: Request) {
   }
 
   const { session } = auth
-  if (!['SALES', 'LEADER', 'SUPERADMIN'].includes(session.role)) {
+  if (!['SALES', 'LEADER_SALES', 'LEADER_SPECIALIST', 'SUPERADMIN'].includes(session.role)) {
     return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
   }
 
@@ -176,7 +177,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
     }
     filter.user_id = new ObjectId(session.userId)
-  } else if (session.role === 'LEADER') {
+  } else if (isLeaderRole(session.role)) {
     const allowed = await getLeaderAllowedUserIds(db, session.userId)
     if (userId && !allowed.includes(userId)) {
       return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })

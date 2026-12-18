@@ -1,5 +1,6 @@
 "use client";
 
+import { isLeaderRole } from "@/lib/roles";
 import { useEffect, useState, useMemo, useCallback, Suspense } from "react";
 import { useSession } from "@/components/session/SessionProvider";
 import { useRouter } from "next/navigation";
@@ -262,7 +263,7 @@ function DokumentasiProjectContent() {
   // Auto-select nama sales jika user login adalah sales atau leader
   useEffect(() => {
     const userRole = (user?.role || "").toUpperCase();
-    if ((userRole === "SALES" || userRole === "LEADER") && user?.fullName && !namaSales) {
+    if ((userRole === "SALES" || isLeaderRole(userRole)) && user?.fullName && !namaSales) {
       setNamaSales(user.fullName);
     }
   }, [user, namaSales]);
@@ -406,7 +407,7 @@ function DokumentasiProjectContent() {
 
     salesUsers.forEach((u) => {
       const role = (u.role || "").toUpperCase().trim();
-      if (role === "SALES" || role === "LEADER") {
+      if (role === "SALES" || isLeaderRole(role)) {
         const name = (u.fullName || "").trim();
         if (name) map.set(name.toLowerCase(), name);
       }
