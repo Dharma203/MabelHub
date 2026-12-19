@@ -1,4 +1,5 @@
 /** Akses dan perubahan di halaman approval e-procurement. */
+import { cleanAltProducts, cleanAltVendors, type AltProduct, type AltVendor } from "@/lib/qms-tasks";
 import type { Role } from "@/lib/roles";
 import { STOCK_STATUSES, type PriceMode, type StockStatus } from "@/lib/sales-proposal";
 
@@ -37,6 +38,8 @@ export type TextField = keyof typeof TEXT_FIELDS;
 /** `hargaPenawaran` opsional: klien lama (halaman approval non-QMS) tidak mengirimnya dan nilainya tidak boleh terhapus. */
 export type ItemEdit = { id: string; catatanAdminItem: string } & Record<Exclude<NumberField, "hargaPenawaran">, number | ""> & {
   hargaPenawaran?: number | "";
+  vendorAlternatif?: AltVendor[];
+  produkAlternatif?: AltProduct[];
 } & Partial<Record<TextField, string>>;
 export type OfferEdit = { id: string; harga: number };
 /** Pengaturan tampilan usulan yang boleh diubah approver; yang tidak dikirim tetap. */
@@ -47,6 +50,7 @@ export type ApprovalEdit =
   | { kind: "item"; item: ItemEdit }
   | { kind: "offers"; offers: OfferEdit[]; settings: ProposalSettingsEdit; statuses: StockEdit[] }
   | { kind: "terms"; terms: string[] }
+  | { kind: "altShow"; id: string; index: number; show: boolean }
   | { kind: "final"; statusAkhir: string };
 
 /** Pilihan Status Akhir di halaman approval QMS. */
@@ -80,6 +84,12 @@ export function parseApprovalEdit(body: unknown): Parsed {
     const statusAkhir = raw.statusAkhir.trim();
     if (statusAkhir && !isFinalStatus(statusAkhir)) return fail("Status akhir tidak dikenali");
     return { ok: true, value: { kind: "final", statusAkhir } };
+  }
+
+  if (raw.altShow !== undefined) {
+    const { id, index, show } = record(raw.altShow);
+    if (!id || !Number.isInteger(index) || Number(index) < 0 || typeof show !== "boolean") return fail("Produk alternatif tidak dikenali");
+    return { ok: true, value: { kind: "altShow", id: String(id), index: Number(index), show } };
   }
 
   if (Array.isArray(raw.terms)) {
@@ -142,6 +152,8 @@ export function parseApprovalEdit(body: unknown): Parsed {
     if (rule.url && text && !/^https?:\/\//i.test(text)) return fail(`${rule.label} harus diawali http:// atau https://`);
     item[field] = text;
   }
+  if (input.vendorAlternatif !== undefined) item.vendorAlternatif = cleanAltVendors(input.vendorAlternatif);
+  if (input.produkAlternatif !== undefined) item.produkAlternatif = cleanAltProducts(input.produkAlternatif);
   for (const field of Object.keys(NUMBER_FIELDS) as NumberField[]) {
     const value = input[field];
     if (value === "" || value === null || value === undefined) continue;
@@ -165,6 +177,8 @@ export function describeItemEdit(before: Record<string, unknown>, edit: ItemEdit
     if (next === undefined || String(before[field] ?? "").trim() === next) continue;
     changes.push(field === "spesifikasi" ? "Spesifikasi diubah" : `${TEXT_FIELDS[field].label} ${before[field] || "-"} -> ${next || "-"}`);
   }
+  if (edit.vendorAlternatif && JSON.stringify(cleanAltVendors(before.vendorAlternatif)) !== JSON.stringify(edit.vendorAlternatif)) changes.push("Vendor alternatif diubah");
+  if (edit.produkAlternatif && JSON.stringify(cleanAltProducts(before.produkAlternatif)) !== JSON.stringify(edit.produkAlternatif)) changes.push("Produk alternatif diubah");
   if (String(before.catatanAdminItem ?? "").trim() !== edit.catatanAdminItem) changes.push("Catatan diubah");
   return changes;
 }

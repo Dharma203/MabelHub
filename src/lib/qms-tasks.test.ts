@@ -8,6 +8,7 @@ import {
   partialItemState,
   remainingLabel,
   slaRemaining,
+  cleanAltProducts,
   doneError,
   submitError,
   taskKey,
@@ -91,6 +92,34 @@ describe("qms-tasks", () => {
     expect(submitError([done], { a: full })).toBeNull();
     expect(submitError([{ ...done, statusBarangAdmin: "Progress" }], {})).toBeNull();
     expect(doneError({ ...full, paguPerItem: 0 }, true)).toMatch(/Pagu per Item/);
+  });
+
+  it("vendor alternatif opsional, tapi bila ada wajib lengkap saat Done", () => {
+    const done = {
+      id: "a", merek: "X", statusBarangAdmin: "Done", spesifikasi: "s", hargaTayang: 5, perusahaanAdminItem: "PT X",
+      vendorAdminItem: "V", realisasiPengajuan: 2, hargaPenawaran: 7, linkInaproc: "https://a", linkEcom: "https://b", tayangInaprocAdmin: "Ya",
+    };
+    expect(doneError(done)).toBeNull();
+    expect(doneError({ ...done, vendorAlternatif: [] })).toBeNull();
+    expect(doneError({ ...done, vendorAlternatif: [{}] })).toMatch(/Vendor Alternatif 1.*Harga Penawaran Alternatif 1.*Realisasi Alternatif 1/);
+    expect(doneError({ ...done, vendorAlternatif: [{ vendor: "V2", hargaPenawaran: 9, realisasiPengajuan: 1 }] })).toBeNull();
+  });
+
+  it("produk alternatif opsional, tapi bila ada wajib lengkap saat Done", () => {
+    const done = {
+      id: "a", merek: "X", statusBarangAdmin: "Done", spesifikasi: "s", hargaTayang: 5, perusahaanAdminItem: "PT X",
+      vendorAdminItem: "V", realisasiPengajuan: 2, hargaPenawaran: 7, linkInaproc: "https://a", linkEcom: "https://b", tayangInaprocAdmin: "Ya",
+    };
+    const full = {
+      merek: "Y", qty: 1, spesifikasi: "s", hargaTayang: 5, linkInaproc: "https://a", linkEcom: "https://b",
+      tayangInaprocAdmin: "Ya", vendorAdminItem: "V", hargaPenawaran: 7, realisasiPengajuan: 1,
+    };
+    expect(doneError({ ...done, produkAlternatif: [] })).toBeNull();
+    expect(doneError({ ...done, produkAlternatif: [full] })).toBeNull();
+    expect(doneError({ ...done, produkAlternatif: [{ ...full, linkEcom: "" }] })).toMatch(/Link E-Commerce Produk Alternatif 1/);
+    expect(doneError({ ...done, produkAlternatif: [full] }, true)).toMatch(/Pagu Produk Alternatif 1/);
+    expect(doneError({ ...done, produkAlternatif: [{ ...full, vendorAlternatif: [{}] }] })).toMatch(/Vendor Alternatif 1 Produk Alternatif 1/);
+    expect(cleanAltProducts([{ merek: " Y ", vendorAlternatif: [{ vendor: " V " }] }])[0]).toMatchObject({ merek: "Y", vendorAlternatif: [{ vendor: "V" }] });
   });
 
   it("tanpa klaim, status task mengikuti status request (open oleh ADMIN/SUPERADMIN)", () => {

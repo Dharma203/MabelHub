@@ -68,7 +68,23 @@ export const QUOTATION_TERMS: readonly string[] = [
   "Harga dan ketersediaan stok dapat berubah sewaktu-waktu",
 ];
 
+/** Produk pengganti yang dipilih Leader untuk tampil di surat (lihat `alternativeLines`). */
+export type QuotationAlt = {
+  merek?: string;
+  spesifikasi?: string;
+  qty?: number | string;
+  hargaTayang?: number | string;
+  linkInaproc?: string;
+  tayangInaprocAdmin?: string;
+  vendorAdminItem?: string;
+  hargaPenawaran?: number | string;
+  realisasiPengajuan?: number | string;
+  tampilkanSph?: boolean;
+};
+
 export type QuotationItem = {
+  id?: string;
+  produkAlternatif?: QuotationAlt[];
   merek?: string;
   subKategori?: string;
   spesifikasi?: string;
@@ -158,6 +174,36 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
   }
 
   return Array.from(groups.values());
+}
+
+const lineQty = (qty: unknown, realisasi: unknown) => Number(realisasi === "" || realisasi == null ? qty : realisasi) || 0;
+
+/** Produk alternatif bertanda "Tampilkan di SPH" milik penyedia grup ini (ikut penyedia barang utamanya); yang belum lengkap harga/jumlahnya dilewati. */
+export function alternativeLines(items: readonly QuotationItem[], group: QuotationGroup): QuotationLine[] {
+  const lines: QuotationLine[] = [];
+  for (const item of items) {
+    for (const alt of item.produkAlternatif ?? []) {
+      if (alt.tampilkanSph !== true) continue;
+      const provider = String(item.perusahaanAdminItem ?? "").trim();
+      if (!provider || (findQuotationCompany(provider)?.key ?? provider.toLowerCase()) !== group.key) continue;
+      const qty = lineQty(alt.qty, alt.realisasiPengajuan);
+      const price = Number(alt.hargaPenawaran) || 0;
+      if (qty <= 0 || price <= 0) continue;
+      const tayang = String(alt.tayangInaprocAdmin ?? "").trim().toLowerCase() === "ya";
+      const link = tayang ? String(alt.linkInaproc ?? "").trim() : "";
+      const listPrice = tayang ? Number(alt.hargaTayang) || 0 : 0;
+      lines.push({
+        name: String(alt.merek || item.subKategori || "Produk alternatif").trim(),
+        spec: String(alt.spesifikasi ?? "").trim(),
+        qty,
+        price,
+        subtotal: qty * price,
+        ...(link ? { link } : {}),
+        ...(listPrice > 0 ? { listPrice } : {}),
+      });
+    }
+  }
+  return lines;
 }
 
 export function isIssuable(group: QuotationGroup): group is QuotationGroup & { company: QuotationCompany } {
