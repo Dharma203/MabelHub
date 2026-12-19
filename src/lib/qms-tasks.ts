@@ -1,6 +1,68 @@
 import { categoryLabel } from "@/lib/roles";
 import { normalizeStatus } from "@/lib/e-procurement-status";
 
+/** Vendor cadangan per barang; opsional, tapi bila ditambahkan wajib lengkap saat barang Done. */
+export type AltVendor = {
+  vendor?: string;
+  hargaPenawaran?: number | string;
+  realisasiPengajuan?: number | string;
+};
+
+/** Produk pengganti per barang: isian produk seperti Form Quotation plus isian Admin Specialist. */
+export type AltProduct = {
+  merek?: string;
+  qty?: number | string;
+  spesifikasi?: string;
+  paguPerItem?: number | string;
+  hargaTayang?: number | string;
+  linkInaproc?: string;
+  linkEcom?: string;
+  tayangInaprocAdmin?: string;
+  vendorAdminItem?: string;
+  hargaPenawaran?: number | string;
+  realisasiPengajuan?: number | string;
+  vendorAlternatif?: AltVendor[];
+  catatanAdminItem?: string;
+  /** Dipilih Leader di tab Generate SPH: produk ini ikut tampil di surat penawaran. */
+  tampilkanSph?: boolean;
+};
+
+export const MAX_ALT_PRODUCTS = 5;
+
+/** Rapikan produk alternatif dari klien: maksimal 5, teks di-trim, angka valid atau kosong. */
+export function cleanAltProducts(raw: unknown): AltProduct[] {
+  const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+  const amount = (v: unknown) => (v === "" || v == null || !Number.isFinite(Number(v)) ? "" : Number(v));
+  return (Array.isArray(raw) ? raw : []).slice(0, MAX_ALT_PRODUCTS).map((a) => ({
+    merek: text(a?.merek, 200),
+    qty: amount(a?.qty),
+    spesifikasi: text(a?.spesifikasi, 5000),
+    paguPerItem: amount(a?.paguPerItem),
+    hargaTayang: amount(a?.hargaTayang),
+    linkInaproc: text(a?.linkInaproc, 2000),
+    linkEcom: text(a?.linkEcom, 2000),
+    tayangInaprocAdmin: ["Ya", "Tidak"].includes(text(a?.tayangInaprocAdmin, 10)) ? text(a?.tayangInaprocAdmin, 10) : "",
+    vendorAdminItem: text(a?.vendorAdminItem, 200),
+    hargaPenawaran: amount(a?.hargaPenawaran),
+    realisasiPengajuan: amount(a?.realisasiPengajuan),
+    vendorAlternatif: cleanAltVendors(a?.vendorAlternatif),
+    catatanAdminItem: text(a?.catatanAdminItem, 2000),
+    tampilkanSph: a?.tampilkanSph === true,
+  }));
+}
+
+export const MAX_ALT_VENDORS = 5;
+
+/** Rapikan vendor alternatif dari klien: maksimal 5, teks di-trim, angka valid atau kosong. */
+export function cleanAltVendors(raw: unknown): AltVendor[] {
+  const amount = (v: unknown) => (v === "" || v == null || !Number.isFinite(Number(v)) ? "" : Number(v));
+  return (Array.isArray(raw) ? raw : []).slice(0, MAX_ALT_VENDORS).map((a) => ({
+    vendor: String(a?.vendor ?? "").trim().slice(0, 200),
+    hargaPenawaran: amount(a?.hargaPenawaran),
+    realisasiPengajuan: amount(a?.realisasiPengajuan),
+  }));
+}
+
 /** Bentuk minimal satu request e-proc dari `/api/e-procurement/requests?paginated=1`. */
 export type QmsRequestItem = {
   id?: string;
@@ -20,6 +82,8 @@ export type QmsRequestItem = {
   tayangInaprocAdmin?: string;
   perusahaanAdminItem?: string;
   vendorAdminItem?: string;
+  vendorAlternatif?: AltVendor[];
+  produkAlternatif?: AltProduct[];
   catatanAdminItem?: string;
   tanggalProses?: string | null;
   tanggalDone?: string | null;
@@ -273,6 +337,8 @@ export type ItemEdit = Partial<
     | "hargaTayang"
     | "perusahaanAdminItem"
     | "vendorAdminItem"
+    | "vendorAlternatif"
+    | "produkAlternatif"
     | "catatanAdminItem"
     | "spesifikasi"
     | "tayangInaprocAdmin"
@@ -306,6 +372,13 @@ export function buildAdminResponseBody(task: QmsTask, edits: Record<string, Item
 
 const isDone = (status?: string) => status?.toLowerCase() === "done";
 
+const altVendorGaps = (alts: AltVendor[] | undefined, suffix: string) =>
+  (alts ?? []).flatMap((a, k) => [
+    !String(a.vendor ?? "").trim() && `Vendor Alternatif ${k + 1}${suffix}`,
+    !(num(a.hargaPenawaran) > 0) && `Harga Penawaran Alternatif ${k + 1}${suffix}`,
+    !(num(a.realisasiPengajuan) > 0) && `Realisasi Alternatif ${k + 1}${suffix}`,
+  ]);
+
 /** Barang berstatus Done wajib lengkap kecuali catatan dan foto produk; status lain bebas. Null bila lengkap. */
 export function doneError(it: Partial<QmsRequestItem>, requirePagu = false): string | null {
   const blank = (v: unknown) => !String(v ?? "").trim();
@@ -320,6 +393,24 @@ export function doneError(it: Partial<QmsRequestItem>, requirePagu = false): str
     blank(it.vendorAdminItem) && "Vendor / Supplier",
     !(num(it.hargaPenawaran) > 0) && "Harga Penawaran",
     !(num(it.realisasiPengajuan) > 0) && "Realisasi Pengajuan",
+    ...altVendorGaps(it.vendorAlternatif, ""),
+    ...(it.produkAlternatif ?? []).flatMap((p, k) => {
+      const n = k + 1;
+      return [
+        blank(p.merek) && `Merek Produk Alternatif ${n}`,
+        !(num(p.qty) > 0) && `Qty Produk Alternatif ${n}`,
+        blank(p.spesifikasi) && `Spesifikasi Produk Alternatif ${n}`,
+        requirePagu && !(num(p.paguPerItem) > 0) && `Pagu Produk Alternatif ${n}`,
+        !(num(p.hargaTayang) > 0) && `Harga Tayang Produk Alternatif ${n}`,
+        blank(p.linkInaproc) && `Link Inaproc Produk Alternatif ${n}`,
+        blank(p.linkEcom) && `Link E-Commerce Produk Alternatif ${n}`,
+        blank(p.tayangInaprocAdmin) && `Sudah Tayang Produk Alternatif ${n}`,
+        blank(p.vendorAdminItem) && `Vendor Produk Alternatif ${n}`,
+        !(num(p.hargaPenawaran) > 0) && `Harga Penawaran Produk Alternatif ${n}`,
+        !(num(p.realisasiPengajuan) > 0) && `Realisasi Produk Alternatif ${n}`,
+        ...altVendorGaps(p.vendorAlternatif, ` Produk Alternatif ${n}`),
+      ];
+    }),
   ].filter(Boolean);
   return missing.length ? `Merek ${it.merek || it.subKategori || "produk"} perlu mengisi data ${missing.join(", ")}` : null;
 }

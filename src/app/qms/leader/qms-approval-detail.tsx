@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "@/components/session/SessionProvider";
 import { ProposalPreview } from "@/components/sales-proposal/proposal-preview";
 import { ProposalSummary } from "@/components/sales-proposal/proposal-summary";
-import { TermsPicker } from "@/components/sales-proposal/terms-picker";
 import { APPROVAL_ROLES, PROPOSAL_STATUS_BY_FINAL, QMS_FINAL_STATUSES } from "@/lib/approval-edit";
 import {
   categoryLabel,
@@ -16,7 +15,7 @@ import {
   orderedCategories,
 } from "@/lib/e-procurement-approval";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
-import { doneError, withCurrentOption, type QmsRequestItem } from "@/lib/qms-tasks";
+import { doneError, withCurrentOption, type AltProduct, type AltVendor, type QmsRequestItem } from "@/lib/qms-tasks";
 import { SALES_PROPOSAL_SOURCE, defaultTerms, proposalQuotationItems, type SalesProposal } from "@/lib/sales-proposal";
 import { formatSegmen } from "@/lib/segmen";
 
@@ -52,6 +51,8 @@ type Item = {
   perusahaanAdminItem?: string;
   vendorAdminItem?: string;
   realisasiPengajuan?: number | string;
+  vendorAlternatif?: AltVendor[];
+  produkAlternatif?: AltProduct[];
 };
 
 type Claim = { group: string; fullName: string; takenAt?: string | null; draftingStartedAt: string | null; statusAt?: string | null };
@@ -89,56 +90,11 @@ function statusDateOf(claim: Claim | undefined, status: string | undefined, item
 
 const dash = (v: unknown) => (v === undefined || v === null || v === "" ? "-" : String(v));
 
+type EditValue = string | number | AltVendor[] | AltProduct[];
+
 const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "linkInaproc", "linkEcom", "tayangInaprocAdmin", "statusBarangAdmin", "statusApprovalItem"];
 
 const withoutKey = <T,>(o: Record<string, T>, k: string) => Object.fromEntries(Object.entries(o).filter(([key]) => key !== k));
-
-/** T&C surat penawaran (SPH) request ini; pilihannya sama dengan SPH Mandiri dan tersimpan di request. */
-function TermsTab({ detail, saved, onSaved, notify }: { detail: Detail; saved: string[]; onSaved: (terms: string[]) => void; notify: (m: string, tone?: "success" | "error") => void }) {
-  const [terms, setTerms] = useState<string[]>(saved);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const clean = terms.map((t) => t.trim()).filter(Boolean);
-  const dirty = JSON.stringify(clean) !== JSON.stringify(saved);
-
-  async function save() {
-    setSaving(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(detail.requestId)}/approval`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ terms: clean }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { data?: { terms: string[] }; error?: string };
-      if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan Term & Condition");
-      onSaved(json.data.terms);
-      setTerms(json.data.terms);
-      notify("Term & Condition disimpan");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal menyimpan Term & Condition");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="panel-body">
-      <h3 className="form-section">Term &amp; Condition Surat Penawaran</h3>
-      <p className="section-note">Dipakai di surat penawaran (tab Generate SPH). Pilihannya sama dengan SPH Mandiri.</p>
-      <LegacyEmbed>
-        <TermsPicker value={terms} onChange={setTerms} />
-      </LegacyEmbed>
-      {error && <div className="error-box" role="alert" style={{ marginTop: 16, marginBottom: 0 }}>{error}</div>}
-      <div className="form-actions" style={{ padding: "20px 0 0", border: 0 }}>
-        <button type="button" className="primary-button" disabled={saving || !dirty} onClick={() => void save()}>
-          {saving ? "Menyimpan…" : "Simpan Term & Condition"}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /** Approval akhir: Leader bisa mengisi status akhir kapan saja, tanpa menunggu barang Done. */
 function ApprovalTab({
@@ -216,7 +172,7 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
   const [showPdf, setShowPdf] = useState(false);
   const [openItem, setOpenItem] = useState<string | null>(null);
   const [vendorFor, setVendorFor] = useState<{ id: string; company: string; kategori: string } | null>(null);
-  const [edits, setEdits] = useState<Record<string, Record<string, string | number>>>({});
+  const [edits, setEdits] = useState<Record<string, Record<string, EditValue>>>({});
   const [savingId, setSavingId] = useState("");
   const [itemError, setItemError] = useState("");
   const { photos, photoBusy, pick, input: photoInput } = useBrandPhotos(`/api/e-procurement/requests/${encodeURIComponent(requestId)}`, tab === "Product Details", notify);
@@ -253,7 +209,9 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
   // Vendor untuk perusahaan yang sudah tersimpan harus tersedia saat tab dibuka.
   useEffect(() => {
     if (tab !== "Product Details") return;
-    for (const it of items) if (it.perusahaanAdminItem) void loadVendors(it.perusahaanAdminItem);
+    for (const it of items) {
+      if (it.perusahaanAdminItem) void loadVendors(it.perusahaanAdminItem);
+    }
   }, [tab, items, loadVendors]);
   const groups = useMemo(() => groupBySubKategori(items), [items]);
   const categories = useMemo(() => {
@@ -293,8 +251,8 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
   const tabs = viewOnly
     ? proposalOnly ? ["Overview", "SPH Mandiri"] : ["Overview", "Product Details"]
     : proposalOnly
-    ? ["Overview", "SPH Mandiri", "Term & Condition", "Approval", "Generate SPH"]
-    : ["Overview", "Product Details", "Term & Condition", "Approval", "Generate SPH"];
+    ? ["Overview", "SPH Mandiri", "Approval", "Generate SPH"]
+    : ["Overview", "Product Details", "Approval", "Generate SPH"];
   // SPH Mandiri murni: barang dan T&C surat penawaran berasal dari usulannya.
   const sphTerms = (proposalOnly ? detail.usulanSales?.terms : detail.termsSph) ?? defaultTerms();
   const sphRequest = proposalOnly && detail.usulanSales
@@ -333,6 +291,8 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
             hargaPenawaran: num("hargaPenawaran"),
             catatanAdminItem: String(e.catatanAdminItem ?? it.catatanAdminItem ?? ""),
             ...Object.fromEntries(TEXT_FIELDS.filter((f) => e[f] !== undefined).map((f) => [f, String(e[f])])),
+            ...(e.vendorAlternatif !== undefined && { vendorAlternatif: e.vendorAlternatif }),
+            ...(e.produkAlternatif !== undefined && { produkAlternatif: e.produkAlternatif }),
           },
         }),
       });
@@ -345,6 +305,47 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
       setItemError(err instanceof Error ? err.message : "Gagal menyimpan perubahan");
     } finally {
       setSavingId("");
+    }
+  };
+
+  /** Simpan produk alternatif satu barang saja (isian barang lain yang belum disimpan tidak ikut). */
+  const saveProducts = async (id: string, products: AltProduct[]) => {
+    const it = items.find((x) => (x.id ?? "") === id);
+    if (!it) return false;
+    const num = (v: unknown) => (v === "" || v == null ? "" : Number(v));
+    try {
+      const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(detail.requestId)}/approval`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          item: {
+            id,
+            paguPerItem: num(it.paguPerItem),
+            hargaTayang: num(it.hargaTayang),
+            realisasiPengajuan: num(it.realisasiPengajuan),
+            hargaPenawaran: num(it.hargaPenawaran),
+            catatanAdminItem: it.catatanAdminItem ?? "",
+            produkAlternatif: products,
+          },
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { data?: { item: Item }; error?: string };
+      if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan produk alternatif");
+      onItemSaved(json.data.item);
+      setEdits((e) => {
+        const { produkAlternatif: _saved, ...rest } = e[id] ?? {};
+        void _saved;
+        const next = { ...e };
+        if (Object.keys(rest).length) next[id] = rest;
+        else delete next[id];
+        return next;
+      });
+      notify("Produk alternatif tersimpan");
+      return true;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Gagal menyimpan produk alternatif", "error");
+      return false;
     }
   };
 
@@ -453,7 +454,12 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
           onToggle={(id) => setOpenItem(openItem === id ? null : id)}
           locked={viewOnly}
           busy={savingId !== ""}
-          value={(id, field, fallback) => edits[id]?.[field] ?? (fallback as string | number | undefined) ?? ""}
+          value={(id, field, fallback) => (edits[id]?.[field] ?? (fallback as string | number | undefined) ?? "") as string | number}
+          getAlts={(id, it) => (edits[id]?.vendorAlternatif as AltVendor[] | undefined) ?? it.vendorAlternatif ?? []}
+          setAlts={(id, alts) => setEdits((e) => ({ ...e, [id]: { ...e[id], vendorAlternatif: alts } }))}
+          getProducts={(id, it) => (edits[id]?.produkAlternatif as AltProduct[] | undefined) ?? it.produkAlternatif ?? []}
+          setProducts={(id, products) => setEdits((e) => ({ ...e, [id]: { ...e[id], produkAlternatif: products } }))}
+          onSaveProducts={saveProducts}
           setField={(id, patch) => setEdits((e) => ({ ...e, [id]: { ...e[id], ...patch } }))}
           canEdit={(f) => !viewOnly && f !== "paguPerItem"}
           showApprovalStatus
@@ -492,17 +498,6 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
         />
       )}
 
-      {tab === "Term & Condition" && (
-        <TermsTab
-          detail={detail}
-          saved={sphTerms}
-          onSaved={(terms) =>
-            patch((d) => (proposalOnly && d.usulanSales ? { usulanSales: { ...d.usulanSales, terms } } : { termsSph: terms }))
-          }
-          notify={notify}
-        />
-      )}
-
       {tab === "Approval" && (
         <ApprovalTab detail={detail} onSaved={(statusAkhir) =>
             patch(() => ({ statusAkhir, ...(proposalOnly ? { statusUsulan: PROPOSAL_STATUS_BY_FINAL[statusAkhir] ?? null } : {}) }))
@@ -513,6 +508,13 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
         <SphTab
           request={sphRequest}
           notify={notify}
+          onAltShown={(id, index, show) =>
+            patch((d) => ({
+              items: d.items?.map((x) =>
+                x.id === id ? { ...x, produkAlternatif: x.produkAlternatif?.map((a, n) => (n === index ? { ...a, tampilkanSph: show } : a)) } : x,
+              ),
+            }))
+          }
           onTermsSaved={(terms) =>
             patch((d) => (proposalOnly && d.usulanSales ? { usulanSales: { ...d.usulanSales, terms } } : { termsSph: terms }))
           }

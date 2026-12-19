@@ -56,6 +56,26 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
 
     const items: RequestItem[] = Array.isArray(doc.items) ? doc.items : [];
 
+    if (parsed.value.kind === "altShow") {
+      const { id, index, show } = parsed.value;
+      const owner = items.find((it) => it.id === id);
+      const alts = Array.isArray(owner?.produkAlternatif) ? (owner.produkAlternatif as Record<string, unknown>[]) : [];
+      if (!owner || !alts[index]) return NextResponse.json({ error: "Produk alternatif tidak ditemukan" }, { status: 404 });
+      const now = new Date();
+      const nextAlts = alts.map((a, n) => (n === index ? { ...a, tampilkanSph: show } : a));
+      await col.updateOne(
+        { requestId },
+        { $set: { items: items.map((it) => (it.id === id ? { ...it, produkAlternatif: nextAlts } : it)), updatedAt: now } },
+      );
+      await db.collection("eproc_history").insertOne({
+        requestId,
+        action: `Produk alternatif ${String(alts[index].merek || index + 1)} ${show ? "ditampilkan" : "disembunyikan"} di SPH`,
+        at: now,
+        by: auth.session.fullName,
+      });
+      return NextResponse.json({ data: { id, index, show } });
+    }
+
     if (parsed.value.kind === "final") {
       const { statusAkhir } = parsed.value;
       if (statusAkhir !== String(doc.statusAkhir ?? "")) {

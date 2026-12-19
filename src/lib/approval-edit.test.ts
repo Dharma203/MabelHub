@@ -100,3 +100,32 @@ describe("status approval per barang", () => {
     expect(item("Done").ok).toBe(false);
   });
 });
+
+describe("vendor alternatif di edit approval", () => {
+  const parse = (extra: object) => {
+    const r = parseApprovalEdit({ item: { ...base, ...extra } });
+    if (!r.ok || r.value.kind !== "item") throw new Error("parse gagal");
+    return r.value.item;
+  };
+
+  it("dirapikan, dan tidak ada di hasil bila tidak dikirim", () => {
+    expect(parse({}).vendorAlternatif).toBeUndefined();
+    expect(parse({ vendorAlternatif: [{ vendor: " V2 ", hargaPenawaran: "9", realisasiPengajuan: "" }] }).vendorAlternatif).toEqual([
+      { vendor: "V2", hargaPenawaran: 9, realisasiPengajuan: "" },
+    ]);
+  });
+
+  it("perubahan tercatat, tanpa perubahan tidak", () => {
+    const alts = [{ vendor: "V2", hargaPenawaran: 9, realisasiPengajuan: 1 }];
+    expect(describeItemEdit({ ...base }, parse({ vendorAlternatif: alts }))).toContain("Vendor alternatif diubah");
+    expect(describeItemEdit({ ...base, vendorAlternatif: alts }, parse({ vendorAlternatif: alts }))).toEqual([]);
+  });
+});
+
+describe("tampilkan produk alternatif di SPH", () => {
+  it("dibaca bila valid, ditolak bila tidak", () => {
+    expect(parseApprovalEdit({ altShow: { id: "a", index: 1, show: true } })).toEqual({ ok: true, value: { kind: "altShow", id: "a", index: 1, show: true } });
+    expect(parseApprovalEdit({ altShow: { id: "a", index: -1, show: true } }).ok).toBe(false);
+    expect(parseApprovalEdit({ altShow: { id: "a", index: 0, show: "ya" } }).ok).toBe(false);
+  });
+});
