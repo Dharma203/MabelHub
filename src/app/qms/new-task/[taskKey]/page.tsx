@@ -55,7 +55,9 @@ export default function TaskDetailPage() {
   // Vendor untuk perusahaan yang sudah tersimpan harus tersedia saat tab dibuka.
   useEffect(() => {
     if (tab !== "Product Details") return;
-    for (const it of task?.items ?? []) if (it.perusahaanAdminItem) void loadVendors(it.perusahaanAdminItem);
+    for (const it of task?.items ?? []) {
+      if (it.perusahaanAdminItem) void loadVendors(it.perusahaanAdminItem);
+    }
   }, [tab, task, loadVendors]);
   const rid = task?.requestNumber;
   const base = rid ? `/api/e-procurement/requests/${encodeURIComponent(rid)}` : "";
@@ -197,6 +199,29 @@ export default function TaskDetailPage() {
             busy={busy}
             value={(id, field, fallback) => value(id, field as keyof ItemEdit, fallback as ItemEdit[keyof ItemEdit])}
             setField={(id, patch) => setField(id, patch as ItemEdit)}
+            getAlts={(id, it) => edits[id]?.vendorAlternatif ?? it.vendorAlternatif ?? []}
+            setAlts={(id, alts) => setField(id, { vendorAlternatif: alts })}
+            getProducts={(id, it) => edits[id]?.produkAlternatif ?? it.produkAlternatif ?? []}
+            setProducts={(id, products) => setField(id, { produkAlternatif: products })}
+            onSaveProducts={async (id, products) => {
+              const ok = await act(
+                `${base}/admin-response`,
+                { method: "PUT", body: buildAdminResponseBody(task, { [id]: { produkAlternatif: products } }) },
+                "Produk alternatif tersimpan",
+              );
+              // Draf produk alternatif sudah tersimpan; sisa edit barang tetap menunggu tombol Simpan.
+              if (ok) {
+                setEdits((e) => {
+                  const { produkAlternatif: _saved, ...rest } = e[id] ?? {};
+                  void _saved;
+                  const next = { ...e };
+                  if (Object.keys(rest).length) next[id] = rest;
+                  else delete next[id];
+                  return next;
+                });
+              }
+              return ok;
+            }}
             canEdit={(f) => f !== "paguPerItem"}
             onStatus={(id, st) => {
               const it = task.items.find((x) => (x.id ?? "") === id);

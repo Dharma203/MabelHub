@@ -4,6 +4,7 @@ import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
 import { withKategori } from "@/lib/category-mapping";
 import { categoryStatus, categoryStatusFromItems } from "@/lib/e-procurement-claims";
+import { cleanAltProducts, cleanAltVendors } from "@/lib/qms-tasks";
 import type { SpecialistCategory } from "@/lib/roles";
 
 async function getParams<T>(ctx: { params: T | Promise<T> }) {
@@ -142,6 +143,13 @@ export async function PUT(
     // New: Per-item Vendor Admin (supplier untuk perusahaanAdminItem)
     if (inItem.vendorAdminItem !== undefined) {
       outItem.vendorAdminItem = String(inItem.vendorAdminItem).trim();
+    }
+
+    if (inItem.vendorAlternatif !== undefined) {
+      outItem.vendorAlternatif = cleanAltVendors(inItem.vendorAlternatif);
+    }
+    if (inItem.produkAlternatif !== undefined) {
+      outItem.produkAlternatif = cleanAltProducts(inItem.produkAlternatif);
     }
 
     return outItem;

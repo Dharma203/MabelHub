@@ -11,7 +11,7 @@ type RequestPhotoAccess = {
   brandPhotoKeys?: Record<string, PhotoKeys>;
   createdBy?: { userId?: string };
   assignedTo?: { userId?: string };
-  items?: Array<{ subKategori?: string; merek?: string }>;
+  items?: Array<{ subKategori?: string; merek?: string; produkAlternatif?: Array<{ merek?: string }> }>;
 };
 
 export async function GET(
@@ -91,7 +91,14 @@ export async function PUT(
   if (!(await canViewRequest(db, auth.session, doc))) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
-  if (!(doc.items ?? []).some((it) => normalizeBrandKey(it.merek ?? "") === brand)) {
+  const known = (doc.items ?? []).some(
+    (it) => [it.merek, ...(it.produkAlternatif ?? []).map((p) => p.merek)].some((m) => normalizeBrandKey(m ?? "") === brand),
+  );
+  // Merek produk alternatif yang belum tersimpan boleh diunggah fotonya bila ada di katalog (sumber dropdown merek).
+  const inCatalog =
+    known ||
+    (await db.collection("katalog_produk").distinct("merek")).some((m) => typeof m === "string" && normalizeBrandKey(m) === brand);
+  if (!inCatalog) {
     return NextResponse.json({ error: "Merek tidak ada di request ini" }, { status: 400 });
   }
 
