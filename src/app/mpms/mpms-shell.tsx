@@ -10,8 +10,8 @@ import { useSession } from "@/components/session/SessionProvider";
 import { ErrorBox } from "@/components/ui/async-state";
 
 import { useMpms } from "./mpms-context";
-import { APPROVAL_MENU, MPMS_MENU, titleFor } from "./mpms-menu";
-import { APPROVAL_PATH, canApprove, canOpen } from "./shared";
+import { APPROVAL_MENU, MPMS_MENU, PURCHASING_MENU, titleFor } from "./mpms-menu";
+import { APPROVAL_PATH, LETTER_PATH, canApprove, canOpen, canPurchase } from "./shared";
 
 const initials = (name: string) =>
   name
@@ -45,9 +45,14 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
   const name = user?.fullName ?? "Pengguna";
   const role = user?.role ?? "";
   // Leader hanya punya halaman Persetujuan; Superadmin melihat keduanya.
-  const menu = [...(canOpen(role) ? MPMS_MENU : []), ...(canApprove(role) ? [APPROVAL_MENU] : [])];
+  const purchasingOnly = canPurchase(role) && !canOpen(role);
+  const menu = [
+    ...(canOpen(role) ? MPMS_MENU : []),
+    ...(purchasingOnly ? [PURCHASING_MENU] : []),
+    ...(canApprove(role) ? [APPROVAL_MENU] : []),
+  ];
   const onApproval = pathname === APPROVAL_PATH || pathname.startsWith(`${APPROVAL_PATH}/`);
-  const allowed = onApproval ? canApprove(role) : canOpen(role);
+  const allowed = onApproval ? canApprove(role) : pathname === LETTER_PATH ? canPurchase(role) : canOpen(role);
   const dateLabel = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(new Date());
 
   async function post(url: string, onDone: () => void) {
@@ -72,7 +77,7 @@ export function MpmsShell({ children }: { children: React.ReactNode }) {
             <div className="brand-mark" aria-hidden="true">P</div>
             <div className="brand-text">
               <strong>PMS</strong>
-              <span>{canOpen(role) ? "Admin Procurement" : "Leader"}</span>
+              <span>{canOpen(role) ? "Admin Procurement" : purchasingOnly ? "Admin Purchasing" : "Leader"}</span>
             </div>
           </div>
           <nav className="nav-menu" aria-label="Menu MPMS">

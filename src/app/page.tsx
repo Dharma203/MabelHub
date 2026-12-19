@@ -6,6 +6,7 @@ import { postLoginPath } from '@/lib/login-redirect'
 
 function getRedirectPath(role: string) {
   if (role === 'ADMIN_PROCUREMENT') return '/mpms'
+  if (role === 'ADMIN_PURCHASING') return '/mpms/surat'
   return role === 'SUPERADMIN' || role === 'ADMIN' || role === 'ADMIN_SPECIALIST'
     ? '/dashboard-response'
     : '/dashboard-request'

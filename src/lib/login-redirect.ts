@@ -18,5 +18,6 @@ export function postLoginPath(role: string | undefined | null): string {
   if (role === 'ADMIN_SPECIALIST' || role === 'SALES') return '/qms'
   if (role === 'LEADER_SALES' || role === 'LEADER_SPECIALIST' || role === 'SUPERADMIN') return '/portal'
   if (role === 'ADMIN_PROCUREMENT') return '/mpms'
+  if (role === 'ADMIN_PURCHASING') return '/mpms/surat'
   return mabelHubPath(role)
 }

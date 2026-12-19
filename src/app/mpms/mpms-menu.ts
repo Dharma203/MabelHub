@@ -15,6 +15,8 @@ const I = {
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 11h4a2 2 0 0 1-4 0Z",
 };
 
+const LETTER_ITEM: MpmsMenuItem = { label: "Surat RFQ & PO", href: "/mpms/surat", icon: I.contract };
+
 export const MPMS_MENU: { title: string; items: MpmsMenuItem[] }[] = [
   {
     title: "Workspace",
@@ -36,6 +38,7 @@ export const MPMS_MENU: { title: string; items: MpmsMenuItem[] }[] = [
     title: "Pengadaan",
     items: [
       { label: "Purchase Requisition", href: "/mpms/pr", icon: I.pr },
+      LETTER_ITEM,
       { label: "Monitoring Proyek", href: "/mpms/monitoring", icon: I.monitor },
       { label: "Referensi Supplier & Harga", href: "/mpms/referensi", icon: I.reference },
     ],
@@ -48,6 +51,9 @@ export const MPMS_MENU: { title: string; items: MpmsMenuItem[] }[] = [
     ],
   },
 ];
+
+/** Admin Purchasing hanya mengurus surat ke vendor. */
+export const PURCHASING_MENU: (typeof MPMS_MENU)[number] = { title: "Pengadaan", items: [LETTER_ITEM] };
 
 export const APPROVAL_MENU: (typeof MPMS_MENU)[number] = {
   title: "Leader",

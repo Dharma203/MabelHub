@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { DataTable } from "@/components/ui/data-table";
 import { Panel } from "@/components/ui/panel";
 import { ToneBadge } from "@/components/ui/tone-badge";
@@ -21,7 +23,7 @@ export default function PrPage() {
         return (
           <>
             <Panel kicker="Pengadaan" title="Purchase Requisition">
-              <p className="section-note">PR disetujui Leader. Serah terima ke Purchasing menunggu modul Purchasing.</p>
+              <p className="section-note">PR disetujui Leader. PR yang sudah disetujui dilanjutkan di <Link className="link-button" href="/mpms/surat">Surat RFQ &amp; PO</Link>.</p>
               <DataTable
                 rows={prs}
                 rowKey={(r) => r.prNumber}

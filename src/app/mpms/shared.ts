@@ -1,5 +1,6 @@
 import type { BadgeTone } from "@/components/ui/tone-badge";
 import { isRecord } from "@/lib/json";
+import { PURCHASING_ROLES } from "@/lib/purchase-letter";
 import {
   PROCUREMENT_APPROVER_ROLES,
   PROCUREMENT_ROLES,
@@ -76,6 +77,8 @@ export type SphApproval = {
 export type Approvals = Json<ReturnType<typeof approvalView>> & { sph: SphApproval[] };
 
 export const APPROVAL_PATH = "/mpms/persetujuan";
+export const LETTER_PATH = "/mpms/surat";
+export const canPurchase = (role: string) => (PURCHASING_ROLES as readonly string[]).includes(role);
 export const canApprove = (role: string) => (PROCUREMENT_APPROVER_ROLES as readonly string[]).includes(role);
 export const canOpen = (role: string) => (PROCUREMENT_ROLES as readonly string[]).includes(role);
 
