@@ -142,9 +142,9 @@
 .qms .proto-note{margin-bottom:16px;padding:10px 14px;border:1px dashed #b9c9da;border-radius:8px;color:var(--navy-700);background:#f5f8fc;font-size:12px}
 /* Desktop: sidebar berupa strip ikon; saat di-hover/fokus melebar menutupi konten tanpa menggeser layout. */
 @media (min-width:821px){
-.qms{--sidebar-width:72px}
+.qms{--sidebar-width:72px;--sidebar-expanded:300px}
 .qms .sidebar{overflow:hidden;transition:width .2s ease,box-shadow .2s ease}
-.qms .sidebar:hover,.qms .sidebar:has(:focus-visible){width:238px;box-shadow:8px 0 28px rgba(8,26,51,.28)}
+.qms .sidebar:hover,.qms .sidebar:has(:focus-visible){width:var(--sidebar-expanded);box-shadow:8px 0 28px rgba(8,26,51,.28)}
 .qms .brand{padding:0 17px}
 .qms .brand-text,.qms .nav-label,.qms .nav-badge{white-space:nowrap;opacity:0;transition:opacity .15s ease}
 .qms .nav-group{white-space:nowrap;color:transparent;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.16)) center/100% 1px no-repeat;transition:color .15s ease}
@@ -426,10 +426,40 @@ body:has(.qms){
 .qms .table-tools:has(.filter-field){align-items:flex-end}
 .qms .filter-field{display:grid;gap:4px}
 .qms .filter-field>span{color:var(--slate-500);font-size:11px;font-weight:600}
-.qms .bar-chart{display:flex;align-items:stretch;gap:8px;margin:0;padding:0;list-style:none;overflow-x:auto}
-.qms .bar-chart li{flex:1;min-width:36px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}
-.qms .bar-chart-track{display:flex;align-items:flex-end;width:100%;max-width:32px;height:140px;background:var(--slate-100);border-radius:4px;overflow:hidden}
-.qms .bar-chart-track>span{display:block;width:100%;background:var(--blue-600)}
+.qms .bar-chart{flex:1;display:flex;align-items:stretch;gap:0;margin:0;padding:0;list-style:none;overflow-x:auto}
+.qms .bar-chart li{flex:1;min-width:36px;max-width:64px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}
+.qms .bar-chart-track{display:flex;align-items:flex-end;width:100%;flex:1;height:0;min-height:80px;overflow:hidden}
+.qms .bar-chart-track>span{display:block;width:100%;background:var(--blue-600);border-right:1px solid #fff}
+.qms .chart-row{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.75fr);gap:16px;margin-top:16px;align-items:stretch}
+.qms .chart-row>.panel{display:flex;flex-direction:column}
+.qms .chart-row>.panel>.panel-body{flex:1;display:flex;flex-direction:column;min-height:0}
+.qms .pie-chart{display:flex;flex-direction:column;align-items:stretch;gap:16px}
+.qms .pie-chart-disc{flex:none;width:180px;height:180px;margin:0 auto;overflow:visible}
+.qms .pie-slice{cursor:default;transition:opacity .15s}
+.qms .pie-chart:has(.pie-slice:hover) .pie-slice:not(:hover){opacity:.5}
+.qms .pie-slice-pct{fill:#fff;font-size:13px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:rgba(8,26,51,.35);stroke-width:2px;stroke-linejoin:round}
+.qms .pie-chart-legend{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:12px}
+.qms .pie-chart-legend li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 40px;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--slate-100);font-variant-numeric:tabular-nums}
+.qms .pie-chart-legend li:last-child{border-bottom:0}
+.qms .pie-chart-legend i{width:10px;height:10px;border-radius:2px}
+.qms .pie-chart-legend span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qms .pie-chart-legend em{font-style:normal;color:var(--slate-500);text-align:right}
+@media (max-width:980px){.qms .chart-row{grid-template-columns:1fr}}
 .qms .sph-tab{display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--slate-50,#f8fafc)}
 .qms .sph-tab>.panel-body,.qms .sph-tab>.section-divider,.qms .sph-tab .sph-providers>.item-card{margin:0;border:1px solid var(--slate-200);border-radius:10px;background:#fff}
 .qms .sph-providers{display:flex;flex-direction:column;gap:12px}
+/* Sidebar MabelHub (halaman lama) memakai sidebar QMS. */
+.qms .nav-icon svg.lucide{fill:none;stroke:currentColor}
+.qms .sidebar-user{display:flex;align-items:center;gap:12px;height:46px;margin-bottom:4px;padding:0 6px;overflow:hidden}
+.qms .sidebar-user .avatar{flex:0 0 auto;width:32px;height:32px;font-size:13px}
+.qms .sidebar-user-copy{min-width:0}
+.qms .sidebar-user-copy strong,.qms .sidebar-user-copy span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qms .sidebar-user-copy strong{font-size:13px}
+.qms .sidebar-user-copy span{color:#aebcd0;font-size:10px;letter-spacing:.5px;text-transform:uppercase}
+.mh-mobilebar{display:none}
+@media (max-width:820px){
+.mh-mobilebar{position:fixed;z-index:25;inset:0 0 auto 0;height:64px;display:flex;align-items:center;gap:8px;padding:0 12px;color:#fff;background:#081a33}
+.mh-mobilebar .menu-toggle{display:block;color:#fff}
+.mh-mobilebar-actions{margin-left:auto;display:flex;align-items:center;gap:12px}
+.mh-mobilebar .avatar{width:32px;height:32px;font-size:13px}
+}

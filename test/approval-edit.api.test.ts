@@ -100,3 +100,12 @@ it("Leader mengisi status akhir tanpa menunggu semua barang Done", async () => {
   expect(saved().statusAkhir).toBe("RILIS SPH");
   expect(fake.data.eproc_history[0].action).toBe("Status akhir: - -> RILIS SPH");
 });
+
+it("RILIS SPH ditolak 409 selama belum ada barang Done", async () => {
+  fake.data.eproc_requests[0].items.forEach((it: { statusBarangAdmin?: string }) => delete it.statusBarangAdmin);
+  as("LEADER_SPECIALIST", "lead");
+  const res = await patch({ statusAkhir: "RILIS SPH" });
+  expect(res.status).toBe(409);
+  expect(saved().statusAkhir).toBeUndefined();
+  expect(saved().sphReleasedAt).toBeUndefined();
+});

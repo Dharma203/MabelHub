@@ -23,6 +23,7 @@ import { EXCLUDE_SALES_PROPOSAL } from "@/lib/sales-proposal";
 import { formatRequestId } from "@/lib/request-id";
 import { notifyNewRequest } from "@/lib/eproc-email";
 import { APPROVAL_ROLES } from "@/lib/approval-edit";
+import { can } from "@/lib/permissions";
 
 const NO_STORE = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -367,14 +368,7 @@ export async function POST(req: Request) {
   const session = auth.session;
 
   // hanya role ini yang boleh create
-  if (
-    session.role !== "SALES" &&
-    !isLeaderRole(session.role) &&
-    session.role !== "SUPERADMIN" &&
-    session.role !== "ADMIN" &&
-    session.role !== "ADMIN_SPECIALIST" &&
-    session.role !== "ADMIN_SALES"
-  ) {
+  if (!can("request.create", session.role)) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
@@ -461,10 +455,7 @@ export async function POST(req: Request) {
       }
     }
 
-    if (
-      session.role === "SUPERADMIN" ||
-      session.role === "ADMIN"
-    ) {
+    if (can("request.assign.create", session.role)) {
       if (assignedToUserIdRaw !== session.userId) {
         const u = await getUserLite(db, assignedToUserIdRaw);
         if (!u)

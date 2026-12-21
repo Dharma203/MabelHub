@@ -3,11 +3,12 @@
  * Murni (tanpa I/O) agar dipakai API, halaman, dan penyusun PDF.
  */
 import { MAX_PAGE_SIZE, MAX_SEARCH_LENGTH, escapeRegex } from "@/lib/contract-query";
+import { rolesFor } from "@/lib/permissions";
 import { catalogPhotoUrl } from "@/lib/katalog-photos";
 import { QUOTATION_COMPANIES, type QuotationCompany, type QuotationItem, type QuotationLine } from "@/lib/quotation";
 import type { Role } from "@/lib/roles";
 
-export const PROPOSAL_ROLES: readonly Role[] = ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "LEADER_SALES", "LEADER_SPECIALIST", "SALES"];
+export const PROPOSAL_ROLES: readonly Role[] = rolesFor("proposal.manage");
 
 /** Dokumen eproc_requests yang lahir dari halaman usulan; tidak masuk antrean Admin. */
 export const SALES_PROPOSAL_SOURCE = "SALES_PROPOSAL";

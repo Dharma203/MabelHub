@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 
 import { assertRole } from "@/lib/auth-server";
+import { rolesFor } from "@/lib/permissions";
 import { canViewRequest } from "@/lib/eproc-access";
 import { isMailConfigured, sendMail } from "@/lib/mailer";
 import clientPromise, { getDbName } from "@/lib/mongodb";
@@ -23,7 +24,7 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 
 /** Kirim PDF SPH yang baru diterbitkan ke Leader, Sales, Admin Procurement, dan Admin Purchasing terkait. */
 export async function POST(req: Request, { params }: { params: Promise<{ requestId: string }> }) {
-  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "LEADER_SPECIALIST"], "ADMIN/LEADER only");
+  const auth = assertRole(req, rolesFor("sph.email"), "ADMIN/LEADER only");
   if (!auth.ok) return fail(auth.error, auth.status);
 
   const form = await req.formData().catch(() => null);

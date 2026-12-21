@@ -27,6 +27,7 @@ import {
   validateProductFields,
 } from '@/lib/eproc-product-fields'
 import { ProductPhotoThumb } from '@/components/ui/product-photo-thumb'
+import { ThousandsInput } from '@/components/ui/thousands-input'
 import {
   preparePhoto,
   uploadPhoto,
@@ -69,16 +70,6 @@ type ProductItem = {
   hargaTayang: number | ''
   linkInaproc: string
   linkEcom: string
-}
-
-/** Angka dengan pemisah ribuan (1.500.000); kosong tetap kosong. */
-function formatThousands(value: number | ''): string {
-  return value === '' ? '' : Number(value).toLocaleString('id-ID')
-}
-
-function parseThousands(text: string): number | '' {
-  const digits = text.replace(/\D/g, '')
-  return digits === '' ? '' : Number(digits)
 }
 
 function cn(...s: Array<string | false | null | undefined>) {
@@ -1836,13 +1827,10 @@ export function EProcurementRequestForm({
                       <label className='text-sm font-semibold text-blue-600'>
                         PAGU PER ITEM
                       </label>
-                      <input
+                      <ThousandsInput
                         required
-                        inputMode='numeric'
-                        value={formatThousands(it.paguPerItem)}
-                        onChange={(e) =>
-                          updateItem(it.id, 'paguPerItem', parseThousands(e.target.value))
-                        }
+                        value={it.paguPerItem}
+                        onValueChange={(v) => updateItem(it.id, 'paguPerItem', v)}
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
                     </div>
@@ -1851,13 +1839,10 @@ export function EProcurementRequestForm({
                       <label className='text-sm font-semibold text-blue-600'>
                         HARGA TAYANG{embedded ? ' (OPSIONAL)' : ''}
                       </label>
-                      <input
+                      <ThousandsInput
                         required={!embedded}
-                        inputMode='numeric'
-                        value={formatThousands(it.hargaTayang)}
-                        onChange={(e) =>
-                          updateItem(it.id, 'hargaTayang', parseThousands(e.target.value))
-                        }
+                        value={it.hargaTayang}
+                        onValueChange={(v) => updateItem(it.id, 'hargaTayang', v)}
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
                     </div>

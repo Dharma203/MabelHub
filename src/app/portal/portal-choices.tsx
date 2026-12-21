@@ -10,7 +10,7 @@ export function PortalChoices() {
   const { user } = useSession();
   const choices = [
     { href: "/qms", name: "QMS", hint: "Quotation Management System: task, approval, dan pengajuan" },
-    { href: mpmsPath(user?.role), name: "MPMS", hint: "Pengadaan proyek: SPH, costing, PR, dan monitoring" },
+    { href: mpmsPath(user?.role), name: "PMS", hint: "Pengadaan proyek: SPH, costing, PR, dan monitoring" },
     { href: mabelHubPath(user?.role), name: "MabelHub", hint: "Dashboard, tracking, dan modul lainnya" },
   ];
   return (

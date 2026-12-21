@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn, assertRole } from "@/lib/auth-server";
+import { rolesFor } from "@/lib/permissions";
 import { canViewRequest } from "@/lib/eproc-access";
 import { notifyRequestParties } from "@/lib/qms-notifications";
 import { normalizeBrandKey } from "@/lib/eproc-product-fields";
@@ -64,7 +65,7 @@ export async function PUT(
   { params }: { params: Promise<{ requestId: string }> },
 ) {
   // Admin e-proc dan Leader (approval); jangkauan request tetap dicek canViewRequest.
-  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "ADMIN_SPECIALIST", "LEADER_SALES", "LEADER_SPECIALIST"]);
+  const auth = assertRole(req, rolesFor("request.detail"));
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

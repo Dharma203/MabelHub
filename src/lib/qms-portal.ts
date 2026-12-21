@@ -56,3 +56,23 @@ export function sphPerMonth(dates: ReadonlyArray<string | Date | null | undefine
     return { label, total }
   })
 }
+
+/** Jumlah request per KLPD pada tahun berjalan (WIB); KLPD di luar `top` teratas digabung ke "Lainnya". */
+export function klpdThisYear(
+  rows: ReadonlyArray<{ klpd?: string | null; tanggalSubmit?: string | null; updatedAt?: string | null }>,
+  now: Date,
+  top = 5,
+) {
+  const wibYear = (d: Date) => new Date(d.getTime() + 7 * 3_600_000).getUTCFullYear()
+  const year = wibYear(now)
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    const date = new Date(row.tanggalSubmit ?? row.updatedAt ?? '')
+    if (Number.isNaN(date.getTime()) || wibYear(date) !== year) continue
+    const name = row.klpd?.trim() || 'Tanpa KLPD'
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  const sorted = [...counts].map(([label, total]) => ({ label, total })).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label))
+  const rest = sorted.slice(top).reduce((sum, d) => sum + d.total, 0)
+  return rest ? [...sorted.slice(0, top), { label: 'Lainnya', total: rest }] : sorted
+}

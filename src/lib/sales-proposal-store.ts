@@ -26,11 +26,10 @@ import {
   type ProposalItem,
   type SalesProposal,
 } from "@/lib/sales-proposal";
+import { can, rolesFor } from "@/lib/permissions";
 
 const REQUESTS = "eproc_requests";
 const REQUEST_COUNTER = "sls_request";
-/** Role yang boleh membuat usulan atas nama Sales mana pun. */
-const ANY_SALES = ["SUPERADMIN", "ADMIN", "ADMIN_SALES"];
 
 type Session = { userId: string; role: string; username: string; fullName: string };
 
@@ -79,7 +78,7 @@ async function findUser(db: Db, userId: string): Promise<UserLite | null> {
 /** Sales yang boleh dipilih: Admin semua Sales/Leader, Leader timnya, Sales dirinya. */
 export async function listSalesOptions(db: Db, session: Session): Promise<SalesOption[]> {
   let filter: Record<string, unknown>;
-  if (ANY_SALES.includes(session.role)) {
+  if (can("proposal.anySales", session.role)) {
     filter = { $or: [{ role: { $in: ["SALES", "LEADER_SALES", "LEADER_SPECIALIST"] } }, { _id: new ObjectId(session.userId) }] };
   } else {
     const team =
@@ -288,7 +287,7 @@ async function addManualProductsToCatalog(db: Db, proposal: SalesProposal) {
 async function notifyProposal(db: Db, session: Session, requestId: string, proposal: SalesProposal) {
   const admins = await db
     .collection("users")
-    .find({ role: { $in: ["SUPERADMIN", "ADMIN", "ADMIN_SALES"] } }, { projection: { _id: 1 } })
+    .find({ role: { $in: [...rolesFor("notify.proposalAdmins")] } }, { projection: { _id: 1 } })
     .toArray();
   const leaders = await teamLeaderIds(db, [proposal.sales.userId]);
   const recipients = new Set([...admins.map((a) => String(a._id)), ...leaders, proposal.sales.userId]);
