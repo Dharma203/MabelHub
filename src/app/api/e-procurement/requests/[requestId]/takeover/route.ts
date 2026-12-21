@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rolesFor } from "@/lib/permissions";
 import { notifyRequestParties } from "@/lib/qms-notifications";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertRole } from "@/lib/auth-server";
@@ -11,7 +12,7 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ requestId: string }> },
 ) {
-  const auth = assertRole(req, ["ADMIN_SPECIALIST"]);
+  const auth = assertRole(req, rolesFor("request.takeover"));
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

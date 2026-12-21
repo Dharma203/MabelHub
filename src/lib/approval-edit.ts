@@ -1,10 +1,11 @@
 /** Akses dan perubahan di halaman approval e-procurement. */
 import { cleanAltProducts, cleanAltVendors, type AltProduct, type AltVendor } from "@/lib/qms-tasks";
+import { rolesFor } from "@/lib/permissions";
 import type { Role } from "@/lib/roles";
 import { STOCK_STATUSES, type PriceMode, type StockStatus } from "@/lib/sales-proposal";
 
 /** Leader hanya menjangkau request miliknya dan timnya (canViewRequest / ownerFilter). */
-export const APPROVAL_ROLES: Role[] = ["SUPERADMIN", "ADMIN", "LEADER_SPECIALIST"];
+export const APPROVAL_ROLES: readonly Role[] = rolesFor("request.approve");
 
 const NUMBER_FIELDS = {
   paguPerItem: "Pagu per item",

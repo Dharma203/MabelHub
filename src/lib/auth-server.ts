@@ -1,4 +1,5 @@
 import { verifySession, type SessionPayload } from '@/lib/jwt'
+import { rolesFor } from '@/lib/permissions'
 import { Role } from '@/lib/roles'
 
 function getTokenFromReq(req: Request) {
@@ -41,13 +42,13 @@ export function assertRole(
 }
 
 export function assertSuperadmin(req: Request) {
-  return assertRole(req, ['SUPERADMIN'], 'FORBIDDEN: SUPERADMIN only')
+  return assertRole(req, rolesFor('admin.superadmin'), 'FORBIDDEN: SUPERADMIN only')
 }
 
 export function assertAdminOrSuperadmin(req: Request) {
   return assertRole(
     req,
-    ['SUPERADMIN', 'ADMIN'],
+    rolesFor('admin.adminOrSuperadmin'),
     'ADMIN/SUPERADMIN only',
   )
 }
@@ -56,7 +57,7 @@ export function assertAdminOrSuperadmin(req: Request) {
 export function assertEProcAdmin(req: Request) {
   return assertRole(
     req,
-    ['SUPERADMIN', 'ADMIN', 'ADMIN_SALES', 'ADMIN_SPECIALIST'],
+    rolesFor('request.queue'),
     'ADMIN e-procurement only',
   )
 }
@@ -64,7 +65,7 @@ export function assertEProcAdmin(req: Request) {
 export function assertLeaderOrSales(req: Request) {
   return assertRole(
     req,
-    ['LEADER_SALES', 'LEADER_SPECIALIST', 'SALES'],
+    rolesFor('sales.leaderOrSales'),
     'LEADER/SALES only',
   )
 }

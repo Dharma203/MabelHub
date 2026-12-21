@@ -719,7 +719,7 @@
     --topbar-height: 68px;
   }
 .qms .sidebar{
-    width: 250px;
+    width: 288px;
     transform: translateX(-100%);
   }
 .qms .sidebar.open{

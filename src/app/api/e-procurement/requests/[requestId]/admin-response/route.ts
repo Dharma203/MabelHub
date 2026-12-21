@@ -4,6 +4,8 @@ import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
 import { withKategori } from "@/lib/category-mapping";
 import { categoryStatus, categoryStatusFromItems } from "@/lib/e-procurement-claims";
+import { can } from "@/lib/permissions";
+import { QMS_FINAL_STATUSES } from "@/lib/approval-edit";
 import { cleanAltProducts, cleanAltVendors } from "@/lib/qms-tasks";
 import type { SpecialistCategory } from "@/lib/roles";
 
@@ -20,11 +22,7 @@ export async function PUT(
     return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   // Hanya ADMIN, SUPERADMIN, dan ADMIN_SPECIALIST (dibatasi ke kategori klaimnya di bawah)
-  if (
-    auth.session.role !== "ADMIN" &&
-    auth.session.role !== "SUPERADMIN" &&
-    auth.session.role !== "ADMIN_SPECIALIST"
-  ) {
+  if (!can("request.adminResponse", auth.session.role)) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
@@ -116,6 +114,10 @@ export async function PUT(
     // Preserve existing dates
     if (exItem.tanggalProses) outItem.tanggalProses = exItem.tanggalProses;
     if (exItem.tanggalDone) outItem.tanggalDone = exItem.tanggalDone;
+
+    // Penilaian Leader hanya diubah lewat halaman approval; salinan klien bisa usang atau disuntik.
+    if (exItem.statusApprovalItem === undefined) delete outItem.statusApprovalItem;
+    else outItem.statusApprovalItem = exItem.statusApprovalItem;
 
     // Check if status changed
     const oldStatus = (exItem.statusBarangAdmin || "").toLowerCase();
@@ -231,7 +233,10 @@ export async function PUT(
   }
 
   if (scopeGroups === null) {
-    const finalStatusAkhir = computedStatus === "Done" ? statusAkhirInput : "";
+    let finalStatusAkhir = computedStatus === "Done" ? statusAkhirInput : "";
+    // Status akhir dari Leader (RILIS SPH, dll.) tidak dihapus oleh simpan Admin; hanya status Admin yang menggantinya.
+    const leaderStatus = String(existing.statusAkhir ?? "");
+    if (!finalStatusAkhir && (QMS_FINAL_STATUSES as readonly string[]).includes(leaderStatus)) finalStatusAkhir = leaderStatus;
     const isRilisKontrak = finalStatusAkhir.toUpperCase() === "RILIS KONTRAK";
     const isTerbitBast = finalStatusAkhir.toUpperCase() === "TERBIT BAST";
 

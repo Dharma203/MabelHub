@@ -37,13 +37,12 @@ export default function AppLayoutWrapper({
   }
 
   return (
-    <div className="flex h-[100dvh] bg-blue-50 overflow-hidden relative">
-      <Suspense fallback={<div className="w-20 bg-blue-900 h-screen hidden lg:block" />}>
+    <div className="h-[100dvh] bg-blue-50 overflow-hidden relative">
+      <Suspense fallback={null}>
         <Sidebar />
       </Suspense>
-      <div 
-        className="flex-1 w-full min-w-0 h-[100dvh] overflow-y-auto relative main-content-area"
-      >
+      {/* Lebar rail sidebar QMS = 72px (≥821px); di bawahnya top bar 64px. */}
+      <div className="w-full min-w-0 h-[100dvh] overflow-y-auto relative main-content-area max-[820px]:pt-16 min-[821px]:pl-[72px]">
         {children}
       </div>
     </div>

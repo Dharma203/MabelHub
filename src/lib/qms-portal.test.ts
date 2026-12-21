@@ -1,4 +1,4 @@
-import { overdueCount, pendingApproval, summarizeByStatus } from './qms-portal'
+import { klpdThisYear, overdueCount, pendingApproval, summarizeByStatus } from './qms-portal'
 
 describe('summarizeByStatus', () => {
   it('menghitung per status dan menganggap kosong sebagai Masuk', () => {
@@ -45,3 +45,22 @@ describe('overdueCount', () => {
     ).toBe(1)
   })
 })
+
+describe("klpdThisYear", () => {
+  const now = new Date("2026-06-15T00:00:00Z");
+  it("hanya tahun berjalan, urut terbanyak, sisanya Lainnya", () => {
+    const rows = [
+      { klpd: "A", tanggalSubmit: "2026-01-02T00:00:00Z" },
+      { klpd: "A", tanggalSubmit: "2026-03-02T00:00:00Z" },
+      { klpd: "B", tanggalSubmit: "2026-03-02T00:00:00Z" },
+      { klpd: "C", tanggalSubmit: "2026-03-02T00:00:00Z" },
+      { klpd: "A", tanggalSubmit: "2025-12-01T00:00:00Z" },
+      { klpd: "", tanggalSubmit: "2026-04-01T00:00:00Z" },
+    ];
+    expect(klpdThisYear(rows, now, 2)).toEqual([
+      { label: "A", total: 2 },
+      { label: "B", total: 1 },
+      { label: "Lainnya", total: 2 },
+    ]);
+  });
+});

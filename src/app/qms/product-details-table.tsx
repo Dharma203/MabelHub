@@ -7,6 +7,7 @@ import type { StylesConfig } from "react-select";
 import { Modal } from "@/components/ui/modal";
 import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
 import SearchableSelect from "@/components/ui/SearchableSelect";
+import { ThousandsInput } from "@/components/ui/thousands-input";
 import { ITEM_APPROVAL_STATUSES } from "@/lib/approval-edit";
 import { normalizeBrandKey } from "@/lib/eproc-product-fields";
 import { idr, withCurrentOption, type AltProduct, type AltVendor, type QmsRequestItem } from "@/lib/qms-tasks";
@@ -109,22 +110,12 @@ function StatusSelect({ id, label, value, options, tone, disabled, placeholder, 
 
 const Req = () => <span className="req" aria-hidden="true"> *</span>;
 
-const rupiah = (v: unknown) => (v === "" || v == null ? "" : Number(v).toLocaleString("id-ID"));
 const product = (a: unknown, b: unknown) => (a === "" || a == null || b === "" || b == null ? "-" : idr(Number(a) * Number(b)));
 
 /** Input angka dengan pemisah ribuan; nilai yang dikirim tetap angka. */
 function NumberInput({ id, value, disabled, onChange }: { id: string; value: number | string; disabled: boolean; onChange: (v: number | "") => void }) {
   return (
-    <input
-      id={id}
-      inputMode="numeric"
-      disabled={disabled}
-      value={rupiah(value)}
-      onChange={(e) => {
-        const digits = e.target.value.replace(/\D/g, "");
-        onChange(digits === "" ? "" : Number(digits));
-      }}
-    />
+    <ThousandsInput id={id} disabled={disabled} value={value === "" || !Number.isFinite(Number(value)) ? "" : Number(value)} onValueChange={onChange} />
   );
 }
 

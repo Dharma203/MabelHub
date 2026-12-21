@@ -78,6 +78,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
 
     if (parsed.value.kind === "final") {
       const { statusAkhir } = parsed.value;
+      // SPH tidak boleh terbit sebelum ada barang yang selesai dikerjakan; usulan sales tidak punya barang request.
+      const releasing = statusAkhir === "RILIS SPH" || statusAkhir === "PARTIAL SPH";
+      if (releasing && !proposalOnly && !items.some((it) => String(it.statusBarangAdmin ?? "").toLowerCase() === "done")) {
+        return NextResponse.json({ error: "Belum ada barang berstatus Done, SPH belum bisa dirilis" }, { status: 409 });
+      }
       if (statusAkhir !== String(doc.statusAkhir ?? "")) {
         const now = new Date();
         const statusUsulan = proposalOnly ? (PROPOSAL_STATUS_BY_FINAL[statusAkhir] ?? null) : undefined;
