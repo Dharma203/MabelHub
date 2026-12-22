@@ -413,3 +413,12 @@ body:has(.qms){
 .qms .bar-chart li{flex:1;min-width:36px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}
 .qms .bar-chart-track{display:flex;align-items:flex-end;width:100%;max-width:32px;height:140px;background:var(--slate-100);border-radius:4px;overflow:hidden}
 .qms .bar-chart-track>span{display:block;width:100%;background:var(--blue-600)}
+
+.qms .recap-table th{color:var(--blue-600);background:#d1e3f7;border-bottom:2px solid var(--blue-600)}
+.qms .pie-chart{display:flex;align-items:center;gap:24px;flex-wrap:wrap;padding:16px 20px}
+.qms .pie-chart svg{width:160px;height:160px;flex:none}
+.qms .pie-chart ul{display:grid;gap:8px;margin:0;padding:0;list-style:none;font-size:12px;color:var(--slate-700)}
+.qms .pie-chart li{display:flex;align-items:center;gap:8px}
+.qms .pie-chart li strong{margin-left:auto;padding-left:16px}
+.qms .pie-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.qms .deadline-late{color:#b91c1c;font-weight:700}

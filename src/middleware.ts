@@ -110,7 +110,9 @@ export async function middleware(req: NextRequest) {
       session.role === 'ADMIN_PROCUREMENT' &&
       PROCUREMENT_API_ALLOW.some((p) => isPathUnder(pathname, p))
     ) &&
-    !(session.role === 'ADMIN_PURCHASING' && isPathUnder(pathname, '/api/mpms/purchasing'))
+    !(session.role === 'ADMIN_PURCHASING' && isPathUnder(pathname, '/api/mpms/purchasing')) &&
+    !(session.role === 'LEADER_PROJECT' && isPathUnder(pathname, '/api/harga-b2c')) &&
+    !(session.role === 'ADMIN_PROCUREMENT' && isPathUnder(pathname, '/api/harga-b2c'))
   ) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }

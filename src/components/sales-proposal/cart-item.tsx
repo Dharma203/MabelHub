@@ -28,7 +28,9 @@ import {
   OFFER_OPTIONS,
   PROPOSAL_UOMS,
   STOCK_STATUSES,
+  MAX_CATALOG_DISCOUNT,
   catalogPrice,
+  priceAfterDiscount,
   type CatalogInfo,
   type PriceMode,
   attachmentThumbUrl,
@@ -74,7 +76,9 @@ export function CartItem({
   // Teks mentah selama diketik, agar "2." tidak langsung dibulatkan jadi "2".
   const [discountText, setDiscountText] = useState<string | null>(null);
 
-  const base = catalog && !item.isManual ? catalogPrice(catalog, mode) : 0;
+  // Produk manual berdiskon dari Harga Tayang yang diisi; produk katalog dari harga katalog.
+  const base = item.isManual ? Number(item.hargaTayang) || 0 : catalog ? catalogPrice(catalog, mode) : 0;
+  const capDiscount = qms && !item.isManual;
   const discount = base > 0 && item.harga > 0 ? Math.round(((base - item.harga) / base) * 10000) / 100 : 0;
   const belowFloor = catalog !== undefined && item.harga < catalog.partner;
   const name = item.nama || `produk ${index + 1}`;
@@ -131,7 +135,7 @@ export function CartItem({
               />
             </DrawerFormRow>
           </Cell>
-          <Cell className="col-span-2">
+          <Cell className={qms ? "col-span-6" : "col-span-2"}>
             <DrawerFormRow label="TKDN+BMP" htmlFor={id("tkdn")}>
               <Input
                 id={id("tkdn")}
@@ -145,6 +149,7 @@ export function CartItem({
               />
             </DrawerFormRow>
           </Cell>
+          {!qms ? (
           <Cell className="col-span-4">
             <DrawerFormRow label={qms ? "Link Produk Tayang" : "Link Produk"} htmlFor={id("link")}>
               <Input
@@ -156,20 +161,7 @@ export function CartItem({
               />
             </DrawerFormRow>
           </Cell>
-          {qms ? (
-            <Cell className="col-span-6">
-              <DrawerFormRow label="Link Ecommerce" htmlFor={id("ecom")}>
-                <Input
-                  id={id("ecom")}
-                  type="url"
-                  placeholder="https://..."
-                  value={item.linkEcom ?? ""}
-                  onChange={(e) => onChange({ linkEcom: e.target.value })}
-                />
-              </DrawerFormRow>
-            </Cell>
           ) : null}
-
           <div className="col-span-6 flex flex-col items-start gap-2">
             {item.foto ? (
               <ProductPhotoThumb
@@ -333,16 +325,22 @@ export function CartItem({
           </Cell>
           {base > 0 ? (
             <Cell className="col-span-2">
-              <DrawerFormRow label="Diskon %" htmlFor={id("diskon")}>
+              <DrawerFormRow
+                label={capDiscount ? `Diskon % (maks ${MAX_CATALOG_DISCOUNT}%)` : "Diskon %"}
+                htmlFor={id("diskon")}
+              >
                 <Input
                   id={id("diskon")}
                   type="number"
                   step="any"
                   placeholder="0"
                   value={discountText ?? (discount || "")}
+                  max={capDiscount ? MAX_CATALOG_DISCOUNT : undefined}
                   onChange={(e) => {
-                    setDiscountText(e.target.value);
-                    if (e.target.value) onChange({ harga: Math.round(base * (1 - Number(e.target.value) / 100)) });
+                    const raw = e.target.value;
+                    const value = capDiscount ? Math.min(Number(raw), MAX_CATALOG_DISCOUNT) : Number(raw);
+                    setDiscountText(capDiscount && Number(raw) > MAX_CATALOG_DISCOUNT ? String(MAX_CATALOG_DISCOUNT) : raw);
+                    if (raw) onChange({ harga: priceAfterDiscount(base, value) });
                   }}
                   onBlur={() => setDiscountText(null)}
                 />

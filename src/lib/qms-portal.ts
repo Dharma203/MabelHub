@@ -36,6 +36,18 @@ export function overdueCount(rows: readonly DeadlineRow[], nowMs: number): numbe
   }).length
 }
 
+/** Request yang belum Done/Cancel, diurut dari deadline terdekat (yang sudah lewat paling atas). */
+export function upcomingDeadlines<T extends DeadlineRow>(rows: readonly T[], limit = 5): T[] {
+  const dueOf = (row: T) => (row.deadlineUsulan ? new Date(row.deadlineUsulan).getTime() : NaN)
+  return rows
+    .filter((row) => {
+      const status = normalizeStatus(row.statusUsulan)
+      return status !== 'Done' && status !== 'Cancel' && Number.isFinite(dueOf(row))
+    })
+    .sort((a, b) => dueOf(a) - dueOf(b))
+    .slice(0, limit)
+}
+
 /** Jumlah SPH per bulan (WIB) untuk `months` bulan terakhir, termasuk bulan berjalan. */
 export function sphPerMonth(dates: ReadonlyArray<string | Date | null | undefined>, now: Date, months = 12) {
   const wib = (d: Date) => new Date(d.getTime() + 7 * 3_600_000)

@@ -8,8 +8,8 @@ import { EmptyRow } from "./panel";
 export const PAGE_SIZES = [10, 25, 50];
 
 /** Pagination sisi klien; halaman kembali ke 1 saat daftar berganti. */
-export function usePagination<T>(rows: T[], initialSize = 10) {
-  const [page, setPage] = useState(1);
+export function usePagination<T>(rows: T[], initialSize = 10, initialPage = 1) {
+  const [page, setPage] = useState(initialPage);
   const [pageSize, setPageSize] = useState(initialSize);
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(page, totalPages);
@@ -78,6 +78,7 @@ export function DataTable<T>({
   onRowClick,
   rowHref,
   expand,
+  initialExpanded,
 }: {
   rows: T[];
   head: string[];
@@ -89,10 +90,13 @@ export function DataTable<T>({
   rowHref?: (r: T) => string;
   /** Isi detail di bawah baris; bila diisi, tiap baris mendapat tombol buka/tutup. */
   expand?: (r: T) => React.ReactNode;
+  /** Kunci baris yang langsung terbuka saat tabel tampil (halamannya ikut dipilih). */
+  initialExpanded?: string;
 }) {
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(expand && initialExpanded ? initialExpanded : null);
   const router = useRouter();
-  const pg = usePagination(rows);
+  const startIndex = initialExpanded ? rows.findIndex((r) => rowKey(r) === initialExpanded) : -1;
+  const pg = usePagination(rows, 10, startIndex >= 0 ? Math.floor(startIndex / 10) + 1 : 1);
   const toggle = (r: T) => setExpanded((k) => (k === rowKey(r) ? null : rowKey(r)));
   const open = onRowClick ?? (rowHref ? (r: T) => router.push(rowHref(r)) : expand ? toggle : undefined);
   if (rows.length === 0) return <EmptyRow text={empty} />;

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 
 import { catalogPhotoUrl, catalogPhotoKeyOf, isPlaceholderPhoto } from "@/lib/katalog-photos";
+import type { PriceHistoryEntry } from "@/lib/price-history";
 import { idr } from "@/lib/qms-tasks";
 
 import { EmptyRow, Panel } from "@/components/ui/panel";
@@ -16,6 +17,8 @@ type Product = {
   sku?: string;
   statusDraf?: boolean;
   hargaProduk?: number;
+  hargaPartner?: number;
+  hargaB2C?: number;
   hargaSetelahPajak?: number;
   jumlahStok?: number;
   satuanProduk?: string;
@@ -32,6 +35,8 @@ type Product = {
   fotoUtama?: string;
   fotoLainnya?: string[];
   spesifikasiDetail?: Record<string, string>;
+  hargaUpdatedAt?: string;
+  riwayatHarga?: PriceHistoryEntry[];
 };
 
 const label = (k: string) => k.replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase());
@@ -71,6 +76,9 @@ export default function CatalogDetailPage({ params }: { params: Promise<{ id: st
     ["SKU", p.sku],
     ["Kategori", [p.kategori, p.subKategori].filter(Boolean).join(" / ")],
     ["Merek", p.merek],
+    ["SRP (B2G)", p.hargaProduk ? idr(p.hargaProduk) : "Belum diisi"],
+    ["Harga Partner (B2B)", p.hargaPartner ? idr(p.hargaPartner) : "Belum diisi"],
+    ["Harga B2C", p.hargaB2C ? idr(p.hargaB2C) : "Belum diisi"],
     ["Harga setelah pajak", p.hargaSetelahPajak ? idr(p.hargaSetelahPajak) : undefined],
     ["Stok", p.jumlahStok != null ? `${p.jumlahStok} ${p.satuanProduk ?? ""}`.trim() : undefined],
     ["Minimum pembelian", p.minimumPembelian],
@@ -114,6 +122,25 @@ export default function CatalogDetailPage({ params }: { params: Promise<{ id: st
             </dl>
           </div>
         </div>
+      </Panel>
+      <Panel title="Riwayat Perubahan Harga">
+        {(p.riwayatHarga ?? []).length === 0 ? <EmptyRow text="Belum ada perubahan harga." /> : (
+          <div className="table-wrap" tabIndex={0}>
+            <table>
+              <thead><tr>{["Tanggal", "Harga Tayang", "Harga Partner", "Diubah oleh"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <tbody>
+                {(p.riwayatHarga ?? []).map((h) => (
+                  <tr key={h.tanggal}>
+                    <td>{new Date(h.tanggal).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</td>
+                    <td>{idr(h.hargaSebelum)} → {idr(h.hargaSesudah)}</td>
+                    <td>{idr(h.partnerSebelum)} → {idr(h.partnerSesudah)}</td>
+                    <td>{h.user}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Panel>
       <Panel title="Deskripsi">
         <p style={{ margin: 0, padding: 20, whiteSpace: "pre-line", lineHeight: 1.6, fontSize: 13 }}>{p.deskripsi || "Tidak ada deskripsi untuk produk ini."}</p>
