@@ -37,6 +37,11 @@ export function isLeaderRole(role: unknown): role is (typeof LEADER_ROLES)[numbe
   return role === 'LEADER_SALES' || role === 'LEADER_SPECIALIST'
 }
 
+/** Isi portal QMS Leader Sales juga dipakai Admin Sales (menu, dashboard, halaman, dan tampilan detail). */
+export function isLeaderSalesPortal(role: unknown): boolean {
+  return role === 'LEADER_SALES' || role === 'ADMIN_SALES'
+}
+
 /** Superadmin dan Leader Sales boleh membuka semua halaman; yang menulis tetap dibatasi di server. */
 export function hasSuperView(role: unknown): boolean {
   return role === 'SUPERADMIN' || role === 'LEADER_SALES'

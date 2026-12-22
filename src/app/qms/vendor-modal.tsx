@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Modal } from "@/components/ui/modal";
-import { SUPPLIER_KATEGORI, type SupplierFields } from "@/lib/supplier";
+import { SUPPLIER_KATEGORI, SUPPLIER_SUMBER, type SupplierFields } from "@/lib/supplier";
 
 type Form = {
   perusahaan: string;
@@ -11,6 +11,7 @@ type Form = {
   name: string;
   tahun: string;
   sumber: string;
+  link_sumber: string;
   pic_name: string;
   no_telepon: string;
   alamat: string;
@@ -44,6 +45,7 @@ export function VendorModal({
           name: vendor.name,
           tahun: vendor.tahun,
           sumber: vendor.sumber ?? "",
+          link_sumber: vendor.link_sumber ?? "",
           pic_name: vendor.pic_name ?? "",
           no_telepon: vendor.no_telepon ?? "",
           alamat: vendor.alamat ?? "",
@@ -56,6 +58,7 @@ export function VendorModal({
           name: "",
           tahun: String(new Date().getFullYear()),
           sumber: "",
+          link_sumber: "",
           pic_name: "",
           no_telepon: "",
           alamat: "",
@@ -121,8 +124,16 @@ export function VendorModal({
             <input id="vm-tahun" inputMode="numeric" value={form.tahun} placeholder="2025" onChange={(e) => set({ tahun: e.target.value })} />
           </div>
           <div className="field">
-            <label htmlFor="vm-sumber">Sumber</label>
-            <input id="vm-sumber" value={form.sumber} placeholder="Website, referensi..." onChange={(e) => set({ sumber: e.target.value })} />
+            <label htmlFor="vm-sumber">Sumber Vendor</label>
+            <select id="vm-sumber" value={form.sumber} onChange={(e) => set({ sumber: e.target.value })}>
+              <option value="">Pilih sumber</option>
+              {(form.sumber && !(SUPPLIER_SUMBER as readonly string[]).includes(form.sumber) ? [form.sumber] : []).map((s) => <option key={s} value={s}>{s}</option>)}
+              {SUPPLIER_SUMBER.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="vm-link-sumber">Link Sumber</label>
+            <input id="vm-link-sumber" type="url" value={form.link_sumber} placeholder="https://..." onChange={(e) => set({ link_sumber: e.target.value })} />
           </div>
           <div className="field">
             <label htmlFor="vm-pic">PIC</label>

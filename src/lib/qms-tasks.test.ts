@@ -5,7 +5,6 @@ import {
   countByStatus,
   deriveTasks,
   priorityOf,
-  partialItemState,
   remainingLabel,
   slaRemaining,
   cleanAltProducts,
@@ -82,21 +81,36 @@ describe("qms-tasks", () => {
   });
 
   it("barang Done wajib lengkap kecuali catatan dan foto; status lain bebas", () => {
-    const done = { id: "a", subKategori: "IFP", statusBarangAdmin: "Done" };
+    const done = { id: "a", subKategori: "IFP", statusBarangAdmin: "Done", qty: 2 };
     const full = {
-      spesifikasi: "s", hargaTayang: 5, perusahaanAdminItem: "PT X", vendorAdminItem: "V", realisasiPengajuan: 2,
+      spesifikasi: "s", hargaTayang: 5, hargaTayangAdmin: 6, spesifikasiAdmin: "sa", linkInaprocAdmin: "https://c", linkEcomAdmin: "https://d", perusahaanAdminItem: "PT X", vendorAdminItem: "V", realisasiPengajuan: 2,
       hargaPenawaran: 7, linkInaproc: "https://a", linkEcom: "https://b", tayangInaprocAdmin: "Ya",
     };
-    expect(submitError([done], {})).toMatch(/Harga Tayang.*Perusahaan.*Vendor/);
-    expect(submitError([done], { a: { ...full, linkEcom: "" } })).toMatch(/Link E-Commerce/);
+    expect(submitError([done], {})).toMatch(/Perusahaan.*Harga Tayang \(Admin Spesialisasi\).*Vendor/);
+    // Data Sales boleh kosong; yang wajib hanya bagian Admin Spesialisasi.
+    expect(submitError([done], { a: { ...full, spesifikasi: "", hargaTayang: "", linkInaproc: "", linkEcom: "" } })).toBeNull();
+    expect(submitError([done], { a: { ...full, linkEcomAdmin: "" } })).toMatch(/Link E-Commerce \(Admin Spesialisasi\)/);
     expect(submitError([done], { a: full })).toBeNull();
+    expect(submitError([done], { a: { ...full, spesifikasiAdmin: "" } })).toMatch(/Spesifikasi \(Admin Spesialisasi\)/);
+    expect(submitError([done], { a: { ...full, hargaTayangAdmin: "" } })).toMatch(/Harga Tayang \(Admin Spesialisasi\)/);
+    expect(submitError([done], { a: { ...full, linkInaprocAdmin: "" } })).toMatch(/Link Inaproc \(Admin Spesialisasi\)/);
     expect(submitError([{ ...done, statusBarangAdmin: "Progress" }], {})).toBeNull();
-    expect(doneError({ ...full, paguPerItem: 0 }, true)).toMatch(/Pagu per Item/);
+  });
+
+  it("Admin Specialist: Done hanya bila realisasi pengajuan sama dengan qty", () => {
+    const done = {
+      id: "a", subKategori: "IFP", statusBarangAdmin: "Done", qty: 5, paguPerItem: 9, spesifikasi: "s", hargaTayang: 5, hargaTayangAdmin: 6, spesifikasiAdmin: "sa", linkInaprocAdmin: "https://c", linkEcomAdmin: "https://d", perusahaanAdminItem: "PT X",
+      vendorAdminItem: "V", hargaPenawaran: 7, linkInaproc: "https://a", linkEcom: "https://b", tayangInaprocAdmin: "Ya",
+    };
+    expect(submitError([done], { a: { realisasiPengajuan: 3 } })).toMatch(/Realisasi Pengajuan \(harus sama dengan Qty 5\)/);
+    expect(submitError([done], { a: { realisasiPengajuan: 6 } })).toMatch(/harus sama dengan Qty 5/);
+    expect(submitError([done], { a: { realisasiPengajuan: 5 } })).toBeNull();
+    expect(doneError({ ...done, realisasiPengajuan: 3 })).toBeNull(); // Leader tidak dibatasi
   });
 
   it("vendor alternatif opsional, tapi bila ada wajib lengkap saat Done", () => {
     const done = {
-      id: "a", merek: "X", statusBarangAdmin: "Done", spesifikasi: "s", hargaTayang: 5, perusahaanAdminItem: "PT X",
+      id: "a", merek: "X", statusBarangAdmin: "Done", spesifikasi: "s", hargaTayang: 5, hargaTayangAdmin: 6, spesifikasiAdmin: "sa", linkInaprocAdmin: "https://c", linkEcomAdmin: "https://d", perusahaanAdminItem: "PT X",
       vendorAdminItem: "V", realisasiPengajuan: 2, hargaPenawaran: 7, linkInaproc: "https://a", linkEcom: "https://b", tayangInaprocAdmin: "Ya",
     };
     expect(doneError(done)).toBeNull();
@@ -107,17 +121,18 @@ describe("qms-tasks", () => {
 
   it("produk alternatif opsional, tapi bila ada wajib lengkap saat Done", () => {
     const done = {
-      id: "a", merek: "X", statusBarangAdmin: "Done", spesifikasi: "s", hargaTayang: 5, perusahaanAdminItem: "PT X",
+      id: "a", merek: "X", statusBarangAdmin: "Done", spesifikasi: "s", hargaTayang: 5, hargaTayangAdmin: 6, spesifikasiAdmin: "sa", linkInaprocAdmin: "https://c", linkEcomAdmin: "https://d", perusahaanAdminItem: "PT X",
       vendorAdminItem: "V", realisasiPengajuan: 2, hargaPenawaran: 7, linkInaproc: "https://a", linkEcom: "https://b", tayangInaprocAdmin: "Ya",
     };
     const full = {
-      merek: "Y", qty: 1, spesifikasi: "s", hargaTayang: 5, linkInaproc: "https://a", linkEcom: "https://b",
+      merek: "Y", qty: 1, spesifikasi: "s", hargaTayang: 5, hargaTayangAdmin: 6, spesifikasiAdmin: "sa", linkInaprocAdmin: "https://c", linkEcomAdmin: "https://d", linkInaproc: "https://a", linkEcom: "https://b",
       tayangInaprocAdmin: "Ya", vendorAdminItem: "V", hargaPenawaran: 7, realisasiPengajuan: 1,
     };
     expect(doneError({ ...done, produkAlternatif: [] })).toBeNull();
     expect(doneError({ ...done, produkAlternatif: [full] })).toBeNull();
     expect(doneError({ ...done, produkAlternatif: [{ ...full, linkEcom: "" }] })).toMatch(/Link E-Commerce Produk Alternatif 1/);
-    expect(doneError({ ...done, produkAlternatif: [full] }, true)).toMatch(/Pagu Produk Alternatif 1/);
+    // Pagu adalah data Sales: tidak pernah wajib untuk Done.
+    expect(doneError({ ...done, produkAlternatif: [{ ...full, paguPerItem: 0 }] })).toBeNull();
     expect(doneError({ ...done, produkAlternatif: [{ ...full, vendorAlternatif: [{}] }] })).toMatch(/Vendor Alternatif 1 Produk Alternatif 1/);
     expect(cleanAltProducts([{ merek: " Y ", vendorAlternatif: [{ vendor: " V " }] }])[0]).toMatchObject({ merek: "Y", vendorAlternatif: [{ vendor: "V" }] });
   });
@@ -139,21 +154,21 @@ describe("slaRemaining", () => {
   });
 });
 
-describe("partialItemState", () => {
-  it("partial bila realisasi lebih dari 0 tetapi kurang dari pengajuan", () => {
-    expect(partialItemState([{ qty: 10, realisasiPengajuan: 6 }])).toBe("partial");
-    expect(partialItemState([{ qty: 10, realisasiPengajuan: 10 }, { qty: 4, realisasiPengajuan: "1" }])).toBe("partial");
+describe("isPendingTask", () => {
+  it("hanya dari status approval Hold, barang Cancel diabaikan", async () => {
+    const { isPendingTask } = await import("@/lib/qms-tasks");
+    expect(isPendingTask({ items: [{ statusApprovalItem: "Approve" }, { statusApprovalItem: "Hold" }] })).toBe(true);
+    expect(isPendingTask({ items: [{ statusApprovalItem: "Hold", statusBarangAdmin: "Cancel" }] })).toBe(false);
+    expect(isPendingTask({ items: [{ statusBarangAdmin: "Hold" }] })).toBe(false);
   });
+});
 
-  it("full bila semua realisasi sama dengan pengajuan", () => {
-    expect(partialItemState([{ qty: 10, realisasiPengajuan: 10 }, { qty: "4", realisasiPengajuan: 4 }])).toBe("full");
-  });
-
-  it("kosong atau 0 bukan partial, dan campuran dengan yang belum terisi tidak dinilai", () => {
-    expect(partialItemState([{ qty: 10 }])).toBeNull();
-    expect(partialItemState([{ qty: 10, realisasiPengajuan: 0 }])).toBeNull();
-    expect(partialItemState([{ qty: 10, realisasiPengajuan: 10 }, { qty: 3 }])).toBeNull();
-    expect(partialItemState([])).toBeNull();
+describe("approvalSummary", () => {
+  it("meringkas status approval barang", async () => {
+    const { approvalSummary } = await import("@/lib/qms-tasks");
+    expect(approvalSummary([{}, {}])).toBe("-");
+    expect(approvalSummary([{ statusApprovalItem: "Revisi" }, { statusApprovalItem: "Revisi" }])).toBe("Revisi");
+    expect(approvalSummary([{ statusApprovalItem: "Revisi" }, { statusApprovalItem: "Approve" }, { statusApprovalItem: "Approve" }])).toBe("Revisi (1) · Approve (2)");
   });
 });
 
@@ -163,5 +178,10 @@ describe("isRevisionTask", () => {
     expect(isRevisionTask({ request: { statusAkhir: "REVISI" } })).toBe(true);
     expect(isRevisionTask({ request: { statusAkhir: "RILIS SPH" } })).toBe(false);
     expect(isRevisionTask({ request: {} })).toBe(false);
+    // Satu barang Revisi cukup, walau status akhir request belum REVISI (barang lain belum dinilai).
+    const items = [{ statusApprovalItem: "Approve" }, { statusApprovalItem: "Revisi" }];
+    expect(isRevisionTask({ request: { statusAkhir: "" }, items })).toBe(true);
+    expect(isRevisionTask({ request: {}, items: [{ statusApprovalItem: "Revisi", statusBarangAdmin: "Cancel" }] })).toBe(false);
+    expect(isRevisionTask({ request: {}, items: [{ statusApprovalItem: "Approve" }] })).toBe(false);
   });
 });

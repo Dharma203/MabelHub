@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { QmsTask, TaskStatus } from "@/lib/qms-tasks";
-import { isOverdue } from "@/lib/qms-tasks";
+import { isNewTask, isOverdue } from "@/lib/qms-tasks";
 
 import { useQms } from "../qms-context";
+import { Modal } from "@/components/ui/modal";
 import { Panel } from "@/components/ui/panel";
 import { ViewSwitch } from "@/components/ui/view-switch";
-import { FilterBar, PageState, STATUS_TONE, TaskTable, taskHref, useTaskFilter } from "../qms-ui";
+import { FilterBar, PageState, STATUS_TONE, StatusPill, TaskTable, taskHref, useTaskFilter } from "../qms-ui";
 
 type View = "table" | "kanban" | "calendar";
 
@@ -40,30 +41,30 @@ function CalEvent({ t, nowMs }: { t: QmsTask; nowMs: number }) {
   );
 }
 
-function MoreEvents({ list, nowMs, alignRight }: { list: QmsTask[]; nowMs: number; alignRight: boolean }) {
+function MoreEvents({ list, date }: { list: QmsTask[]; date: Date }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
   return (
-    <div className="cal-more-wrap" ref={ref}>
-      <button type="button" className="cal-more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>+{list.length} lagi</button>
+    <>
+      <button type="button" className="cal-more" onClick={() => setOpen(true)}>+{list.length} lagi</button>
       {open && (
-        <div className={`cal-pop${alignRight ? " right" : ""}`} role="dialog" aria-label="Task lainnya di tanggal ini">
-          {list.map((t) => <CalEvent key={t.key} t={t} nowMs={nowMs} />)}
-        </div>
+        <Modal
+          kicker={`${list.length} task`}
+          title={date.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+          onClose={() => setOpen(false)}
+        >
+          {list.map((t) => (
+            <Link key={t.key} href={taskHref(t)} className="list-row">
+              <span className="list-dot" />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <strong>{t.requestNumber}</strong>
+                <p>{t.requestor} · {t.customer}</p>
+              </div>
+              <StatusPill status={t.status} />
+            </Link>
+          ))}
+        </Modal>
       )}
-    </div>
+    </>
   );
 }
 
@@ -77,9 +78,11 @@ function Kanban({ tasks }: { tasks: QmsTask[] }) {
             <h3><span>{col.status}</span><span>{list.length}</span></h3>
             {list.map((t) => (
               <Link key={t.key} href={taskHref(t)} className="kanban-card">
-                <span className="mono">{t.requestNumber}</span>
+                <div className="kanban-head">
+                  <span className="mono">{t.requestNumber}</span>
+                  <span>{t.categoryLabel} · {t.totalItems} item</span>
+                </div>
                 <strong>{t.customer}</strong>
-                <span>{t.categoryLabel} · {t.totalItems} item</span>
               </Link>
             ))}
             {list.length === 0 && <span style={{ fontSize: 11, color: "var(--slate-400)" }}>{col.hint}</span>}
@@ -126,7 +129,7 @@ function CalendarView({ tasks, nowMs }: { tasks: QmsTask[]; nowMs: number }) {
             <div key={i} className={`cal-cell${day === null ? " muted" : ""}${isToday ? " today" : ""}`}>
               {day && <span className="cal-day">{day}</span>}
               {list.slice(0, 3).map((t) => <CalEvent key={t.key} t={t} nowMs={nowMs} />)}
-              {list.length > 3 && <MoreEvents list={list.slice(3)} nowMs={nowMs} alignRight={i % 7 >= 4} />}
+              {list.length > 3 && <MoreEvents list={list} date={new Date(first.getFullYear(), first.getMonth(), day!)} />}
             </div>
           );
         })}
@@ -150,7 +153,7 @@ export default function MyTasksPage() {
   const [view, setView] = useState<View>("table");
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
-  const mine = useMemo(() => tasks.filter((t) => t.status !== "Masuk" && t.status !== "Cancel"), [tasks]);
+  const mine = useMemo(() => tasks.filter(isNewTask), [tasks]);
   const rows = useTaskFilter(mine, q, category);
   // Kalender juga menampilkan Cancel supaya terlihat (oranye); tabel/kanban tetap tanpa Cancel.
   const calendarRows = useTaskFilter(useMemo(() => tasks.filter((t) => t.status !== "Masuk"), [tasks]), q, category);
@@ -170,7 +173,7 @@ export default function MyTasksPage() {
         {view === "table" && (
           <TaskTable
             tasks={rows}
-            cols={["request", "customer", "category", "items", "progress", "partial", "assigned", "start", "deadline", "sla", "status"]}
+            cols={["request", "customer", "category", "items", "progress", "assigned", "start", "deadline", "sla", "status"]}
             empty="Belum ada task yang sedang dikerjakan."
           />
         )}

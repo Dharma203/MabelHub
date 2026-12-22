@@ -8,7 +8,7 @@ import { PortalScope } from "@/components/layout/portal-scope";
 import { useSession } from "@/components/session/SessionProvider";
 import { isLeaderRole } from "@/lib/roles";
 import { canAccessQmsPath, portalOf } from "@/lib/qms-access";
-import { countByStatus } from "@/lib/qms-tasks";
+import { countByStatus, isNewTask, isPendingTask, isRevisionTask } from "@/lib/qms-tasks";
 
 import { useQms } from "./qms-context";
 import { PortalChoices } from "../portal/portal-choices";
@@ -82,7 +82,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
 
   const badges = useMemo(() => {
     const c = countByStatus(tasks);
-    return { inbox: c.Masuk, pending: c.Hold, notif: unread };
+    return { inbox: c.Masuk, pending: tasks.filter(isPendingTask).length, notif: unread, newTask: tasks.filter(isNewTask).length, revision: tasks.filter(isRevisionTask).length };
   }, [tasks, unread]);
 
   const dateLabel = new Intl.DateTimeFormat("id-ID", {

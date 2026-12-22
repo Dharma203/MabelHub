@@ -8,8 +8,9 @@ describe('mpmsPath', () => {
 })
 
 describe('postLoginPath', () => {
-  it('admin specialist dan sales langsung ke dashboard QMS', () => {
+  it('admin specialist, admin sales, dan sales langsung ke dashboard QMS', () => {
     expect(postLoginPath('ADMIN_SPECIALIST')).toBe('/qms')
+    expect(postLoginPath('ADMIN_SALES')).toBe('/qms')
     expect(postLoginPath('SALES')).toBe('/qms')
   })
 
@@ -20,7 +21,6 @@ describe('postLoginPath', () => {
 
   it('role lain masuk ke MabelHub seperti biasa', () => {
     expect(postLoginPath('ADMIN')).toBe('/dashboard-response')
-    expect(postLoginPath('ADMIN_SALES')).toBe('/dashboard-request')
     expect(postLoginPath(undefined)).toBe('/dashboard-request')
   })
 

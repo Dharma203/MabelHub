@@ -109,3 +109,52 @@ it("RILIS SPH ditolak 409 selama belum ada barang Done", async () => {
   expect(saved().statusAkhir).toBeUndefined();
   expect(saved().sphReleasedAt).toBeUndefined();
 });
+
+it("feedback barang: hanya Leader Specialist/Superadmin yang boleh mengisi", async () => {
+  const withFeedback = { ...item, feedbackLeader: " Cek ulang spek " };
+  as("ADMIN");
+  expect((await patch({ item: withFeedback })).status).toBe(403);
+  expect(saved().items[0].feedbackLeader).toBeUndefined();
+
+  as("LEADER_SPECIALIST", "lead");
+  expect((await patch({ item: withFeedback })).status).toBe(200);
+  expect(saved().items[0].feedbackLeader).toBe("Cek ulang spek");
+
+  // Role lain yang tidak mengirim feedback tidak menghapusnya.
+  as("ADMIN");
+  expect((await patch({ item })).status).toBe(200);
+  expect(saved().items[0].feedbackLeader).toBe("Cek ulang spek");
+});
+
+describe("status approval barang", () => {
+  const two = () => {
+    fake.data.eproc_requests[0].items = [
+      { id: "a", merek: "TV", qty: 3, statusBarangAdmin: "Done" },
+      { id: "b", merek: "Meja", qty: 1, statusBarangAdmin: "Done" },
+    ];
+  };
+  const approve = (id: string, status: string, extra: Record<string, unknown> = {}) =>
+    patch({ item: { ...item, id, statusApprovalItem: status, ...extra } });
+
+  it("Revisi wajib feedback", async () => {
+    as("LEADER_SPECIALIST", "lead");
+    two();
+    expect((await approve("a", "Revisi")).status).toBe(400);
+    expect((await approve("a", "Revisi", { feedbackLeader: "Ganti merek" })).status).toBe(200);
+    expect(saved().items[0]).toMatchObject({ statusApprovalItem: "Revisi", feedbackLeader: "Ganti merek" });
+  });
+
+  it("status akhir otomatis mengikuti status approval semua barang", async () => {
+    as("LEADER_SPECIALIST", "lead");
+    two();
+    await approve("a", "Approve");
+    expect(saved().statusAkhir).toBe("PARTIAL SPH");
+    const res = await approve("b", "Approve");
+    expect((await res.json()).data.statusAkhir).toBe("RILIS SPH");
+    expect(saved().statusAkhir).toBe("RILIS SPH");
+    await approve("b", "Hold");
+    expect(saved().statusAkhir).toBe("PARTIAL SPH");
+    await approve("a", "Hold");
+    expect(saved().statusAkhir).toBe("HOLD");
+  });
+});

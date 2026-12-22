@@ -84,7 +84,7 @@ export default function Sidebar() {
 
   if (loading) {
     return (
-      <PortalScope>
+      <PortalScope className="mh-sidebar-scope">
         <aside className="sidebar" aria-busy="true" />
       </PortalScope>
     );
@@ -96,7 +96,7 @@ export default function Sidebar() {
   const initial = name.charAt(0).toUpperCase() || "U";
 
   return (
-    <PortalScope>
+    <PortalScope className="mh-sidebar-scope">
       <header className="mh-mobilebar">
         <button className="menu-toggle" type="button" aria-label="Buka menu" aria-expanded={open} onClick={() => setOpen(true)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h18v2H3v-2Z" /></svg>

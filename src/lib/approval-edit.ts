@@ -30,8 +30,9 @@ const TEXT_FIELDS = {
   linkInaproc: { label: "Link Inaproc", max: 2000, url: true },
   linkEcom: { label: "Link E-Commerce", max: 2000, url: true },
   tayangInaprocAdmin: { label: "Tayang Inaproc", max: 10, options: ["", "Ya", "Tidak"] },
-  statusBarangAdmin: { label: "Status barang", max: 10, options: ["Todo", "Progress", "Hold", "Cancel", "Partial", "Done"] },
+  statusBarangAdmin: { label: "Status barang", max: 10, options: ["Todo", "Progress", "Hold", "Cancel", "Partial", "Revisi", "Done"] },
   statusApprovalItem: { label: "Status approval", max: 10, options: ["", ...ITEM_APPROVAL_STATUSES] },
+  feedbackLeader: { label: "Feedback", max: 2000 },
 } as const;
 
 export type TextField = keyof typeof TEXT_FIELDS;
@@ -53,6 +54,24 @@ export type ApprovalEdit =
   | { kind: "terms"; terms: string[] }
   | { kind: "altShow"; id: string; index: number; show: boolean }
   | { kind: "final"; statusAkhir: string };
+
+/**
+ * Status akhir otomatis dari status approval tiap barang (barang Cancel oleh admin diabaikan):
+ * semua Revisi/Cancel/Hold -> REVISI/CANCEL/HOLD; semua Approve -> RILIS SPH; minimal satu Approve -> PARTIAL SPH;
+ * selain itu kosong. SPH hanya bisa terbit bila ada barang Done.
+ */
+export function deriveFinalStatus(items: ReadonlyArray<{ statusApprovalItem?: unknown; statusBarangAdmin?: unknown }>): string {
+  const lower = (v: unknown) => String(v ?? "").trim().toLowerCase();
+  const live = items.filter((it) => lower(it.statusBarangAdmin) !== "cancel");
+  if (live.length === 0) return "";
+  const approvals = live.map((it) => lower(it.statusApprovalItem));
+  for (const [state, final] of [["revisi", "REVISI"], ["cancel", "CANCEL"], ["hold", "HOLD"]] as const) {
+    if (approvals.every((a) => a === state)) return final;
+  }
+  const approved = approvals.filter((a) => a === "approve").length;
+  if (approved === 0 || !live.some((it) => lower(it.statusBarangAdmin) === "done")) return "";
+  return approved === live.length ? "RILIS SPH" : "PARTIAL SPH";
+}
 
 /** Pilihan Status Akhir di halaman approval QMS. */
 export const QMS_FINAL_STATUSES = ["RILIS SPH", "PARTIAL SPH", "REVISI", "CANCEL", "HOLD"] as const;
@@ -176,7 +195,7 @@ export function describeItemEdit(before: Record<string, unknown>, edit: ItemEdit
   for (const field of Object.keys(TEXT_FIELDS) as TextField[]) {
     const next = edit[field];
     if (next === undefined || String(before[field] ?? "").trim() === next) continue;
-    changes.push(field === "spesifikasi" ? "Spesifikasi diubah" : `${TEXT_FIELDS[field].label} ${before[field] || "-"} -> ${next || "-"}`);
+    changes.push(field === "spesifikasi" || field === "feedbackLeader" ? `${TEXT_FIELDS[field].label} diubah` : `${TEXT_FIELDS[field].label} ${before[field] || "-"} -> ${next || "-"}`);
   }
   if (edit.vendorAlternatif && JSON.stringify(cleanAltVendors(before.vendorAlternatif)) !== JSON.stringify(edit.vendorAlternatif)) changes.push("Vendor alternatif diubah");
   if (edit.produkAlternatif && JSON.stringify(cleanAltProducts(before.produkAlternatif)) !== JSON.stringify(edit.produkAlternatif)) changes.push("Produk alternatif diubah");

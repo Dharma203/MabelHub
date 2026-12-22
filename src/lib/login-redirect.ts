@@ -11,11 +11,11 @@ export function mpmsPath(role: string | undefined | null): string {
 }
 
 /**
- * Tujuan setelah login: Admin Specialist dan Sales langsung ke dashboard QMS,
+ * Tujuan setelah login: Admin Specialist, Admin Sales, dan Sales langsung ke dashboard QMS,
  * Leader dan Superadmin memilih portal (QMS / MabelHub), role lain ke MabelHub.
  */
 export function postLoginPath(role: string | undefined | null): string {
-  if (role === 'ADMIN_SPECIALIST' || role === 'SALES') return '/qms'
+  if (role === 'ADMIN_SPECIALIST' || role === 'SALES' || role === 'ADMIN_SALES') return '/qms'
   if (role === 'LEADER_SALES' || role === 'LEADER_SPECIALIST' || role === 'SUPERADMIN') return '/portal'
   if (role === 'ADMIN_PROCUREMENT') return '/mpms'
   if (role === 'ADMIN_PURCHASING') return '/mpms/surat'

@@ -182,7 +182,7 @@ function facetOptions(values: unknown[]): string[] {
 }
 
 /** Daftar tidak membawa data foto (Base64 lama bisa ratusan KB per request). */
-const LIST_PROJECTION = { _id: 0, brandPhotos: 0, brandPhotoKeys: 0 } as const;
+const LIST_PROJECTION = { _id: 0, brandPhotos: 0, brandPhotoKeys: 0, adminPhotoKeys: 0 } as const;
 
 export async function GET(req: Request) {
   const auth = assertLoggedIn(req);

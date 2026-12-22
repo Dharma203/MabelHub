@@ -9,7 +9,7 @@ import { isRevisionTask } from "@/lib/qms-tasks";
 import { useQms } from "../qms-context";
 import { DataTable } from "@/components/ui/data-table";
 import { Panel } from "@/components/ui/panel";
-import { FilterBar, PageState, StatusPill, taskHref, useTaskFilter } from "../qms-ui";
+import { ApprovalBadge, FilterBar, PageState, StatusPill, taskHref, useTaskFilter } from "../qms-ui";
 
 /** Task yang status akhirnya dikembalikan Leader dengan REVISI; hilang dari sini begitu status akhirnya berubah. */
 export default function RevisionPage() {
@@ -31,13 +31,14 @@ export default function RevisionPage() {
           rowKey={(t) => t.key}
           rowHref={taskHref}
           empty="Tidak ada task revisi."
-          head={["Request Number", "Customer", "Product Category", "Total Items", "Last Update", "Status"]}
+          head={["Request Number", "Customer", "Product Category", "Total Items", "Last Update", "Approval Status", "Status"]}
           row={(t) => [
             <Link key="r" className="mono" href={taskHref(t)}>{t.requestNumber}</Link>,
             t.customer,
             t.categoryLabel,
             `${t.totalItems} item`,
             fmtDate(t.updatedAt),
+            <ApprovalBadge key="a" items={t.items} />,
             <StatusPill key="s" status={t.status} />,
           ]}
         />

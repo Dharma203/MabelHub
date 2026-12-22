@@ -63,7 +63,7 @@ export default function TaskDetailPage() {
   const base = rid ? `/api/e-procurement/requests/${encodeURIComponent(rid)}` : "";
   const dirty = Object.keys(edits).length > 0;
 
-  const { photos, photoBusy, pick, input: photoInput } = useBrandPhotos(base, tab === "Product Details", notify);
+  const { photos, adminPhotos, photoBusy, pick, pickAdmin, input: photoInput } = useBrandPhotos(base, tab === "Product Details", notify);
   const autoOpened = useRef<string | null>(null);
 
   // Task Masuk yang dibuka lewat tautan langsung ikut diklaim: langsung Drafting.
@@ -193,6 +193,7 @@ export default function TaskDetailPage() {
         {tab === "Product Details" && (
           <ProductDetailsTable
             items={task.items}
+            salesBendera={task.request.bendera}
             openItem={openItem}
             onToggle={(id) => setOpenItem(openItem === id ? null : id)}
             locked={open}
@@ -222,10 +223,10 @@ export default function TaskDetailPage() {
               }
               return ok;
             }}
-            canEdit={(f) => f !== "paguPerItem"}
+            canEdit={(f) => f !== "paguPerItem" && f !== "feedbackLeader"}
             onStatus={(id, st) => {
               const it = task.items.find((x) => (x.id ?? "") === id);
-              const err = st === "Done" && it ? doneError({ ...it, ...edits[id] }) : null;
+              const err = st === "Done" && it ? doneError({ ...it, ...edits[id] }, true) : null;
               if (err) {
                 setOpenItem(id);
                 return notify(err, "error");
@@ -238,6 +239,8 @@ export default function TaskDetailPage() {
             photos={photos}
             photoBusy={photoBusy}
             onPickPhoto={pick}
+            adminPhotos={adminPhotos}
+            onPickAdminPhoto={pickAdmin}
             onAddVendor={(id, company, itemCategory) => setVendorFor({ id, company, kategori: supplierKategoriFor(itemCategory) })}
           />
         )}

@@ -1,4 +1,4 @@
-import { describeItemEdit, parseApprovalEdit } from "./approval-edit";
+import { deriveFinalStatus, describeItemEdit, parseApprovalEdit } from "./approval-edit";
 
 const base = { id: "a", paguPerItem: 10, hargaTayang: 5, realisasiPengajuan: 2, catatanAdminItem: "" };
 
@@ -127,5 +127,28 @@ describe("tampilkan produk alternatif di SPH", () => {
     expect(parseApprovalEdit({ altShow: { id: "a", index: 1, show: true } })).toEqual({ ok: true, value: { kind: "altShow", id: "a", index: 1, show: true } });
     expect(parseApprovalEdit({ altShow: { id: "a", index: -1, show: true } }).ok).toBe(false);
     expect(parseApprovalEdit({ altShow: { id: "a", index: 0, show: "ya" } }).ok).toBe(false);
+  });
+});
+
+describe("deriveFinalStatus", () => {
+  const done = (statusApprovalItem: string, statusBarangAdmin = "Done") => ({ statusApprovalItem, statusBarangAdmin });
+  it("semua sama -> REVISI / CANCEL / HOLD", () => {
+    expect(deriveFinalStatus([done("Revisi"), done("Revisi")])).toBe("REVISI");
+    expect(deriveFinalStatus([done("Cancel"), done("Cancel")])).toBe("CANCEL");
+    expect(deriveFinalStatus([done("Hold"), done("Hold")])).toBe("HOLD");
+  });
+  it("minimal satu Approve -> PARTIAL SPH, semua Approve -> RILIS SPH", () => {
+    expect(deriveFinalStatus([done("Approve"), done("Revisi")])).toBe("PARTIAL SPH");
+    expect(deriveFinalStatus([done("Approve"), done("Approve")])).toBe("RILIS SPH");
+    expect(deriveFinalStatus([done(""), done("Approve")])).toBe("PARTIAL SPH");
+  });
+  it("kosong bila belum ada keputusan, campuran tanpa Approve, atau belum ada barang Done", () => {
+    expect(deriveFinalStatus([done(""), done("")])).toBe("");
+    expect(deriveFinalStatus([done("Revisi"), done("Hold")])).toBe("");
+    expect(deriveFinalStatus([done("Approve", "Progress")])).toBe("");
+    expect(deriveFinalStatus([])).toBe("");
+  });
+  it("barang yang dicancel admin diabaikan", () => {
+    expect(deriveFinalStatus([done("Approve"), done("", "Cancel")])).toBe("RILIS SPH");
   });
 });

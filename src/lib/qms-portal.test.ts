@@ -1,4 +1,4 @@
-import { klpdThisYear, overdueCount, pendingApproval, summarizeByStatus, upcomingDeadlines } from './qms-portal'
+import { salesContribution, klpdThisYear, overdueCount, pendingApproval, summarizeByStatus, upcomingDeadlines } from './qms-portal'
 
 describe('summarizeByStatus', () => {
   it('menghitung per status dan menganggap kosong sebagai Masuk', () => {
@@ -75,6 +75,28 @@ describe("klpdThisYear", () => {
     expect(klpdThisYear(rows, now, 2)).toEqual([
       { label: "A", total: 2 },
       { label: "B", total: 1 },
+      { label: "Lainnya", total: 2 },
+    ]);
+  });
+});
+
+describe("salesContribution", () => {
+  it("hitung per sales pada tahun itu saja, terbanyak dulu", () => {
+    const rows = [
+      { name: "Ani", date: "2026-03-01T00:00:00Z" },
+      { name: " Budi ", date: "2026-05-01T00:00:00Z" },
+      { name: "Budi", date: "2026-06-01T00:00:00Z" },
+      { name: "Ani", date: "2025-12-31T10:00:00Z" },
+      { name: "", date: "2026-01-02T00:00:00Z" },
+      { name: "Citra", date: null },
+    ];
+    expect(salesContribution(rows, 2026)).toEqual([
+      { label: "Budi", total: 2 },
+      { label: "Ani", total: 1 },
+      { label: "Tanpa nama", total: 1 },
+    ]);
+    expect(salesContribution(rows, 2026, 1)).toEqual([
+      { label: "Budi", total: 2 },
       { label: "Lainnya", total: 2 },
     ]);
   });

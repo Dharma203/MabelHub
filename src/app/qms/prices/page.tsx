@@ -52,12 +52,16 @@ export default function PricesPage() {
   }, [all]);
 
   const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    // Setiap kata harus ada di salah satu kolom; spesifikasi dicari utuh (bukan teks pratinjau yang terpotong).
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const is = (value: string | undefined, picked: string) => !picked || (value ?? "").trim() === picked;
     return all.filter(
       ({ t, it }) =>
         is(t.categoryLabel, category) && is(it.subKategori, subCategory) && is(it.perusahaanAdminItem, bendera) && is(it.vendorAdminItem, vendor) &&
-        (!needle || [it.merek, it.subKategori, it.spesifikasi, t.categoryLabel, it.perusahaanAdminItem, it.vendorAdminItem].some((v) => (v ?? "").toLowerCase().includes(needle))),
+        (!words.length || (() => {
+          const hay = [it.merek, it.subKategori, it.spesifikasi, t.categoryLabel, it.perusahaanAdminItem, it.vendorAdminItem].join(" ").toLowerCase().replace(/\s+/g, " ");
+          return words.every((w) => hay.includes(w));
+        })()),
     );
   }, [all, q, category, subCategory, bendera, vendor]);
 
