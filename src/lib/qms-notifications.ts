@@ -75,7 +75,8 @@ export function notificationHref(
   if (!n.requestId) return null;
   const id = encodeURIComponent(n.requestId);
   const proposal = n.kind === "proposal";
-  if (portal === "sales") return proposal ? `/qms/sales/usulan/${id}` : `/qms/sales/eproc/${id}`;
+  // Sales: daftar tabel dengan baris terkait langsung terbuka.
+  if (portal === "sales") return proposal ? `/qms/sales/usulan?open=${id}` : `/qms/sales/eproc?open=${id}`;
   if (portal === "leader") return proposal ? `/qms/leader/approval-usulan/${id}` : `/qms/leader/approval-request/${id}`;
   return proposal ? null : `/qms/new-task/${id}`;
 }

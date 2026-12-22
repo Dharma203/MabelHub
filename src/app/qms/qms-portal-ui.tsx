@@ -147,6 +147,11 @@ const itemCountOf = (row: RequestRow) =>
 
 const norm = (v: string | undefined | null) => (v ?? "").toLowerCase();
 
+/** Nomor request yang harus langsung terbuka (?open=...), mis. dari notifikasi. Dibaca di klien setelah data siap. */
+function openParam(): string {
+  return typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("open") ?? "");
+}
+
 /** Daftar request/usulan dengan pencarian; baris membuka halaman detail di portal yang sama. */
 export function RequestListPanel({
   tipe,
@@ -204,6 +209,7 @@ export function RequestListPanel({
           rowKey={(r) => r.requestId}
           rowHref={expandable ? undefined : hrefOf}
           expand={expandable ? (r) => <RequestRecap row={r} /> : undefined}
+          initialExpanded={expandable ? openParam() : undefined}
           empty={empty}
           head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), ...(approvalColumns ? ["Partial Item"] : []), "Tanggal Masuk", ...(hideStatus ? [] : [approvalColumns ? "Status Usulan" : "Status"]), ...(approvalColumns ? ["Status Akhir"] : []), ...(editHref ? ["Actions"] : []), ...(expandable ? ["Aksi"] : [])]}
           row={(r) => [
@@ -255,7 +261,8 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
         <DataTable
           rows={rows}
           rowKey={(r) => r.requestId}
-          rowHref={(r) => `/qms/sales/usulan/${encodeURIComponent(r.requestId)}`}
+          expand={(r) => <ProposalRecap proposal={r.proposal} requestId={r.requestId} />}
+          initialExpanded={openParam()}
           empty="Belum ada SPH Mandiri."
           head={["No. Request", "No. Surat", "Pemohon", "Sales", "Produk", "Total", "Diubah"]}
           row={(r) => [
@@ -270,6 +277,29 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
         />
       </LoadState>
     </Panel>
+  );
+}
+
+function ProposalRecap({ proposal, requestId }: { proposal: SalesProposal; requestId: string }) {
+  return (
+    <div style={{ whiteSpace: "normal" }}>
+      <table className="recap-table" style={{ marginTop: 4 }}>
+        <thead><tr>{["Produk", "Qty", "Harga", "Subtotal"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>
+          {proposal.items.map((it, i) => (
+            <tr key={it.id ?? i}>
+              <td>{it.nama || "-"}</td>
+              <td>{it.qty}</td>
+              <td>{formatRupiah(it.harga)}</td>
+              <td>{formatRupiah(it.harga * it.qty)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p style={{ margin: "12px 0 0" }}>
+        <Link className="text-button" href={`/qms/sales/usulan/${encodeURIComponent(requestId)}`}>Buka detail SPH Mandiri →</Link>
+      </p>
+    </div>
   );
 }
 
@@ -292,55 +322,5 @@ export function StatusTiles({ summary, label }: { summary: StatusSummary; label:
         ...STAT_TILES.map((t) => ({ label: t.key, value: summary[t.key], hint: t.hint, tone: t.tone })),
       ]}
     />
-  );
-}
-
-/** Dashboard ringkas: kartu status + daftar terbaru dari hasil `useRequestRows`. */
-export function PortalDashboard({
-  tipe,
-  label,
-  listTitle,
-  listHref,
-  detailBase,
-  extra,
-}: {
-  tipe: "request" | "usulan";
-  label: string;
-  listTitle: string;
-  listHref: string;
-  detailBase?: string;
-  extra?: React.ReactNode;
-}) {
-  const state = useRequestRows(tipe);
-  const summary = useMemo(() => summarizeByStatus(state.rows), [state.rows]);
-  const latest = state.rows.slice(0, 6);
-
-  return (
-    <LoadState state={state}>
-      <StatusTiles summary={summary} label={label} />
-      <div className="content-grid">
-        <Panel kicker="Terbaru" title={listTitle} actions={<Link className="text-button" href={listHref}>Lihat semua</Link>}>
-          {latest.length === 0 ? (
-            <EmptyRow text="Belum ada data." />
-          ) : (
-            latest.map((r) => (
-              <div className="list-row" key={r.requestId}>
-                <span className="list-dot" />
-                <div>
-                  {detailBase ? (
-                    <Link href={`${detailBase}/${encodeURIComponent(r.requestId)}`}><strong>{r.requestId}</strong></Link>
-                  ) : (
-                    <strong>{r.requestId}</strong>
-                  )}
-                  <p>{r.pemohon || r.requestor || "-"} · {r.lokasi || "-"}</p>
-                </div>
-                <RequestStatusPill status={r.statusUsulan} />
-              </div>
-            ))
-          )}
-        </Panel>
-        {extra}
-      </div>
-    </LoadState>
   );
 }

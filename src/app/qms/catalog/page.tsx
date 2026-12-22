@@ -21,9 +21,16 @@ type Product = {
   fotoUtama?: string;
   tkdnBmp?: number;
   namaPenyedia?: string;
+  hargaUpdatedAt?: string;
+  createdAt?: string;
 };
 
 const PAGE_SIZE = 20;
+
+const dateId = (iso?: string) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-";
+};
 
 export default function CatalogPage() {
   const [q, setQ] = useState("");
@@ -129,6 +136,7 @@ export default function CatalogPage() {
                   <small>{p.kategori ?? "-"}{p.merek && p.merek !== "Tanpa Merek" ? ` · ${p.merek}` : ""}</small>
                   <strong>{p.namaProduk ?? "-"}</strong>
                   <span className="product-card-price">{idr(p.hargaProduk)}</span>
+                  <small>Harga diperbarui {dateId(p.hargaUpdatedAt ?? p.createdAt)}</small>
                   {p.namaPenyedia && <small>{p.namaPenyedia}</small>}
                 </div>
               </Link>

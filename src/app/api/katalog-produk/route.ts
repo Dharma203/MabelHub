@@ -64,6 +64,11 @@ export async function GET(req: Request) {
       query.kategori = { $ne: excludeKategori };
     }
 
+    const penyedia = searchParams.get("penyedia") || "";
+    if (penyedia) {
+      query.namaPenyedia = { $regex: escapeRegex(penyedia.trim()), $options: "i" };
+    }
+
     if (merek && merek !== "all") {
       query.merek = { $regex: `^${escapeRegex(merek.trim())}$`, $options: "i" };
     }
