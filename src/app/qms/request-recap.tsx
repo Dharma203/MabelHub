@@ -23,7 +23,7 @@ export function RequestRecap({ row }: { row: RequestRow }) {
           <div className="kv" key={label}><dt>{label}</dt><dd>{value || "-"}</dd></div>
         ))}
       </dl>
-      <table style={{ marginTop: 12 }}>
+      <table className="recap-table" style={{ marginTop: 12 }}>
         <thead>
           <tr>{["Kategori", "Sub Kategori", "Merk", "Qty", "Spesifikasi", "Pagu", "Status"].map((h) => <th key={h}>{h}</th>)}</tr>
         </thead>

@@ -14,6 +14,7 @@ export function SphChart({ salesPies }: { salesPies?: { title: string; data: { l
   const requests = useRequestRows("request");
   const proposals = useProposalRows();
   const [now] = useState(() => new Date());
+  // Bulan tanpa SPH tidak digambar.
   const data = sphPerMonth(
     [
       // Request lama belum menyimpan sphReleasedAt.

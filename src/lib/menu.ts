@@ -367,6 +367,12 @@ export const MENU_SECTIONS: MenuSection[] = [
         roles: ['SUPERADMIN'],
       },
       {
+        label: 'Harga B2C',
+        href: '/harga-b2c',
+        icon: 'Tags',
+        roles: ['SUPERADMIN', 'LEADER_PROJECT', 'ADMIN_PROCUREMENT'],
+      },
+      {
         label: 'Category',
         href: '/category',
         icon: 'Tags',

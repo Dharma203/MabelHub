@@ -56,6 +56,7 @@ const PILL: Record<string, [string, string]> = {
   todo: ["#986312", "#fff5df"],
   progress: ["#3730a3", "#eef0fd"],
   revisi: ["#9a3412", "#ffedd5"],
+  partial: ["#6b21a8", "#f3e8ff"],
   pending: ["#475569", "#eef2f6"],
   completed: ["#19765a", "#eaf7f2"],
   cancelled: ["#a63d3d", "#fdeeee"],

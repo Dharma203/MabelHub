@@ -132,7 +132,7 @@ export function parseApprovalEdit(body: unknown): Parsed {
     const rawSettings = record(raw.settings);
     const settings: ProposalSettingsEdit = {};
     if (rawSettings.modeHarga !== undefined) {
-      if (rawSettings.modeHarga !== "srp" && rawSettings.modeHarga !== "partner") return fail("Mode harga tidak dikenali");
+      if (rawSettings.modeHarga !== "srp" && rawSettings.modeHarga !== "partner" && rawSettings.modeHarga !== "b2c") return fail("Mode harga tidak dikenali");
       settings.modeHarga = rawSettings.modeHarga;
     }
     for (const key of ["showTkdn", "showLink", "showHargaTayang"] as const) {

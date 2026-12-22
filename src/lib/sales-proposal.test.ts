@@ -1,6 +1,10 @@
 import {
   abbreviateEntity,
   belowPartnerPrice,
+  catalogPrice,
+  modeForSegment,
+  parsePriceMode,
+  priceAfterDiscount,
   describeRevision,
   formatSalesRequestId,
   parseProposalInput,
@@ -126,4 +130,28 @@ it("riwayat revisi mencatat tambah, ubah, dan hapus", () => {
     "Tambah Lemari",
     "Hapus Kursi",
   ]);
+});
+
+describe("mode harga mengikuti segmen", () => {
+  it("B2B = Harga Partner, B2C = Harga B2C, B2G dan lainnya = SRP", () => {
+    expect(modeForSegment("B2B")).toBe("partner");
+    expect(modeForSegment("B2C")).toBe("b2c");
+    expect(modeForSegment("B2G-R1")).toBe("srp");
+    expect(modeForSegment("")).toBe("srp");
+  });
+
+  it("memilih harga katalog sesuai mode, SRP bila harga mode kosong", () => {
+    const info = { srp: 100, partner: 60, b2c: 0, linkMabel: "", linkArdit: "" };
+    expect(catalogPrice(info, "srp")).toBe(100);
+    expect(catalogPrice(info, "partner")).toBe(60);
+    expect(catalogPrice(info, "b2c")).toBe(100);
+    expect(catalogPrice({ ...info, b2c: 80 }, "b2c")).toBe(80);
+    expect(parsePriceMode("b2c")).toBe("b2c");
+    expect(parsePriceMode("aneh")).toBe("srp");
+  });
+
+  it("menghitung harga setelah diskon", () => {
+    expect(priceAfterDiscount(1000, 35)).toBe(650);
+    expect(priceAfterDiscount(1000, 0)).toBe(1000);
+  });
 });

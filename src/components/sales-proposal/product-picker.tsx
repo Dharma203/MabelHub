@@ -24,6 +24,7 @@ import {
   attachmentThumbUrl,
   catalogPrice,
   emptyItem,
+  priceAfterDiscount,
   toCatalogInfo,
   type PriceMode,
   type ProposalAttachment,
@@ -49,6 +50,7 @@ export function CatalogPicker({
   onAdd,
   kategori = "",
   excludeKategori = "",
+  penyedia = "",
   label = "",
 }: {
   mode: PriceMode;
@@ -56,6 +58,8 @@ export function CatalogPicker({
   /** Batasi ke satu kategori katalog, atau keluarkan satu kategori. */
   kategori?: string;
   excludeKategori?: string;
+  /** Batasi ke penyedia (bendera) tertentu. */
+  penyedia?: string;
   label?: string;
 }) {
   const [search, setSearch] = useState("");
@@ -68,7 +72,7 @@ export function CatalogPicker({
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ search, limit: "20", sort: "nama_asc", ...(kategori ? { kategori } : {}), ...(excludeKategori ? { excludeKategori } : {}) });
+        const params = new URLSearchParams({ search, limit: "20", sort: "nama_asc", ...(kategori ? { kategori } : {}), ...(excludeKategori ? { excludeKategori } : {}), ...(penyedia ? { penyedia } : {}) });
         const res = await fetch(`/api/katalog-produk?${params}`, { cache: "no-store" });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error ?? "Gagal memuat katalog");
@@ -83,7 +87,7 @@ export function CatalogPicker({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [key, search, kategori, excludeKategori]);
+  }, [key, search, kategori, excludeKategori, penyedia]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -163,6 +167,7 @@ export function ManualProductForm({
 }) {
   const [fields, setFields] = useState(EMPTY_MANUAL);
   const [harga, setHarga] = useState<number | "">("");
+  const [diskon, setDiskon] = useState("");
   const [hargaTayang, setHargaTayang] = useState<number | "">("");
   const [image, setImage] = useState<ProposalAttachment | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -212,8 +217,15 @@ export function ManualProductForm({
   };
 
   const submit = () => {
-    if (!fields.nama.trim() || !harga) {
-      setError("Nama produk dan harga final wajib diisi.");
+    const percent = Number(diskon) || 0;
+    // SPH Mandiri: harga final dihitung dari Harga Tayang dan diskon.
+    const final = qms ? priceAfterDiscount(Number(hargaTayang) || 0, percent) : harga;
+    if (!fields.nama.trim() || !final) {
+      setError(qms ? "Nama produk dan Harga Tayang wajib diisi." : "Nama produk dan harga final wajib diisi.");
+      return;
+    }
+    if (percent < 0 || percent >= 100) {
+      setError("Diskon harus di antara 0 dan 100%.");
       return;
     }
     // id kosong diganti oleh halaman saat masuk keranjang.
@@ -221,12 +233,13 @@ export function ManualProductForm({
       ...emptyItem(""),
       ...fields,
       nama: fields.nama.trim(),
-      harga,
+      harga: final,
       hargaTayang,
       lampiran: image ? [image] : [],
     });
     setFields(EMPTY_MANUAL);
     setHarga("");
+    setDiskon("");
     setHargaTayang("");
     setImage(null);
     setImageError("");
@@ -234,8 +247,8 @@ export function ManualProductForm({
   };
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div className="sm:col-span-2">
+    <div className={qms ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-4 sm:grid-cols-2"}>
+      <div className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
         <DrawerFormRow label="Merek / Nama Produk" htmlFor="manual-nama" required>
           <Input
             id="manual-nama"
@@ -274,18 +287,37 @@ export function ManualProductForm({
           </DrawerFormRow>
         </>
       ) : null}
-      <DrawerFormRow label="Harga Tayang (Rp)" htmlFor="manual-tayang">
+      <DrawerFormRow label="Harga Tayang (Rp)" htmlFor="manual-tayang" required={qms}>
         <MoneyInput
           id="manual-tayang"
           value={hargaTayang}
           onChange={setHargaTayang}
-          placeholder="Opsional (Harga Awal)"
+          placeholder={qms ? "Contoh: 15.000.000" : "Opsional (Harga Awal)"}
         />
       </DrawerFormRow>
-      <DrawerFormRow label="Harga Final (Rp)" htmlFor="manual-harga" required>
-        <MoneyInput id="manual-harga" value={harga} onChange={setHarga} placeholder="Contoh: 15.000.000" />
-      </DrawerFormRow>
-      <div className="sm:col-span-2">
+      {qms ? (
+        <DrawerFormRow label="Diskon %" htmlFor="manual-diskon">
+          <Input
+            id="manual-diskon"
+            type="number"
+            step="any"
+            min={0}
+            placeholder="0"
+            value={diskon}
+            onChange={(e) => setDiskon(e.target.value)}
+          />
+          {Number(hargaTayang) > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Harga setelah diskon: {formatRupiah(priceAfterDiscount(Number(hargaTayang), Number(diskon) || 0))}
+            </p>
+          ) : null}
+        </DrawerFormRow>
+      ) : (
+        <DrawerFormRow label="Harga Final (Rp)" htmlFor="manual-harga" required>
+          <MoneyInput id="manual-harga" value={harga} onChange={setHarga} placeholder="Contoh: 15.000.000" />
+        </DrawerFormRow>
+      )}
+      <div className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
         <DrawerFormRow label="Spesifikasi" htmlFor="manual-spek">
           <Textarea
             id="manual-spek"
@@ -324,7 +356,7 @@ export function ManualProductForm({
           />
         </DrawerFormRow>
       ) : null}
-      <div className="sm:col-span-2">
+      <div className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
         <DrawerFormRow
           label="Gambar Produk (Opsional)"
           htmlFor="manual-gambar"
@@ -374,8 +406,8 @@ export function ManualProductForm({
           </div>
         </DrawerFormRow>
       </div>
-      {error ? <ErrorNotice message={error} className="sm:col-span-2" /> : null}
-      <Button type="button" variant="outline" onClick={submit} disabled={uploading} className="sm:col-span-2">
+      {error ? <ErrorNotice message={error} className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"} /> : null}
+      <Button type="button" variant="outline" onClick={submit} disabled={uploading} className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
         <Plus className="size-4" aria-hidden />
         Tambah ke Keranjang
       </Button>

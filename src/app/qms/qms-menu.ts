@@ -82,10 +82,12 @@ const PENGAJUAN: QmsMenuGroup = {
   ],
 };
 
+const CATALOG_ONLY: QmsMenuGroup = { ...PRODUCT_DATA, items: PRODUCT_DATA.items.filter((i) => i.href === "/qms/catalog") };
+
 const SALES_MENU: QmsMenuGroup[] = [
   DASHBOARD,
   PENGAJUAN,
-  PRODUCT_DATA,
+  CATALOG_ONLY,
   ACTIVITY,
   SPH,
 ];
@@ -119,7 +121,7 @@ const SUPERADMIN_MENU: QmsMenuGroup[] = [SPECIALIST_MENU[0], PENGAJUAN, APPROVAL
 const LEADER_SALES_MENU: QmsMenuGroup[] = [
   DASHBOARD,
   PENGAJUAN,
-  { ...PRODUCT_DATA, items: PRODUCT_DATA.items.filter((i) => i.href === "/qms/catalog") },
+  CATALOG_ONLY,
   ACTIVITY,
   SPH,
 ];

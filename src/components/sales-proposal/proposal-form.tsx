@@ -26,6 +26,7 @@ import { isPlaceholderPhoto } from "@/lib/katalog-photos";
 import { QUOTATION_COMPANIES } from "@/lib/quotation";
 import { ROLE_LABELS, categoryLabel, isRole } from "@/lib/roles";
 import {
+  PRICE_MODES,
   PROPOSAL_ROLES,
   PROPOSAL_SEGMENTS,
   PROPOSAL_UOMS,
@@ -34,6 +35,8 @@ import {
   catalogPrice,
   defaultTerms,
   emptyItem,
+  modeForSegment,
+  parsePriceMode,
   parseProposalInput,
   proposalTotal,
   toCatalogInfo,
@@ -93,10 +96,6 @@ const MAIN_PRODUCT = categoryLabel("MAIN_PRODUCT_DAN_LAINNYA");
 const YES_NO = [
   { value: "ya", label: "Ya" },
   { value: "tidak", label: "Tidak" },
-];
-const PRICE_MODES = [
-  { value: "srp", label: "SRP" },
-  { value: "partner", label: "Harga Partner" },
 ];
 const IMAGE_PLACEMENTS = [
   { value: "lampiran", label: "Opsi 1 (Halaman Lampiran)" },
@@ -197,6 +196,8 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
 
+  // Nomor section QMS bergeser satu bila section Mode Harga disembunyikan (role Sales).
+  const qmsNo = (n: number) => (me?.role === "SALES" ? n - 1 : n);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const setItems = (update: (items: ProposalItem[]) => ProposalItem[]) =>
     setDraft((d) => ({ ...d, items: update(d.items) }));
@@ -246,6 +247,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
               pemohon: request.pemohon,
               lokasi: request.lokasi,
               segmen: request.segmen,
+              modeHarga: modeForSegment(request.segmen),
               items: prefill,
             },
       );
@@ -432,7 +434,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
       </FormSection>
 
       <FormSection title={qms ? "2. Sales, Bendera, Segmen & Pemohon" : "2. Sales, Perusahaan, Segmen & Pemohon"}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={qms ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-4 sm:grid-cols-2"}>
           <FormRow label="Nama Sales" htmlFor="proposal-sales">
             <SelectField
               id="proposal-sales"
@@ -462,7 +464,10 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
               id="proposal-segmen"
               placeholder="Pilih segmen"
               value={draft.segmen}
-              onChange={(segmen) => set({ segmen })}
+              onChange={(segmen) => {
+                set({ segmen });
+                changeMode(modeForSegment(segmen));
+              }}
               options={PROPOSAL_SEGMENTS.map((s) => ({ value: s.key, label: s.key }))}
             />
           </FormRow>
@@ -502,13 +507,30 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
         </div>
       </FormSection>
 
+      {qms ? (
+        // Sales memakai mode otomatis dari segmen; role lain masih bisa mengubahnya.
+        me?.role !== "SALES" ? (
+          <FormSection title="3. Mode Harga">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <FormRow label="Mode Harga" htmlFor="proposal-mode">
+            <SelectField
+              id="proposal-mode"
+              value={draft.modeHarga}
+              onChange={(v) => changeMode(parsePriceMode(v))}
+              options={PRICE_MODES}
+            />
+          </FormRow>
+            </div>
+          </FormSection>
+        ) : null
+      ) : (
       <FormSection title="3. Pengaturan Tampilan & Harga">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <FormRow label="Mode Harga" htmlFor="proposal-mode">
             <SelectField
               id="proposal-mode"
               value={draft.modeHarga}
-              onChange={(v) => changeMode(v === "partner" ? "partner" : "srp")}
+              onChange={(v) => changeMode(parsePriceMode(v))}
               options={PRICE_MODES}
             />
           </FormRow>
@@ -532,13 +554,14 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
           />
         </div>
       </FormSection>
+      )}
 
       {qms ? (
         <>
-          <FormSection title="4. Pilih Main Product">
-            <CatalogPicker key={`main-${saved?.updatedAt ?? ""}`} mode={draft.modeHarga} onAdd={addCatalogProduct} kategori={MAIN_PRODUCT} label="main product" />
+          <FormSection title={`${qmsNo(4)}. Pilih Main Product`}>
+            <CatalogPicker key={`main-${draft.perusahaan}-${saved?.updatedAt ?? ""}`} penyedia={draft.perusahaan} mode={draft.modeHarga} onAdd={addCatalogProduct} kategori={MAIN_PRODUCT} label="main product" />
           </FormSection>
-          <FormSection title="5. Pilih Produk Lainnya">
+          <FormSection title={`${qmsNo(5)}. Pilih Produk Lainnya`}>
             <CatalogPicker key={`other-${saved?.updatedAt ?? ""}`} mode={draft.modeHarga} onAdd={addCatalogProduct} excludeKategori={MAIN_PRODUCT} label="produk lainnya" />
           </FormSection>
         </>
@@ -548,7 +571,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
         </FormSection>
       )}
 
-      <FormSection title={qms ? "6. Tambah Produk Manual" : "5. Tambah Produk Manual"}>
+      <FormSection title={qms ? `${qmsNo(6)}. Tambah Produk Manual` : "5. Tambah Produk Manual"}>
         <ManualProductForm
           history={init.manualProducts}
           onAdd={(item) => {
@@ -558,7 +581,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
         />
       </FormSection>
 
-      <FormSection title={qms ? "7. Term & Condition" : "6. Term & Condition"}>
+      <FormSection title={qms ? `${qmsNo(7)}. Term & Condition` : "6. Term & Condition"}>
         {/* key: kelompok yang terbuka kembali ke bawaan saat ganti request. */}
         <TermsPicker key={requestId} value={draft.terms} onChange={(terms) => set({ terms })} />
       </FormSection>
@@ -673,6 +696,13 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
                       ) : null}
                     </FormRow>
                   </div>
+                  {qms ? (
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <YesNoField id="proposal-tkdn" label="Tampilkan TKDN+BMP" value={draft.showTkdn} onChange={(showTkdn) => set({ showTkdn })} />
+                      <YesNoField id="proposal-link" label="Tampilkan Link Produk" value={draft.showLink} onChange={(showLink) => set({ showLink })} />
+                      <YesNoField id="proposal-tayang" label="Tampilkan Harga Tayang" value={draft.showHargaTayang} onChange={(showHargaTayang) => set({ showHargaTayang })} />
+                    </div>
+                  ) : null}
                   <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
                     <Checkbox
                       checked={draft.showTotal}

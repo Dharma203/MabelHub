@@ -21,6 +21,10 @@ import {
   MAX_BRAND_PHOTO_BYTES,
   normalizeBrandKey,
   requestorFieldsForKlpd,
+  mainProductGroupOf,
+  NO_SUBCATEGORY,
+  subcategoriesForMainProductGroup,
+  type MainProductGroup,
   subcategoriesForGroup,
   type SubCategoryMapping,
   validateBrandPhotos,
@@ -242,6 +246,18 @@ export function EProcurementRequestForm({
       })
       .catch(() => {})
   }, [])
+  // Lokasi mengikuti data lokasi asli (kabupaten/kota + provinsi), seluruhnya huruf kapital.
+  useEffect(() => {
+    fetch('/api/locations')
+      .then((res) => res.json())
+      .then((json) => {
+        const labels = Array.isArray(json?.data)
+          ? json.data.map((l: { label: string }) => String(l.label).toUpperCase())
+          : []
+        if (labels.length) setParamLokasi(labels)
+      })
+      .catch(() => {})
+  }, [])
   useEffect(() => {
     fetch('/api/category-mappings/options', { cache: 'no-store' })
       .then(async (res) => {
@@ -281,6 +297,10 @@ export function EProcurementRequestForm({
   useEffect(() => {
     if (startEditing && detailId && canRevise) setEditing(true)
   }, [startEditing, detailId, canRevise])
+
+  // Pilihan "Main Product"/"Lainnya" hanya tampilan; yang tersimpan tetap satu kategori.
+  const [mainGroups, setMainGroups] = useState<Record<string, MainProductGroup>>({})
+  const MAIN_KEY = 'MAIN_PRODUCT_DAN_LAINNYA'
 
   // ===== Products state =====
   const [items, setItems] = useState<ProductItem[]>([
@@ -1614,7 +1634,7 @@ export function EProcurementRequestForm({
           <section className='space-y-6'>
             {items.map((it, idx) => {
               const merekField = (
-                    <div className='md:col-span-4'>
+                    <div className={embedded ? 'md:col-span-3' : 'md:col-span-4'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         {embedded ? 'MERK' : 'MEREK PRODUK'}
                         <Req on={embedded} />
@@ -1629,8 +1649,9 @@ export function EProcurementRequestForm({
                           options={[...new Set([...brands, it.merek])]
                             .filter(Boolean)
                             .map((brand) => ({ value: brand, label: brand }))}
+                          allowCreate
                           className='mt-2 border-0 bg-white'
-                          placeholder='Pilih merek...'
+                          placeholder='Pilih atau ketik merek...'
                           aria-label='Merek produk'
                         />
                       ) : (
@@ -1646,18 +1667,24 @@ export function EProcurementRequestForm({
                     </div>
               )
               const kategoriField = (
-                    <div className='md:col-span-4'>
+                    <div className={embedded ? 'md:col-span-3' : 'md:col-span-4'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         KATEGORI
                         <Req on={embedded} />
                       </label>
                       <select
                         required
-                        value={it.kategori}
+                        value={
+                          embedded && it.kategori === MAIN_KEY
+                            ? `${MAIN_KEY}|${mainGroups[it.id] ?? mainProductGroupOf(it.subKategori)}`
+                            : it.kategori
+                        }
                         onChange={(e) => {
-                          const kategori = e.target.value as
-                            | SpecialistCategory
-                            | ''
+                          const [kategori, part] = e.target.value.split('|') as [
+                            SpecialistCategory | '',
+                            MainProductGroup | undefined,
+                          ]
+                          if (part) setMainGroups((prev) => ({ ...prev, [it.id]: part }))
                           setItems((prev) =>
                             prev.map((item) =>
                               item.id === it.id
@@ -1669,34 +1696,41 @@ export function EProcurementRequestForm({
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       >
                         <option value=''>-- Pilih Kategori --</option>
-                        {categoryOptions.map((category) => (
-                          <option key={category} value={category}>
-                            {categoryLabel(category)}
-                          </option>
-                        ))}
+                        {categoryOptions.flatMap((category) =>
+                          embedded && category === MAIN_KEY
+                            ? [
+                                <option key={`${category}|MAIN`} value={`${category}|MAIN`}>Main Product</option>,
+                                <option key={`${category}|LAINNYA`} value={`${category}|LAINNYA`}>Lainnya</option>,
+                              ]
+                            : [
+                                <option key={category} value={category}>
+                                  {categoryLabel(category)}
+                                </option>,
+                              ],
+                        )}
                       </select>
                     </div>
               )
               const qtyField = (
-                    <div className='md:col-span-4'>
+                    <div className={embedded ? 'md:col-span-3' : 'md:col-span-4'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         QTY
                       </label>
                       <input
                         type='number'
-                        min={0}
+                        min={embedded ? 1 : 0}
                         required
                         value={it.qty}
                         onChange={(e) => {
                           const val = Number(e.target.value)
-                          updateItem(it.id, 'qty', val < 0 ? 0 : val)
+                          updateItem(it.id, 'qty', val < (embedded ? 1 : 0) ? (embedded ? 1 : 0) : val)
                         }}
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
                     </div>
               )
               const subField = (
-                    <div className={embedded ? 'md:col-span-4' : 'md:col-span-8'}>
+                    <div className={embedded ? 'md:col-span-3' : 'md:col-span-8'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         SUB-KATEGORI
                         <Req on={embedded} />
@@ -1709,13 +1743,20 @@ export function EProcurementRequestForm({
                         }
                         options={[
                           { value: '', label: '-- Pilih Produk --' },
-                          ...subcategoriesForGroup(
-                            categoryMappings,
-                            it.kategori,
+                          ...(embedded && it.kategori === MAIN_KEY
+                            ? subcategoriesForMainProductGroup(
+                                categoryMappings,
+                                it.kategori,
+                                mainGroups[it.id] ?? mainProductGroupOf(it.subKategori),
+                              )
+                            : subcategoriesForGroup(categoryMappings, it.kategori)
                           ).map((subKategori) => ({
                             value: subKategori,
                             label: subKategori,
                           })),
+                          ...(embedded
+                            ? [{ value: NO_SUBCATEGORY, label: NO_SUBCATEGORY }]
+                            : []),
                         ]}
                         className='mt-2 border-0 bg-white'
                         placeholder='Pilih Produk...'
@@ -1728,7 +1769,7 @@ export function EProcurementRequestForm({
                     </div>
               )
               const fotoField = (
-                    <div className='md:col-span-4'>
+                    <div className={embedded ? '' : 'md:col-span-4'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         FOTO{embedded ? ' (OPSIONAL)' : ''}
                       </label>
@@ -1816,8 +1857,6 @@ export function EProcurementRequestForm({
                         {subField}
                         {merekField}
                         {qtyField}
-                        <div className='md:col-span-12 [&>div]:mt-0'>{spekField}</div>
-                        {fotoField}
                       </>
                     ) : (
                       <>
@@ -1885,6 +1924,13 @@ export function EProcurementRequestForm({
                       />
                     </div>
                   </div>
+
+                  {embedded && (
+                    <div className='mt-6 grid grid-cols-1 gap-5 md:grid-cols-4'>
+                      <div className='md:col-span-3 [&>div]:mt-0'>{spekField}</div>
+                      <div>{fotoField}</div>
+                    </div>
+                  )}
                 </div>
               </div>
               )

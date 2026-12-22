@@ -80,7 +80,9 @@ describe('menu master sidebar', () => {
     const hrefs = (role: Parameters<typeof getMenuByRole>[0]) =>
       getMenuByRole(role).flatMap((s) => s.items.map((i) => i.href))
 
-    expect(hrefs('ADMIN_PROCUREMENT')).toEqual(['/mpms'])
+    expect(hrefs('ADMIN_PROCUREMENT')).toEqual(['/mpms', '/harga-b2c'])
+    expect(hrefs('LEADER_PROJECT')).toContain('/harga-b2c')
+    expect(hrefs('SALES')).not.toContain('/harga-b2c')
     expect(hrefs('SUPERADMIN')).toContain('/mpms')
     expect(hrefs('LEADER_SPECIALIST')).toContain('/mpms/persetujuan')
     expect(hrefs('LEADER_SPECIALIST')).not.toContain('/mpms')

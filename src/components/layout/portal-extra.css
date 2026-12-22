@@ -450,6 +450,8 @@ body:has(.qms){
 .qms .pie-chart-legend span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qms .pie-chart-legend em{font-style:normal;color:var(--slate-500);text-align:right}
 @media (max-width:980px){.qms .chart-row{grid-template-columns:1fr}}
+.qms .recap-table th{color:var(--blue-600);background:#d1e3f7;border-bottom:2px solid var(--blue-600)}
+.qms .deadline-late{color:#b91c1c;font-weight:700}
 .qms .sph-tab{display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--slate-50,#f8fafc)}
 .qms .sph-tab>.panel-body,.qms .sph-tab>.section-divider,.qms .sph-tab .sph-providers>.item-card{margin:0;border:1px solid var(--slate-200);border-radius:10px;background:#fff}
 .qms .sph-providers{display:flex;flex-direction:column;gap:12px}
