@@ -432,7 +432,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
       </FormSection>
 
       <FormSection title={qms ? "2. Sales, Bendera, Segmen & Pemohon" : "2. Sales, Perusahaan, Segmen & Pemohon"}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={qms ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-4 sm:grid-cols-2"}>
           <FormRow label="Nama Sales" htmlFor="proposal-sales">
             <SelectField
               id="proposal-sales"

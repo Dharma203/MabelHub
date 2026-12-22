@@ -1,4 +1,5 @@
 import {
+  subcategoriesForMainProductGroup,
   normalizeBrandKey,
   isSwastaKlpd,
   isValidStatusRing,
@@ -95,5 +96,25 @@ describe("e-procurement product fields", () => {
       ok: true,
       photos: { acme: "/api/uploads/e-procurement/req-123-acme-456.png" },
     });
+  });
+});
+
+describe("pemisahan Main Product dan Lainnya", () => {
+  const mappings = [
+    { subKategori: "GENSET SILENT", group: "MAIN_PRODUCT_DAN_LAINNYA" },
+    { subKategori: "GENSET OPEN", group: "MAIN_PRODUCT_DAN_LAINNYA" },
+    { subKategori: "pc aio (all in one)", group: "MAIN_PRODUCT_DAN_LAINNYA" },
+    { subKategori: "BATTERY", group: "MAIN_PRODUCT_DAN_LAINNYA" },
+    { subKategori: "LAPTOP", group: "ELEKTRONIK_OFFICE" },
+  ];
+
+  it("memisahkan sub-kategori Main Product dari Lainnya", () => {
+    const g = "MAIN_PRODUCT_DAN_LAINNYA";
+    expect(subcategoriesForMainProductGroup(mappings, g, "MAIN")).toEqual([
+      "GENSET SILENT",
+      "GENSET OPEN",
+      "pc aio (all in one)",
+    ]);
+    expect(subcategoriesForMainProductGroup(mappings, g, "LAINNYA")).toEqual(["BATTERY"]);
   });
 });

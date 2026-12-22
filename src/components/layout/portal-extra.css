@@ -59,7 +59,11 @@
 .qms select.item-status.completed{color:#19765a;background-color:#eaf7f2}
 .qms select.item-status.partial{color:#6b21a8;background-color:#f3e8ff}
 .qms select.item-status.cancelled{color:#a63d3d;background-color:#fdeeee}
-.qms .item-section{margin-top:18px;padding-top:14px;border-top:1px solid var(--slate-200)}
+.qms .item-section{margin-top:20px;padding-top:16px;border-top:2px solid var(--slate-300, #cbd5e1)}
+.qms .item-section .form-section{padding-bottom:8px;border-bottom:1px solid var(--slate-200)}
+.qms tbody tr.item-row-open td{background:#dbeafe;font-weight:600;border-top:2px solid var(--blue-600)}
+.qms tbody tr.item-row-open td:first-child{box-shadow:inset 4px 0 0 var(--blue-600)}
+.qms tbody tr.item-detail-open td{background:#f1f7ff;border-bottom:2px solid var(--blue-600);box-shadow:inset 4px 0 0 var(--blue-600)}
 .qms .item-section .form-section{margin-bottom:12px}
 .qms .readonly-value{display:flex;align-items:center;min-height:38px;padding:8px 10px;border:1px solid var(--slate-200);border-radius:7px;color:var(--slate-500);background:var(--slate-100);font-size:12px}
 .qms .form-section{margin:0 0 6px;font-size:13px}

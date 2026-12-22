@@ -141,7 +141,7 @@ export function ProductDetailsTable({
             const Chevron = expanded ? ChevronDown : ChevronRight;
             return (
               <Fragment key={id}>
-                <tr style={{ cursor: "pointer" }} onClick={() => onToggle(id)}>
+                <tr className={expanded ? "item-row-open" : undefined} style={{ cursor: "pointer" }} onClick={() => onToggle(id)}>
                   <td>
                     <button type="button" className="link-button" aria-expanded={expanded} aria-label={`${expanded ? "Tutup" : "Buka"} form barang ${i + 1}`} title="Detail barang" onClick={(e) => { e.stopPropagation(); onToggle(id); }}>
                       <Chevron className="size-4" aria-hidden="true" />
@@ -182,8 +182,8 @@ export function ProductDetailsTable({
                   )}
                 </tr>
                 {expanded && (
-                  <tr>
-                    <td colSpan={cols} style={{ whiteSpace: "normal", background: "var(--slate-50, #f8fafc)" }}>
+                  <tr className="item-detail-open">
+                    <td colSpan={cols} style={{ whiteSpace: "normal" }}>
                       <div className="form-grid">
                         <div className="field wide">
                           <label htmlFor={`sp-${id}`}>Spesifikasi</label>

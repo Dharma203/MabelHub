@@ -14,6 +14,28 @@ export type SubCategoryMapping = {
   group: string;
 };
 
+/** Pilihan sub-kategori terakhir bila tidak ada yang cocok. */
+export const NO_SUBCATEGORY = "No Options";
+
+/** Sub-kategori "Main Product"; sisanya di kategori yang sama masuk "Lainnya". Hanya tampilan form sales. */
+const MAIN_PRODUCT_SUBCATEGORIES = [
+  "VIDEOTRON",
+  "SMART CLASSROOM",
+  "GENSET SILENT",
+  "GENSET OPEN",
+  "INTERACTIVE FLAT PANEL",
+  "PC AIO (ALL IN ONE)",
+];
+
+export type MainProductGroup = "MAIN" | "LAINNYA";
+
+export function mainProductGroupOf(subKategori: string): MainProductGroup {
+  const key = subKategori.trim().toLowerCase();
+  return MAIN_PRODUCT_SUBCATEGORIES.some((name) => name.toLowerCase() === key)
+    ? "MAIN"
+    : "LAINNYA";
+}
+
 export const isSwastaKlpd = (klpd: string) => /\bswasta\b/i.test(klpd);
 
 export function isValidStatusRing(klpd: string, statusRing: string) {
@@ -48,6 +70,16 @@ export function subcategoriesForGroup(
   return mappings
     .filter((mapping) => mapping.group === group)
     .map((mapping) => mapping.subKategori);
+}
+
+export function subcategoriesForMainProductGroup(
+  mappings: readonly SubCategoryMapping[],
+  group: string,
+  part: MainProductGroup,
+) {
+  return subcategoriesForGroup(mappings, group).filter(
+    (name) => mainProductGroupOf(name) === part,
+  );
 }
 
 export function validateProductFields(
