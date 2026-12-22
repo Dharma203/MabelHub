@@ -15,8 +15,8 @@ import { categoryLabel } from "@/lib/roles";
 
 export type BrandPhotos = { full: Record<string, string>; thumb: Record<string, string> };
 
-const ITEM_STATUSES = ["Todo", "Progress", "Hold", "Cancel", "Partial", "Done"];
-const STATUS_CLASS: Record<string, string> = { Todo: "todo", Progress: "progress", Hold: "pending", Cancel: "cancelled", Partial: "partial", Done: "completed" };
+const ITEM_STATUSES = ["Todo", "Progress", "Revisi", "Hold", "Cancel", "Done"];
+const STATUS_CLASS: Record<string, string> = { Todo: "todo", Progress: "progress", Revisi: "revisi", Hold: "pending", Cancel: "cancelled", Done: "completed" };
 const APPROVAL_CLASS: Record<string, string> = { Approve: "completed", Revisi: "progress", Hold: "pending", Cancel: "cancelled" };
 
 /** Samakan dropdown searchable dengan `.qms .field select` (menu dirender di body, jadi var CSS portal tidak tersedia: pakai hex). */
@@ -55,9 +55,9 @@ export const SELECT_STYLES: StylesConfig = {
 const PILL: Record<string, [string, string]> = {
   todo: ["#986312", "#fff5df"],
   progress: ["#3730a3", "#eef0fd"],
+  revisi: ["#9a3412", "#ffedd5"],
   pending: ["#475569", "#eef2f6"],
   completed: ["#19765a", "#eaf7f2"],
-  partial: ["#6b21a8", "#f3e8ff"],
   cancelled: ["#a63d3d", "#fdeeee"],
 };
 
@@ -161,13 +161,15 @@ function AltVendorList({ keyId, alts, onChange, company, vendors, required, vend
                 />
               </div>
             </div>
+            <div className="field-pair">
             <div className="field">
               <label htmlFor={`ha-${keyId}-${k}`}>Harga Penawaran (Per Item){R}</label>
               <NumberInput id={`ha-${keyId}-${k}`} disabled={hargaOff} value={a.hargaPenawaran ?? ""} onChange={(v) => update(k, { hargaPenawaran: v })} />
             </div>
             <div className="field">
-              <label htmlFor={`ra-${keyId}-${k}`}>Realisasi Pengajuan (Qty){R}</label>
+              <label htmlFor={`ra-${keyId}-${k}`}>Realisasi (Qty){R}</label>
               <NumberInput id={`ra-${keyId}-${k}`} disabled={qtyOff} value={a.realisasiPengajuan ?? ""} onChange={(v) => update(k, { realisasiPengajuan: v })} />
+            </div>
             </div>
             <div className="field">
               <label>Total Harga Aktual</label>
@@ -185,7 +187,7 @@ function AltVendorList({ keyId, alts, onChange, company, vendors, required, vend
   );
 }
 
-type Field = "spesifikasi" | "hargaTayang" | "perusahaanAdminItem" | "vendorAdminItem" | "realisasiPengajuan" | "hargaPenawaran" | "linkInaproc" | "linkEcom" | "tayangInaprocAdmin" | "catatanAdminItem" | "paguPerItem" | "statusBarangAdmin" | "statusApprovalItem";
+type Field = "spesifikasi" | "hargaTayang" | "perusahaanAdminItem" | "vendorAdminItem" | "realisasiPengajuan" | "hargaPenawaran" | "linkInaproc" | "linkEcom" | "tayangInaprocAdmin" | "catatanAdminItem" | "paguPerItem" | "statusBarangAdmin" | "statusApprovalItem" | "feedbackLeader" | "hargaTayangAdmin" | "linkInaprocAdmin" | "linkEcomAdmin" | "spesifikasiAdmin";
 
 /**
  * Tabel Product Details + form accordion per barang, dipakai Admin Spesialisasi dan Leader
@@ -210,12 +212,16 @@ export function ProductDetailsTable({
   photos,
   photoBusy,
   onPickPhoto,
+  adminPhotos,
+  onPickAdminPhoto,
   onAddVendor,
   getAlts,
   setAlts,
   getProducts,
   setProducts,
   onSaveProducts,
+  hideVendorPrice,
+  salesBendera,
   footer,
 }: {
   items: QmsRequestItem[];
@@ -240,6 +246,9 @@ export function ProductDetailsTable({
   photoBusy: string;
   /** Tanpa ini foto hanya bisa dilihat. */
   onPickPhoto?: (brand: string, label: string) => void;
+  /** Foto produk yang diunggah Admin Spesialisasi, terpisah dari foto Sales. */
+  adminPhotos?: BrandPhotos;
+  onPickAdminPhoto?: (brand: string, label: string) => void;
   /** Tanpa ini tombol + (vendor baru) tidak tampil. */
   onAddVendor?: (id: string, company: string, itemCategory: string) => void;
   /** Vendor alternatif (opsional); tanpa keduanya bagian ini tidak tampil. */
@@ -250,6 +259,10 @@ export function ProductDetailsTable({
   setProducts?: (id: string, products: AltProduct[]) => void;
   /** Simpan produk alternatif ke server saat tombol Simpan di popup; true bila berhasil. */
   onSaveProducts?: (id: string, products: AltProduct[]) => Promise<boolean>;
+  /** Sembunyikan data harga milik Admin Spesialisasi (Harga Tayang, Harga Vendor, kolom harga Produk Alternatif), mis. untuk Leader Sales. */
+  hideVendorPrice?: boolean;
+  /** Bendera dari form request Sales; tanpa ini kolom Bendera Sales memakai bendera Admin Spesialisasi. */
+  salesBendera?: string;
   footer?: (item: QmsRequestItem, id: string) => React.ReactNode;
 }) {
   const [prodModal, setProdModal] = useState<{ id: string; k: number } | null>(null);
@@ -329,27 +342,62 @@ export function ProductDetailsTable({
                 {expanded && (
                   <tr>
                     <td colSpan={cols} style={{ whiteSpace: "normal", background: "var(--slate-50, #f8fafc)" }}>
+                      <h3 className="item-banner">Data Sales</h3>
                       <section className="item-section">
                         <h4 className="form-section">Spesifikasi</h4>
-                        <p className="item-col-title">Diisi oleh Sales</p>
                         <div className="form-grid">
                         <div className="field wide">
-                          <label htmlFor={`sp-${id}`}>Spesifikasi<Req /></label>
-                          <textarea id={`sp-${id}`} rows={4} disabled={off("spesifikasi")} value={String(value(id, "spesifikasi", it.spesifikasi))} onChange={(e) => setField(id, { spesifikasi: e.target.value })} />
+                          <label htmlFor={`sp-${id}`}>Spesifikasi</label>
+                          <textarea id={`sp-${id}`} rows={4} disabled value={String(value(id, "spesifikasi", it.spesifikasi))} onChange={(e) => setField(id, { spesifikasi: e.target.value })} />
                         </div>
                         {canEdit("paguPerItem") && (
                           <div className="field">
-                            <label htmlFor={`pg-${id}`}>Pagu per Item (Rp)<Req /></label>
-                            <NumberInput id={`pg-${id}`} disabled={locked} value={value(id, "paguPerItem", it.paguPerItem)} onChange={(v) => setField(id, { paguPerItem: v })} />
+                            <label htmlFor={`pg-${id}`}>Pagu per Item (Rp)</label>
+                            <NumberInput id={`pg-${id}`} disabled value={value(id, "paguPerItem", it.paguPerItem)} onChange={(v) => setField(id, { paguPerItem: v })} />
                           </div>
                         )}
                         </div>
                       </section>
                       <section className="item-section">
                         <h4 className="form-section">Harga Tayang (Inaproc)</h4>
-                        <div className="item-cols">
-                        <div className="item-col-sales">
-                        <p className="item-col-title">Diisi oleh Sales</p>
+                        <div className="form-grid">
+                        <div className="field">
+                          <label htmlFor={`pt-${id}`}>Bendera</label>
+                          <input id={`pt-${id}`} disabled value={salesBendera || company} readOnly />
+                        </div>
+                        <div className="field">
+                          <label htmlFor={`hg-${id}`}>Harga Tayang (Rp)</label>
+                          <NumberInput id={`hg-${id}`} disabled value={value(id, "hargaTayang", it.hargaTayang)} onChange={(v) => setField(id, { hargaTayang: v })} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor={`li-${id}`}>Link Inaproc</label>
+                          <input id={`li-${id}`} type="url" disabled value={String(value(id, "linkInaproc", it.linkInaproc))} onChange={(e) => setField(id, { linkInaproc: e.target.value })} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor={`le-${id}`}>Link E-Commerce</label>
+                          <input id={`le-${id}`} type="url" disabled value={String(value(id, "linkEcom", it.linkEcom))} onChange={(e) => setField(id, { linkEcom: e.target.value })} />
+                        </div>
+                        <div className="field span2">
+                          <label>Foto Produk</label>
+                          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                            <ProductPhotoThumb full={photos.full[brand]} thumb={photos.thumb[brand]} alt={`foto produk ${it.merek ?? ""}`.trim()} />
+                          </div>
+                        </div>
+                        </div>
+                      </section>
+                      <h3 className="item-banner">Data Admin Spesialisasi</h3>
+                      <section className="item-section">
+                        <h4 className="form-section">Spesifikasi</h4>
+                        <div className="form-grid">
+                        <div className="field wide">
+                          <label htmlFor={`spa-${id}`}>Spesifikasi<Req /></label>
+                          <textarea id={`spa-${id}`} rows={4} disabled={off("spesifikasiAdmin")} value={String(value(id, "spesifikasiAdmin", it.spesifikasiAdmin))} onChange={(e) => setField(id, { spesifikasiAdmin: e.target.value })} />
+                        </div>
+                        </div>
+                      </section>
+{!hideVendorPrice && (
+                      <section className="item-section">
+                        <h4 className="form-section">Harga Tayang (Inaproc)</h4>
                         <div className="form-grid">
                         <div className="field">
                           <label htmlFor={`pt-${id}`}>Bendera<Req /></label>
@@ -372,33 +420,17 @@ export function ProductDetailsTable({
                           </div>
                         </div>
                         <div className="field">
-                          <label htmlFor={`hg-${id}`}>Harga Tayang (Rp)<Req /></label>
-                          <NumberInput id={`hg-${id}`} disabled={off("hargaTayang")} value={value(id, "hargaTayang", it.hargaTayang)} onChange={(v) => setField(id, { hargaTayang: v })} />
+                          <label htmlFor={`hga-${id}`}>Harga Tayang (Rp)<Req /></label>
+                          <NumberInput id={`hga-${id}`} disabled={off("hargaTayangAdmin")} value={value(id, "hargaTayangAdmin", it.hargaTayangAdmin)} onChange={(v) => setField(id, { hargaTayangAdmin: v })} />
                         </div>
                         <div className="field">
-                          <label htmlFor={`li-${id}`}>Link Inaproc<Req /></label>
-                          <input id={`li-${id}`} type="url" disabled={off("linkInaproc")} value={String(value(id, "linkInaproc", it.linkInaproc))} onChange={(e) => setField(id, { linkInaproc: e.target.value })} />
+                          <label htmlFor={`lia-${id}`}>Link Inaproc<Req /></label>
+                          <input id={`lia-${id}`} type="url" disabled={off("linkInaprocAdmin")} value={String(value(id, "linkInaprocAdmin", it.linkInaprocAdmin))} onChange={(e) => setField(id, { linkInaprocAdmin: e.target.value })} />
                         </div>
                         <div className="field">
-                          <label htmlFor={`le-${id}`}>Link E-Commerce<Req /></label>
-                          <input id={`le-${id}`} type="url" disabled={off("linkEcom")} value={String(value(id, "linkEcom", it.linkEcom))} onChange={(e) => setField(id, { linkEcom: e.target.value })} />
+                          <label htmlFor={`lea-${id}`}>Link E-Commerce<Req /></label>
+                          <input id={`lea-${id}`} type="url" disabled={off("linkEcomAdmin")} value={String(value(id, "linkEcomAdmin", it.linkEcomAdmin))} onChange={(e) => setField(id, { linkEcomAdmin: e.target.value })} />
                         </div>
-                        <div className="field span2">
-                          <label>Foto Produk</label>
-                          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                            <ProductPhotoThumb full={photos.full[brand]} thumb={photos.thumb[brand]} alt={`foto produk ${it.merek ?? ""}`.trim()} />
-                            {onPickPhoto && (
-                              <button type="button" className="secondary-button" disabled={locked || photoBusy !== "" || !brand} onClick={() => onPickPhoto(brand, it.merek || "produk")}>
-                                {photoBusy === brand ? "Mengunggah…" : photos.full[brand] ? "Ganti Foto" : "Unggah Foto"}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        </div>
-                        </div>
-                        <div className="item-col-specialist">
-                        <p className="item-col-title">Diisi oleh Specialist</p>
-                        <div className="form-grid">
                         <div className="field">
                           <label htmlFor={`ty-${id}`}>Sudah Tayang di Inaproc?<Req /></label>
                           <div className="rs-wrap">
@@ -415,10 +447,21 @@ export function ProductDetailsTable({
                             />
                           </div>
                         </div>
-                        </div>
+                        <div className="field">
+                          <label>Foto Produk</label>
+                          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                            <ProductPhotoThumb full={(adminPhotos ?? photos).full[brand]} thumb={(adminPhotos ?? photos).thumb[brand]} alt={`foto produk ${it.merek ?? ""}`.trim()} />
+                            {onPickAdminPhoto && (
+                              <button type="button" className="secondary-button" disabled={locked || photoBusy !== "" || !brand} onClick={() => onPickAdminPhoto(brand, it.merek || "produk")}>
+                                {photoBusy === `admin:${brand}` ? "Mengunggah…" : (adminPhotos ?? photos).full[brand] ? "Ganti Foto" : "Unggah Foto"}
+                              </button>
+                            )}
+                          </div>
                         </div>
                         </div>
                       </section>
+)}
+{!hideVendorPrice && (
                       <section className="item-section">
                         <h4 className="form-section">Harga Vendor</h4>
                         <div className="form-grid">
@@ -454,13 +497,15 @@ export function ProductDetailsTable({
                             )}
                           </div>
                         </div>
+                        <div className="field-pair">
                         <div className="field">
                           <label htmlFor={`hp-${id}`}>Harga Penawaran (Per Item)<Req /></label>
                           <NumberInput id={`hp-${id}`} disabled={off("hargaPenawaran")} value={value(id, "hargaPenawaran", it.hargaPenawaran)} onChange={(v) => setField(id, { hargaPenawaran: v })} />
                         </div>
                         <div className="field">
-                          <label htmlFor={`ri-${id}`}>Realisasi Pengajuan (Qty)<Req /></label>
+                          <label htmlFor={`ri-${id}`}>Realisasi (Qty)<Req /></label>
                           <NumberInput id={`ri-${id}`} disabled={off("realisasiPengajuan")} value={value(id, "realisasiPengajuan", it.realisasiPengajuan)} onChange={(v) => setField(id, { realisasiPengajuan: v })} />
+                        </div>
                         </div>
                         <div className="field">
                           <label>Total Harga Aktual</label>
@@ -481,6 +526,7 @@ export function ProductDetailsTable({
                           />
                         )}
                       </section>
+)}
                       {getProducts && setProducts && (() => {
                         const prods = getProducts(id, it);
                         const req = String(value(id, "statusBarangAdmin", it.statusBarangAdmin)).toLowerCase() === "done";
@@ -512,7 +558,7 @@ export function ProductDetailsTable({
                             ) : (
                               <div className="table-wrap">
                                 <table>
-                                  <thead><tr>{["No.", "Merek", "Qty", "Harga Tayang", "Vendor", "Total Harga Aktual"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                                  <thead><tr>{["No.", "Merek", "Qty", ...(hideVendorPrice ? [] : ["Harga Tayang", "Vendor", "Total Harga Aktual"])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
                                   <tbody>
                                     {prods.map((x, i) => (
                                       <tr key={i} style={{ cursor: "pointer" }} onClick={() => setProdModal({ id, k: i })}>
@@ -523,9 +569,13 @@ export function ProductDetailsTable({
                                           </button>
                                         </td>
                                         <td>{x.qty || "-"}</td>
-                                        <td>{idr(x.hargaTayang)}</td>
-                                        <td>{x.vendorAdminItem || "-"}</td>
-                                        <td>{product(x.realisasiPengajuan, x.hargaPenawaran)}</td>
+                                        {!hideVendorPrice && (
+                                          <>
+                                            <td>{idr(x.hargaTayang)}</td>
+                                            <td>{x.vendorAdminItem || "-"}</td>
+                                            <td>{product(x.realisasiPengajuan, x.hargaPenawaran)}</td>
+                                          </>
+                                        )}
                                       </tr>
                                     ))}
                                   </tbody>
@@ -574,6 +624,7 @@ export function ProductDetailsTable({
                     </div>
                   </div>
                 </section>
+{!hideVendorPrice && (
                 <section className="item-section">
                   <h4 className="form-section">Harga Tayang (Inaproc)</h4>
                   <div className="form-grid">
@@ -639,6 +690,8 @@ export function ProductDetailsTable({
                     </div>
                   </div>
                 </section>
+)}
+{!hideVendorPrice && (
                 <section className="item-section">
                   <h4 className="form-section">Harga Vendor</h4>
                   <div className="form-grid">
@@ -659,13 +712,15 @@ export function ProductDetailsTable({
                         />
                       </div>
                     </div>
+                    <div className="field-pair">
                     <div className="field">
                       <label htmlFor={`pw-${n}`}>Harga Penawaran (Per Item){R}</label>
                       <NumberInput id={`pw-${n}`} disabled={off("hargaPenawaran")} value={p.hargaPenawaran ?? ""} onChange={(v) => update(k, { hargaPenawaran: v })} />
                     </div>
                     <div className="field">
-                      <label htmlFor={`pr-${n}`}>Realisasi Pengajuan (Qty){R}</label>
+                      <label htmlFor={`pr-${n}`}>Realisasi (Qty){R}</label>
                       <NumberInput id={`pr-${n}`} disabled={off("realisasiPengajuan")} value={p.realisasiPengajuan ?? ""} onChange={(v) => update(k, { realisasiPengajuan: v })} />
+                    </div>
                     </div>
                     <div className="field">
                       <label>Total Harga Aktual</label>
@@ -684,6 +739,7 @@ export function ProductDetailsTable({
                     qtyOff={off("realisasiPengajuan")}
                   />
                 </section>
+)}
                 <section className="item-section">
                   <h4 className="form-section">Catatan</h4>
                   <div className="form-grid">
@@ -719,6 +775,25 @@ export function ProductDetailsTable({
                         </div>
                         </div>
                       </section>
+                      {(canEdit("feedbackLeader") || it.feedbackLeader) && (
+                        <section className="item-section">
+                          <h4 className="form-section">Feedback</h4>
+                          <div className="form-grid">
+                            <div className="field wide">
+                              <label htmlFor={`fb-${id}`}>Feedback Leader{value(id, "statusApprovalItem", it.statusApprovalItem) === "Revisi" && <Req />}</label>
+                              <textarea
+                                id={`fb-${id}`}
+                                rows={3}
+                                maxLength={2000}
+                                placeholder={off("feedbackLeader") ? "Belum ada feedback" : "Masukan untuk Admin Specialist"}
+                                disabled={off("feedbackLeader")}
+                                value={String(value(id, "feedbackLeader", it.feedbackLeader))}
+                                onChange={(e) => setField(id, { feedbackLeader: e.target.value })}
+                              />
+                            </div>
+                          </div>
+                        </section>
+                      )}
                       {footer?.(it, id)}
                     </td>
                   </tr>

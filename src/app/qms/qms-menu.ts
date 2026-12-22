@@ -1,5 +1,5 @@
 import { portalOf } from "@/lib/qms-access";
-import type { Role } from "@/lib/roles";
+import { isLeaderSalesPortal, type Role } from "@/lib/roles";
 
 /** Menu sidebar khusus QMS; ubah di sini tanpa memengaruhi `MENUS_BY_ROLE`. */
 export type QmsMenuItem = {
@@ -8,7 +8,7 @@ export type QmsMenuItem = {
   title: string;
   /** Path SVG 24x24 (gaya HRIS). */
   icon: string;
-  badge?: "inbox" | "pending" | "notif";
+  badge?: "inbox" | "pending" | "notif" | "newTask" | "revision";
 };
 
 export type QmsMenuGroup = { title: string; items: QmsMenuItem[] };
@@ -54,9 +54,9 @@ const SPECIALIST_MENU: QmsMenuGroup[] = [
     items: [
       { label: "Dashboard", href: "/qms", title: "Dashboard", icon: I.dashboard },
       { label: "Task Inbox", href: "/qms/inbox", title: "Task Inbox", icon: I.inbox, badge: "inbox" },
-      { label: "New Task", href: "/qms/new-task", title: "New Task", icon: I.tasks },
+      { label: "New Task", href: "/qms/new-task", title: "New Task", icon: I.tasks, badge: "newTask" },
       { label: "Pending Tasks", href: "/qms/pending", title: "Pending Tasks", icon: I.pending, badge: "pending" },
-      { label: "Revision Task", href: "/qms/revision", title: "Revision Task", icon: I.approval },
+      { label: "Revision Task", href: "/qms/revision", title: "Revision Task", icon: I.approval, badge: "revision" },
       { label: "Completed Tasks", href: "/qms/completed", title: "Completed Tasks", icon: I.done },
     ],
   },
@@ -115,9 +115,7 @@ const LEADER_MENU: QmsMenuGroup[] = [LEADER_WORKSPACE, LEADER_APPROVAL, PRODUCT_
 
 const SUPERADMIN_MENU: QmsMenuGroup[] = [SPECIALIST_MENU[0], PENGAJUAN, APPROVAL, PRODUCT_DATA_VENDOR, ACTIVITY, SPH];
 
-const ADMIN_SALES_MENU: QmsMenuGroup[] = [SPECIALIST_MENU[0], PENGAJUAN, PRODUCT_DATA, ACTIVITY, SPH];
-
-/** Leader Sales: Dashboard, pengajuan (bisa buat/edit), katalog, dan aktivitas; menu kerja specialist dan approval tidak ditampilkan. */
+/** Leader Sales dan Admin Sales: Dashboard, pengajuan (bisa buat/edit), katalog, dan aktivitas; menu kerja specialist dan approval tidak ditampilkan. */
 const LEADER_SALES_MENU: QmsMenuGroup[] = [
   DASHBOARD,
   PENGAJUAN,
@@ -129,8 +127,7 @@ const LEADER_SALES_MENU: QmsMenuGroup[] = [
 /** Menu sidebar sesuai role; Login As superadmin ada di footer sidebar sebagai modal. */
 export function getQmsMenu(role: Role | undefined | null): QmsMenuGroup[] {
   if (role === "SUPERADMIN") return SUPERADMIN_MENU;
-  if (role === "LEADER_SALES") return LEADER_SALES_MENU;
-  if (role === "ADMIN_SALES") return ADMIN_SALES_MENU;
+  if (isLeaderSalesPortal(role)) return LEADER_SALES_MENU;
   switch (portalOf(role)) {
     case "sales":
       return SALES_MENU;

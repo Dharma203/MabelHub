@@ -6,7 +6,7 @@ import { withKategori } from "@/lib/category-mapping";
 import { categoryStatus, categoryStatusFromItems } from "@/lib/e-procurement-claims";
 import { can } from "@/lib/permissions";
 import { QMS_FINAL_STATUSES } from "@/lib/approval-edit";
-import { cleanAltProducts, cleanAltVendors } from "@/lib/qms-tasks";
+import { cleanAltProducts, cleanAltVendors, realisasiMatchesQty } from "@/lib/qms-tasks";
 import type { SpecialistCategory } from "@/lib/roles";
 
 async function getParams<T>(ctx: { params: T | Promise<T> }) {
@@ -107,6 +107,7 @@ export async function PUT(
       : incomingItems.filter((inItem: any) =>
           scopeGroups.includes(kategoriById.get(inItem.id) as SpecialistCategory),
         );
+  let invalidDone = "";
   const merged = editable.map((inItem: any) => {
     const exItem = existingItems.find((e: any) => e.id === inItem.id) || {};
     const outItem = { ...inItem };
@@ -119,9 +120,23 @@ export async function PUT(
     if (exItem.statusApprovalItem === undefined) delete outItem.statusApprovalItem;
     else outItem.statusApprovalItem = exItem.statusApprovalItem;
 
+    // Feedback Leader juga hanya diubah lewat halaman approval.
+    if (exItem.feedbackLeader === undefined) delete outItem.feedbackLeader;
+    else outItem.feedbackLeader = exItem.feedbackLeader;
+
     // Check if status changed
     const oldStatus = (exItem.statusBarangAdmin || "").toLowerCase();
     const newStatus = (inItem.statusBarangAdmin || "").toLowerCase();
+
+    // Admin Specialist: Done hanya bila realisasi pengajuan = qty (qty dari data tersimpan, bukan kiriman klien).
+    if (
+      scopeGroups !== null &&
+      newStatus === "done" &&
+      (oldStatus !== "done" || Number(inItem.realisasiPengajuan) !== Number(exItem.realisasiPengajuan)) &&
+      !realisasiMatchesQty({ qty: exItem.qty, realisasiPengajuan: inItem.realisasiPengajuan })
+    ) {
+      invalidDone = `Barang ${exItem.merek || exItem.subKategori || inItem.id} tidak bisa Done: realisasi pengajuan harus sama dengan qty (${exItem.qty ?? 0})`;
+    }
 
     if (newStatus !== oldStatus) {
       if (newStatus === "progress" && !outItem.tanggalProses) {
@@ -156,6 +171,8 @@ export async function PUT(
 
     return outItem;
   });
+
+  if (invalidDone) return NextResponse.json({ error: invalidDone }, { status: 400 });
 
   const items =
     scopeGroups === null

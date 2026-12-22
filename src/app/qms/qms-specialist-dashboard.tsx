@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { fmtDateTime } from "@/lib/format-date";
 import {
   completionRate,
+  doneTimelinessByMonth,
   countByStatus,
   isDueSoon,
   isOpenTask,
@@ -13,8 +14,9 @@ import {
 } from "@/lib/qms-tasks";
 
 import { useQms } from "./qms-context";
+import { GroupedBarChart } from "@/components/ui/grouped-bar-chart";
 import { EmptyRow, Panel } from "@/components/ui/panel";
-import { PageState, TaskTable, pctTone } from "./qms-ui";
+import { PageState, TaskTable, pctTone, taskHref } from "./qms-ui";
 
 const KPIS = [
   { key: "Masuk", label: "Masuk", hint: "Belum dikerjakan", tone: "amber", path: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 5v5.4l4 2.4-1 1.7-5-3V7h2Z" },
@@ -23,6 +25,12 @@ const KPIS = [
   { key: "Done", label: "Done", hint: "Sudah disubmit", tone: "green", path: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-1 15-5-5 1.41-1.41L11 14.17l5.59-5.58L18 10l-7 7Z" },
   { key: "Cancel", label: "Cancel", hint: "Dibatalkan", tone: "red", path: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm5 13.6L15.6 17 12 13.4 8.4 17 7 15.6 10.6 12 7 8.4 8.4 7l3.6 3.6L15.6 7 17 8.4 13.4 12l3.6 3.6Z" },
 ] as const;
+
+const TIMELINESS_SERIES = [
+  { key: "onTime", label: "Tepat waktu (< 1×24 jam)", color: "#16a34a" },
+  { key: "late", label: "> 1 hari – < 3 hari", color: "#f59e0b" },
+  { key: "veryLate", label: "≥ 3 hari", color: "#dc2626" },
+];
 
 export function SpecialistDashboard() {
   const { tasks, nowMs } = useQms();
@@ -36,6 +44,7 @@ export function SpecialistDashboard() {
     return {
       counts,
       rate: completionRate(tasks),
+      timeliness: doneTimelinessByMonth(tasks, new Date(nowMs).getFullYear()),
       overdue: open.filter((t) => isOverdue(t, nowMs)),
       soon: open.filter((t) => isDueSoon(t, nowMs)),
       workload: sorted.slice(0, 8),
@@ -94,19 +103,26 @@ export function SpecialistDashboard() {
               <EmptyRow text="Belum ada task masuk." />
             ) : (
               data.latest.map((t) => (
-                <div className="list-row" key={t.key}>
+                <Link className="list-row" key={t.key} href={taskHref(t)}>
                   <span className="list-dot" />
                   <div>
                     <strong>{t.requestNumber}</strong>
                     <p>{t.categoryLabel} · {t.customer}</p>
                   </div>
                   <time>{fmtDateTime(t.assignedDate).slice(0, 10)}</time>
-                </div>
+                </Link>
               ))
             )}
           </div>
         </Panel>
       </div>
+
+      <Panel kicker="Task Done per bulan" title="Ketepatan Waktu Penyelesaian">
+        <div className="panel-body">
+          <GroupedBarChart data={data.timeliness} series={TIMELINESS_SERIES} label="Jumlah request done per bulan berdasarkan lama pengerjaan" />
+        </div>
+      </Panel>
+
     </PageState>
   );
 }

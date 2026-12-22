@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { APPROVAL_ROLES, PROPOSAL_STATUS_BY_FINAL, describeItemEdit, parseApprovalEdit } from "@/lib/approval-edit";
+import { APPROVAL_ROLES, PROPOSAL_STATUS_BY_FINAL, deriveFinalStatus, describeItemEdit, parseApprovalEdit } from "@/lib/approval-edit";
 import { assertRole } from "@/lib/auth-server";
 import { canViewRequest } from "@/lib/eproc-access";
 import { notifyRequestParties } from "@/lib/qms-notifications";
@@ -32,6 +32,29 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
 
     // Usulan sales murni tidak punya barang request; T&C-nya satu dengan T&C usulan, dan statusnya tidak bergantung barang.
     const proposalOnly = doc.source === SALES_PROPOSAL_SOURCE && !!doc.usulanSales;
+
+    const applyFinal = async (statusAkhir: string) => {
+      if (statusAkhir !== String(doc.statusAkhir ?? "")) {
+        const now = new Date();
+        const statusUsulan = proposalOnly ? (PROPOSAL_STATUS_BY_FINAL[statusAkhir] ?? null) : undefined;
+        await col.updateOne(
+          { requestId },
+          { $set: { statusAkhir, ...(statusAkhir === "RILIS SPH" ? { sphReleasedAt: now } : {}), ...(statusUsulan !== undefined ? { statusUsulan } : {}), updatedAt: now } },
+        );
+        await db.collection("eproc_history").insertOne({
+          requestId,
+          action: `Status akhir: ${doc.statusAkhir || "-"} -> ${statusAkhir || "-"}${statusUsulan ? `; status usulan: ${statusUsulan}` : ""}`,
+          at: now,
+          by: auth.session.fullName,
+        });
+        await notifyRequestParties(db, doc, auth.session.userId, {
+          title: "Status Akhir Request",
+          message: `${requestId} · status akhir: ${statusAkhir || "-"}`,
+          link: `/qms/sales/${proposalOnly ? "usulan" : "eproc"}/${encodeURIComponent(requestId)}`,
+          requestId,
+        });
+      }
+    };
 
     if (parsed.value.kind === "terms") {
       const now = new Date();
@@ -83,26 +106,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
       if (releasing && !proposalOnly && !items.some((it) => String(it.statusBarangAdmin ?? "").toLowerCase() === "done")) {
         return NextResponse.json({ error: "Belum ada barang berstatus Done, SPH belum bisa dirilis" }, { status: 409 });
       }
-      if (statusAkhir !== String(doc.statusAkhir ?? "")) {
-        const now = new Date();
-        const statusUsulan = proposalOnly ? (PROPOSAL_STATUS_BY_FINAL[statusAkhir] ?? null) : undefined;
-        await col.updateOne(
-          { requestId },
-          { $set: { statusAkhir, ...(statusAkhir === "RILIS SPH" ? { sphReleasedAt: now } : {}), ...(statusUsulan !== undefined ? { statusUsulan } : {}), updatedAt: now } },
-        );
-        await db.collection("eproc_history").insertOne({
-          requestId,
-          action: `Status akhir: ${doc.statusAkhir || "-"} -> ${statusAkhir || "-"}${statusUsulan ? `; status usulan: ${statusUsulan}` : ""}`,
-          at: now,
-          by: auth.session.fullName,
-        });
-        await notifyRequestParties(db, doc, auth.session.userId, {
-          title: "Status Akhir Request",
-          message: `${requestId} · status akhir: ${statusAkhir || "-"}`,
-          link: `/qms/sales/${proposalOnly ? "usulan" : "eproc"}/${encodeURIComponent(requestId)}`,
-          requestId,
-        });
-      }
+      await applyFinal(statusAkhir);
       return NextResponse.json({ data: { statusAkhir } });
     }
 
@@ -110,11 +114,25 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
     const current = items.find((it) => it.id === edit.id);
     if (!current) return NextResponse.json({ error: "Barang tidak ditemukan" }, { status: 404 });
 
+    if (edit.feedbackLeader !== undefined && edit.feedbackLeader !== String(current.feedbackLeader ?? "").trim() && !["LEADER_SPECIALIST", "SUPERADMIN"].includes(auth.session.role)) {
+      return NextResponse.json({ error: "Feedback hanya bisa diisi Leader Specialist" }, { status: 403 });
+    }
+
+    const approvalNow = edit.statusApprovalItem ?? String(current.statusApprovalItem ?? "");
+    const feedbackNow = edit.feedbackLeader ?? String(current.feedbackLeader ?? "").trim();
+    if ((edit.statusApprovalItem !== undefined || edit.feedbackLeader !== undefined) && approvalNow === "Revisi" && !feedbackNow) {
+      return NextResponse.json({ error: "Feedback wajib diisi bila status approval Revisi" }, { status: 400 });
+    }
+
     const changes = describeItemEdit(current, edit);
     if (changes.length > 0) {
       const now = new Date();
       // Tanggal proses/selesai dicatat seperti pada admin-response saat status barang berubah.
       const stamped: Record<string, unknown> = { ...current, ...edit };
+      // Leader menandai Revisi: status barang ikut Revisi supaya Admin Specialist melihatnya; hanya saat berpindah ke Revisi.
+      if (edit.statusApprovalItem === "Revisi" && String(current.statusApprovalItem ?? "") !== "Revisi" && !edit.statusBarangAdmin) {
+        stamped.statusBarangAdmin = "Revisi";
+      }
       const status = String(edit.statusBarangAdmin ?? "").toLowerCase();
       if (status && status !== String(current.statusBarangAdmin ?? "").toLowerCase()) {
         if (status === "progress" && !current.tanggalProses) stamped.tanggalProses = now;
@@ -137,7 +155,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
         requestId,
       });
     }
-    return NextResponse.json({ data: { item: edit } });
+
+    // Status akhir request otomatis mengikuti status approval tiap barang.
+    let statusAkhir: string | undefined;
+    if (!proposalOnly && edit.statusApprovalItem !== undefined) {
+      const fresh = await col.findOne({ requestId }, { projection: { items: 1, statusAkhir: 1 } });
+      statusAkhir = deriveFinalStatus(Array.isArray(fresh?.items) ? fresh.items : []);
+      if (statusAkhir !== String(fresh?.statusAkhir ?? "")) await applyFinal(statusAkhir);
+    }
+    return NextResponse.json({ data: { item: edit, ...(statusAkhir !== undefined && { statusAkhir }) } });
   } catch (e) {
     console.error("Gagal menyimpan perubahan approval", e);
     return NextResponse.json({ error: "Gagal menyimpan perubahan" }, { status: 500 });

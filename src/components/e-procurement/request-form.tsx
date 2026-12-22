@@ -228,8 +228,16 @@ export function EProcurementRequestForm({
       .then((json) => {
         const d = json?.data
         if (d) {
-          setParamLokasi(d.kota_kabupaten || [])
           setParamBendera(d.perusahaan || [])
+        }
+      })
+      .catch(() => {})
+    // Lokasi dari API yang sama dengan SPH Mandiri (nama sudah berformat benar), bukan parameter huruf kapital.
+    fetch('/api/locations')
+      .then((res) => res.json())
+      .then((json) => {
+        if (Array.isArray(json?.data)) {
+          setParamLokasi(json.data.map((l: { label: string }) => l.label))
         }
       })
       .catch(() => {})
@@ -816,7 +824,8 @@ export function EProcurementRequestForm({
           data.header?.deadline ??
           '',
       )
-      setLokasi(data.header?.lokasi ?? data.lokasi ?? '')
+      const savedLokasi = data.header?.lokasi ?? data.lokasi ?? ''
+      setLokasi(savedLokasi ? [savedLokasi] : [])
       setCatatanHeader(data.header?.catatanHeader ?? data.catatan ?? '')
       setBendera(data.header?.bendera ?? data.bendera ?? '')
 
@@ -1526,7 +1535,8 @@ export function EProcurementRequestForm({
                   onChange={(val: string) => setLokasi([val])}
                   options={[
                     { value: '', label: '-- Pilih Lokasi --' },
-                    ...paramLokasi.map((l) => ({ value: l, label: l })),
+                    // Lokasi lama (huruf kapital) tetap tampil sebagai pilihan saat request diedit.
+                    ...(lokasi[0] && !paramLokasi.includes(lokasi[0]) ? [lokasi[0]] : []).concat(paramLokasi).map((l) => ({ value: l, label: l })),
                   ]}
                   className='mt-1 border-0 bg-white'
                   placeholder='Pilih Lokasi...'

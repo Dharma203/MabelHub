@@ -16,7 +16,7 @@ import { formatRupiah } from "@/lib/format-rupiah";
 import { summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
 import { proposalTotal, type SalesProposal } from "@/lib/sales-proposal";
 
-import { ItemDoneBar, PartialItemMark } from "./qms-ui";
+import { ItemDoneBar } from "./qms-ui";
 import { RequestRecap } from "./request-recap";
 
 
@@ -169,7 +169,7 @@ export function RequestListPanel({
   detailBase?: string;
   empty: string;
   actions?: React.ReactNode;
-  /** Halaman approval request: "Status Usulan", "Status Akhir", dan "Partial Item". */
+  /** Halaman approval request: "Status Usulan" dan "Status Akhir". */
   approvalColumns?: boolean;
   /** Tujuan klik baris/nomor request; bawaannya `${detailBase}/${id}`. */
   viewHref?: (r: RequestRow) => string;
@@ -205,7 +205,7 @@ export function RequestListPanel({
           rowHref={expandable ? undefined : hrefOf}
           expand={expandable ? (r) => <RequestRecap row={r} /> : undefined}
           empty={empty}
-          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), ...(approvalColumns ? ["Partial Item"] : []), "Tanggal Masuk", ...(hideStatus ? [] : [approvalColumns ? "Status Usulan" : "Status"]), ...(approvalColumns ? ["Status Akhir"] : []), ...(editHref ? ["Actions"] : []), ...(expandable ? ["Aksi"] : [])]}
+          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), "Tanggal Masuk", ...(hideStatus ? [] : [approvalColumns ? "Status Usulan" : "Status"]), ...(approvalColumns ? ["Status Akhir"] : []), ...(editHref ? ["Actions"] : []), ...(expandable ? ["Aksi"] : [])]}
           row={(r) => [
             hrefOf && !expandable ? (
               <Link key="id" className="mono" href={hrefOf(r)}>{r.requestId}</Link>
@@ -218,7 +218,6 @@ export function RequestListPanel({
             itemCountOf(r),
             qtyOf(r) || "-",
             ...(tipe === "request" ? [<ItemDoneBar key="done" items={r.items ?? []} />] : []),
-            ...(approvalColumns ? [<PartialItemMark key="partial" items={r.items ?? []} />] : []),
             fmtDate(r.tanggalSubmit ?? null),
             ...(hideStatus ? [] : [<RequestStatusPill key="st" status={r.statusUsulan} />]),
             ...(approvalColumns ? [r.statusAkhir || "-"] : []),

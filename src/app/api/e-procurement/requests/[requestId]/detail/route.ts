@@ -61,6 +61,7 @@ export async function GET(
         ...data,
         ...photoViewForItems({ ...doc, requestId: rid }, data.items),
         brandPhotoKeys: undefined,
+        adminPhotoKeys: undefined,
         backupActions: await backupActions(db, scope, doc),
       },
       serverNow: new Date().toISOString(),

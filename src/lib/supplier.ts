@@ -22,6 +22,11 @@ export function supplierKategoriFor(itemCategory: string | null | undefined): st
   return c.startsWith("LAINNYA") ? "LAINNYA" : "";
 }
 
+/** Pilihan dropdown Sumber Vendor; nilai lama di luar daftar tetap dipertahankan. */
+export const SUPPLIER_SUMBER = [
+  "Tokopedia", "Shopee", "Lazada", "Blibli", "Bukalapak", "TikTok Shop", "Alibaba", "Amazon", "Partner", "Lainnya",
+] as const;
+
 export type SupplierUserRef = { _id: string; name: string };
 
 export type SupplierFields = {
@@ -29,6 +34,7 @@ export type SupplierFields = {
   name: string;
   tahun: string;
   sumber: string | null;
+  link_sumber: string | null;
   kategori: string | null;
   pic_name: string | null;
   no_telepon: string | null;
@@ -113,7 +119,10 @@ export function normalizeSupplierInput(input: unknown): {
   const isTop = parseIsTop(raw.is_top);
   const kategori = toText(raw.kategori).toUpperCase();
 
+  const linkSumber = toNullableText(raw.link_sumber);
+
   const errors: string[] = [];
+  if (linkSumber && !/^https?:\/\/\S+$/i.test(linkSumber)) errors.push("Link Sumber harus diawali http:// atau https://");
   if (!perusahaan) errors.push("Perusahaan wajib diisi");
   if (!name) errors.push("Vendor wajib diisi");
   if (!tahun) errors.push("Tahun wajib diisi");
@@ -130,6 +139,7 @@ export function normalizeSupplierInput(input: unknown): {
       name,
       tahun,
       sumber: toNullableText(raw.sumber),
+      link_sumber: linkSumber,
       kategori: kategori || null,
       pic_name: toNullableText(raw.pic_name),
       no_telepon: toNullableText(raw.no_telepon),

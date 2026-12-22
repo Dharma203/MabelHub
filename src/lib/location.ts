@@ -22,9 +22,13 @@ export type LocationOption = {
   kode: string;
   name: string;
   province: { id: string; name: string };
-  /** "KOTA BANDUNG, PROVINSI JAWA BARAT" */
+  /** "Kota Bandung, Provinsi Jawa Barat" */
   label: string;
 };
+
+/** "KABUPATEN ACEH BARAT" -> "Kabupaten Aceh Barat"; singkatan DKI tetap kapital. */
+export const titleCaseWilayah = (text: string) =>
+  text.toLowerCase().replace(/(^|[\s\-/(])([a-z]+)/g, (_, sep: string, word: string) => sep + (word === "dki" ? "DKI" : word[0].toUpperCase() + word.slice(1)));
 
 export function toLocationOptions(
   locations: readonly Pick<LocationDoc, "_id" | "kode" | "name" | "province_id">[],
@@ -38,7 +42,7 @@ export function toLocationOptions(
       kode: l.kode,
       name: l.name,
       province: { id: String(l.province_id), name: province },
-      label: province ? `${l.name}, PROVINSI ${province}` : l.name,
+      label: province ? `${l.name}, Provinsi ${province}` : l.name,
     };
   });
 }

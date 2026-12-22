@@ -36,25 +36,20 @@ export function overdueCount(rows: readonly DeadlineRow[], nowMs: number): numbe
   }).length
 }
 
-/** Jumlah SPH per bulan (WIB) untuk `months` bulan terakhir, termasuk bulan berjalan. */
-export function sphPerMonth(dates: ReadonlyArray<string | Date | null | undefined>, now: Date, months = 12) {
+const MONTH_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+
+/** Jumlah SPH per bulan (WIB) untuk Januari–Desember tahun `now`; bulan tanpa data tetap tampil (0). */
+export function sphPerMonth(dates: ReadonlyArray<string | Date | null | undefined>, now: Date) {
   const wib = (d: Date) => new Date(d.getTime() + 7 * 3_600_000)
-  const keyOf = (year: number, month: number) => year * 12 + month
-  const base = wib(now)
-  const last = keyOf(base.getUTCFullYear(), base.getUTCMonth())
-  const counts = Array.from({ length: months }, () => 0)
+  const year = wib(now).getUTCFullYear()
+  const counts = MONTH_ID.map((label) => ({ label, total: 0 }))
   for (const value of dates) {
     const date = value ? new Date(value) : null
     if (!date || Number.isNaN(date.getTime())) continue
     const local = wib(date)
-    const index = months - 1 - (last - keyOf(local.getUTCFullYear(), local.getUTCMonth()))
-    if (index >= 0 && index < months) counts[index] += 1
+    if (local.getUTCFullYear() === year) counts[local.getUTCMonth()].total += 1
   }
-  return counts.map((total, i) => {
-    const key = last - (months - 1 - i)
-    const label = new Date(Date.UTC(Math.floor(key / 12), key % 12, 1)).toLocaleDateString('id-ID', { month: 'short', year: '2-digit', timeZone: 'UTC' })
-    return { label, total }
-  })
+  return counts
 }
 
 /** Jumlah request per KLPD pada tahun berjalan (WIB); KLPD di luar `top` teratas digabung ke "Lainnya". */
@@ -73,6 +68,26 @@ export function klpdThisYear(
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
   const sorted = [...counts].map(([label, total]) => ({ label, total })).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label))
+  const rest = sorted.slice(top).reduce((sum, d) => sum + d.total, 0)
+  return rest ? [...sorted.slice(0, top), { label: 'Lainnya', total: rest }] : sorted
+}
+
+const yearWib = (d: Date) => Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric' }).format(d))
+
+/** Jumlah baris per nama sales yang dibuat pada `year` (WIB), terbanyak dulu; di luar `top` teratas digabung ke "Lainnya". */
+export function salesContribution(
+  rows: ReadonlyArray<{ name?: string | null; date?: string | null }>,
+  year: number,
+  top = 5,
+): { label: string; total: number }[] {
+  const counts = new Map<string, number>()
+  for (const { name, date } of rows) {
+    const d = date ? new Date(date) : null
+    if (!d || Number.isNaN(d.getTime()) || yearWib(d) !== year) continue
+    const key = name?.trim() || 'Tanpa nama'
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const sorted = [...counts].map(([label, total]) => ({ label, total })).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'id'))
   const rest = sorted.slice(top).reduce((sum, d) => sum + d.total, 0)
   return rest ? [...sorted.slice(0, top), { label: 'Lainnya', total: rest }] : sorted
 }

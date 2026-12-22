@@ -75,6 +75,11 @@ export type QmsRequestItem = {
   hargaTayang?: number | string;
   linkInaproc?: string;
   linkEcom?: string;
+  /** Harga tayang & link versi Admin Spesialisasi; terpisah dari isian Sales di atas. */
+  hargaTayangAdmin?: number | string;
+  linkInaprocAdmin?: string;
+  linkEcomAdmin?: string;
+  spesifikasiAdmin?: string;
   realisasiPengajuan?: number | string;
   hargaPenawaran?: number | string;
   statusBarangAdmin?: string;
@@ -87,6 +92,8 @@ export type QmsRequestItem = {
   catatanAdminItem?: string;
   tanggalProses?: string | null;
   tanggalDone?: string | null;
+  /** Masukan Leader Specialist untuk barang ini; hanya diubah lewat halaman approval. */
+  feedbackLeader?: string;
 };
 
 export type QmsRequest = {
@@ -168,8 +175,29 @@ export function toTaskStatus(raw: unknown): TaskStatus {
   }
 }
 
-/** Status akhir REVISI dari Leader: task kembali ke Admin Specialist sampai status akhirnya diganti. */
-export const isRevisionTask = (t: { request: { statusAkhir?: string } }) => (t.request.statusAkhir ?? "").trim().toUpperCase() === "REVISI";
+/**
+ * Task kembali ke Admin Specialist bila Leader memberi status akhir REVISI, atau menandai
+ * minimal satu barang di kategori task ini dengan status approval Revisi (barang Cancel diabaikan).
+ */
+export const isRevisionTask = (t: { request: { statusAkhir?: string }; items?: ReadonlyArray<{ statusApprovalItem?: string; statusBarangAdmin?: string }> }) =>
+  (t.request.statusAkhir ?? "").trim().toUpperCase() === "REVISI" ||
+  (t.items ?? []).some((i) => i.statusApprovalItem === "Revisi" && (i.statusBarangAdmin ?? "").toLowerCase() !== "cancel");
+
+/** Pending Tasks: Leader memberi status approval Hold pada minimal satu barang (barang Cancel diabaikan). */
+export const isPendingTask = (t: { items?: ReadonlyArray<{ statusApprovalItem?: string; statusBarangAdmin?: string }> }) =>
+  (t.items ?? []).some((i) => i.statusApprovalItem === "Hold" && (i.statusBarangAdmin ?? "").toLowerCase() !== "cancel");
+
+/** Task yang tampil di halaman New Task (sudah diambil dan belum dibatalkan); dipakai juga untuk badge sidebar. */
+export const isNewTask = (t: { status: TaskStatus }) => t.status !== "Masuk" && t.status !== "Cancel";
+
+/** Ringkasan status approval barang: "Revisi" bila seragam, "Revisi (1) · Approve (2)" bila beragam, "-" bila belum ada. */
+export function approvalSummary(items: ReadonlyArray<{ statusApprovalItem?: string }>): string {
+  const counts = new Map<string, number>();
+  for (const i of items) if (i.statusApprovalItem) counts.set(i.statusApprovalItem, (counts.get(i.statusApprovalItem) ?? 0) + 1);
+  if (counts.size === 0) return "-";
+  if (counts.size === 1) return [...counts.keys()][0];
+  return [...counts].map(([s, n]) => `${s} (${n})`).join(" · ");
+}
 
 /** Status task: hasil per barang (Done/Cancel) mengalahkan status klaim kategori. */
 export function taskStatusOf(items: QmsRequestItem[], rawCategoryStatus: unknown): TaskStatus {
@@ -178,18 +206,6 @@ export function taskStatusOf(items: QmsRequestItem[], rawCategoryStatus: unknown
   const live = states.filter((x) => x !== "cancel");
   if (live.length > 0 && live.every((x) => x === "done")) return "Done";
   return toTaskStatus(rawCategoryStatus);
-}
-
-/**
- * Partial item: "partial" bila ada barang yang realisasinya lebih dari 0 tapi kurang dari yang diajukan;
- * "full" bila semua barang terisi realisasinya dan sama dengan pengajuan; selain itu null (belum ada realisasi, atau campur).
- */
-export function partialItemState(
-  items: ReadonlyArray<{ qty?: number | string; realisasiPengajuan?: number | string }>,
-): "partial" | "full" | null {
-  const rows = items.map((it) => ({ qty: num(it.qty), done: it.realisasiPengajuan === "" || it.realisasiPengajuan == null ? 0 : num(it.realisasiPengajuan) }));
-  if (rows.some((r) => r.done > 0 && r.done < r.qty)) return "partial";
-  return rows.length > 0 && rows.every((r) => r.done > 0 && r.done === r.qty) ? "full" : null;
 }
 
 export const taskKey = (requestNumber: string, category: string) => `${requestNumber}::${category}`;
@@ -344,6 +360,10 @@ export type ItemEdit = Partial<
     | "tayangInaprocAdmin"
     | "linkInaproc"
     | "linkEcom"
+    | "hargaTayangAdmin"
+    | "linkInaprocAdmin"
+    | "linkEcomAdmin"
+    | "spesifikasiAdmin"
     | "realisasiPengajuan"
     | "hargaPenawaran"
   >
@@ -379,20 +399,27 @@ const altVendorGaps = (alts: AltVendor[] | undefined, suffix: string) =>
     !(num(a.realisasiPengajuan) > 0) && `Realisasi Alternatif ${k + 1}${suffix}`,
   ]);
 
-/** Barang berstatus Done wajib lengkap kecuali catatan dan foto produk; status lain bebas. Null bila lengkap. */
-export function doneError(it: Partial<QmsRequestItem>, requirePagu = false): string | null {
+/** Realisasi pengajuan sama persis dengan qty yang diajukan. */
+export const realisasiMatchesQty = (it: { qty?: unknown; realisasiPengajuan?: unknown }) =>
+  num(it.realisasiPengajuan) > 0 && num(it.realisasiPengajuan) === num(it.qty);
+
+/**
+ * Barang berstatus Done wajib lengkap di bagian Admin Spesialisasi (data Sales boleh kosong), kecuali catatan dan foto produk; status lain bebas. Null bila lengkap.
+ * `fullRealisasi` (Admin Specialist): realisasi pengajuan juga harus sama dengan qty.
+ */
+export function doneError(it: Partial<QmsRequestItem>, fullRealisasi = false): string | null {
   const blank = (v: unknown) => !String(v ?? "").trim();
   const missing = [
-    blank(it.spesifikasi) && "Spesifikasi",
-    requirePagu && !(num(it.paguPerItem) > 0) && "Pagu per Item",
-    !(num(it.hargaTayang) > 0) && "Harga Tayang",
     blank(it.perusahaanAdminItem) && "Perusahaan",
-    blank(it.linkInaproc) && "Link Inaproc",
-    blank(it.linkEcom) && "Link E-Commerce",
+    blank(it.spesifikasiAdmin) && "Spesifikasi (Admin Spesialisasi)",
+    !(num(it.hargaTayangAdmin) > 0) && "Harga Tayang (Admin Spesialisasi)",
+    blank(it.linkInaprocAdmin) && "Link Inaproc (Admin Spesialisasi)",
+    blank(it.linkEcomAdmin) && "Link E-Commerce (Admin Spesialisasi)",
     blank(it.tayangInaprocAdmin) && "Sudah Tayang di Inaproc",
     blank(it.vendorAdminItem) && "Vendor / Supplier",
     !(num(it.hargaPenawaran) > 0) && "Harga Penawaran",
     !(num(it.realisasiPengajuan) > 0) && "Realisasi Pengajuan",
+    fullRealisasi && num(it.realisasiPengajuan) > 0 && !realisasiMatchesQty(it) && `Realisasi Pengajuan (harus sama dengan Qty ${num(it.qty)})`,
     ...altVendorGaps(it.vendorAlternatif, ""),
     ...(it.produkAlternatif ?? []).flatMap((p, k) => {
       const n = k + 1;
@@ -400,7 +427,6 @@ export function doneError(it: Partial<QmsRequestItem>, requirePagu = false): str
         blank(p.merek) && `Merek Produk Alternatif ${n}`,
         !(num(p.qty) > 0) && `Qty Produk Alternatif ${n}`,
         blank(p.spesifikasi) && `Spesifikasi Produk Alternatif ${n}`,
-        requirePagu && !(num(p.paguPerItem) > 0) && `Pagu Produk Alternatif ${n}`,
         !(num(p.hargaTayang) > 0) && `Harga Tayang Produk Alternatif ${n}`,
         blank(p.linkInaproc) && `Link Inaproc Produk Alternatif ${n}`,
         blank(p.linkEcom) && `Link E-Commerce Produk Alternatif ${n}`,
@@ -420,7 +446,7 @@ export function submitError(items: QmsRequestItem[], edits: Record<string, ItemE
   for (const it of items) {
     const e = { ...it, ...(it.id ? edits[it.id] : {}) };
     if (!isDone(e.statusBarangAdmin)) continue;
-    const err = doneError(e);
+    const err = doneError(e, true);
     if (err) return err;
   }
   return null;
@@ -456,4 +482,34 @@ export function completedAtOf(items: QmsRequestItem[]): string | null {
 export function withCurrentOption(options: readonly string[], current: string | undefined | null): string[] {
   const value = (current ?? "").trim();
   return value && !options.includes(value) ? [value, ...options] : [...options];
+}
+
+export type DoneTimelinessMonth = { key: string; label: string; onTime: number; late: number; veryLate: number };
+
+const MONTH_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+/**
+ * Task Done per bulan selesai pada `year` (selalu 12 bulan, Jan–Des), dikelompokkan lama pengerjaan
+ * (submit → selesai): <1 hari, 1 hari sampai <3 hari, ≥3 hari. Waktu selesai = tanggalDone item terakhir,
+ * fallback updatedAt.
+ */
+export function doneTimelinessByMonth(tasks: QmsTask[], year: number): DoneTimelinessMonth[] {
+  const DAY = 86_400_000;
+  const months = MONTH_ID.map((label, i) => ({ key: `${year}-${i + 1}`, label, onTime: 0, late: 0, veryLate: 0 }));
+  for (const t of tasks) {
+    if (t.status !== "Done" || !t.assignedDate) continue;
+    const doneMs = Math.max(
+      -Infinity,
+      ...t.items.map((i) => new Date(i.tanggalDone ?? "").getTime()).filter((n) => !Number.isNaN(n)),
+    );
+    const end = !Number.isFinite(doneMs) ? new Date(t.updatedAt ?? "").getTime() : doneMs;
+    const start = new Date(t.assignedDate).getTime();
+    if (Number.isNaN(end) || Number.isNaN(start) || new Date(end).getFullYear() !== year) continue;
+    const m = months[new Date(end).getMonth()];
+    const elapsed = end - start;
+    if (elapsed < DAY) m.onTime++;
+    else if (elapsed < 3 * DAY) m.late++;
+    else m.veryLate++;
+  }
+  return months;
 }

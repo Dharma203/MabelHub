@@ -5,11 +5,12 @@ import { useMemo, useState } from "react";
 
 import { EPROC_STATUSES, normalizeStatus } from "@/lib/e-procurement-status";
 import { fmtDate } from "@/lib/format-date";
-import { overdueCount, pendingApproval, summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
+import { overdueCount, pendingApproval, salesContribution, summarizeByStatus } from "@/lib/qms-portal";
 
 import { SphChart } from "./sph-chart";
 import { LoadState, RequestStatusPill, useRequestRows, type RequestRow } from "./qms-portal-ui";
-import { EmptyRow, Panel } from "@/components/ui/panel";
+import { DataTable } from "@/components/ui/data-table";
+import { Panel } from "@/components/ui/panel";
 import { ViewSwitch } from "@/components/ui/view-switch";
 
 type Kind = "request" | "usulan";
@@ -37,7 +38,6 @@ const BAR_TONE: Record<string, string> = {
   Cancel: "#dc5a5a",
 };
 
-const REVIEW_LIMIT = 8;
 const isOpen = (r: RequestRow) => {
   const s = normalizeStatus(r.statusUsulan);
   return s !== "Done" && s !== "Cancel";
@@ -54,24 +54,26 @@ function Figure({ label, value, note, alert }: { label: string; value: number; n
   );
 }
 
-function StatusBars({ title, summary }: { title: string; summary: StatusSummary }) {
+type Bar = { label: string; count: number; color: string };
+
+function StatusBars({ title, total, bars, wide }: { title: string; total: number; bars: Bar[]; wide?: boolean }) {
   return (
     <div className="status-bars">
-      <p className="status-bars-title">{title} <span>({summary.total})</span></p>
-      {EPROC_STATUSES.map((status) => {
-        const count = summary[status];
-        const pct = summary.total ? Math.round((count / summary.total) * 100) : 0;
-        return (
-          <div className="status-bar-row" key={status}>
-            <span>{status}</span>
-            <div className="bar" aria-hidden="true"><span style={{ width: `${pct}%`, background: BAR_TONE[status] }} /></div>
-            <strong>{count}</strong>
-          </div>
-        );
-      })}
+      <p className="status-bars-title">{title} <span>({total})</span></p>
+      {bars.map(({ label, count, color }) => (
+        <div className={wide ? "status-bar-row sales-bar-row" : "status-bar-row"} key={label}>
+          <span className={wide ? "sales-name" : undefined} title={label}>{label}</span>
+          <div className="bar" aria-hidden="true"><span style={{ width: `${total ? Math.round((count / total) * 100) : 0}%`, background: color }} /></div>
+          <strong>{count}</strong>
+        </div>
+      ))}
     </div>
   );
 }
+
+const yearBars = (rows: { name?: string; date?: string | null }[], year: number): Bar[] =>
+  salesContribution(rows, year).map((d) => ({ label: d.label, count: d.total, color: "var(--blue-600)" }));
+const sum = (bars: Bar[]) => bars.reduce((n, b) => n + b.count, 0);
 
 export function LeaderDashboard() {
   const requests = useRequestRows("request");
@@ -80,24 +82,30 @@ export function LeaderDashboard() {
   // Waktu dasar deadline; dibekukan saat dashboard dibuka.
   const [nowMs] = useState(() => Date.now());
 
+  const year = new Date(nowMs).getFullYear();
   const data = useMemo(() => {
     const reqSummary = summarizeByStatus(requests.rows);
     const usuSummary = summarizeByStatus(usulan.rows);
-    const review = (rows: RequestRow[]) =>
-      rows
-        .filter(isOpen)
-        .sort((a, b) => dueMs(a) - dueMs(b))
-        .slice(0, REVIEW_LIMIT);
+    const review = (rows: RequestRow[]) => rows.filter(isOpen).sort((a, b) => dueMs(a) - dueMs(b));
     return {
       reqSummary,
       usuSummary,
-      overdue: overdueCount(requests.rows, nowMs) + overdueCount(usulan.rows, nowMs),
-      done: reqSummary.Done + usuSummary.Done,
-      cancelled: reqSummary.Cancel + usuSummary.Cancel,
+      // Hanya request form quotation; SPH Mandiri tidak ikut dihitung.
+      overdue: overdueCount(requests.rows, nowMs),
+      done: reqSummary.Done,
+      cancelled: reqSummary.Cancel,
+      sales: {
+        request: salesContribution(requests.rows.map((r) => ({ name: r.requestor, date: r.tanggalSubmit })), year),
+        usulan: salesContribution(usulan.rows.map((r) => ({ name: r.requestor, date: r.tanggalSubmit ?? String(r.usulanSales?.createdAt ?? "") })), year),
+      },
+      statusBars: EPROC_STATUSES.map((status) => ({ label: status, count: reqSummary[status], color: BAR_TONE[status] })),
+      customerBars: yearBars(requests.rows.map((r) => ({ name: r.pemohon, date: r.tanggalSubmit })), year),
+      // Tanpa ", Provinsi X" supaya penulisan lama dan baru terhitung satu lokasi.
+      lokasiBars: yearBars(requests.rows.map((r) => ({ name: r.lokasi?.split(",")[0], date: r.tanggalSubmit })), year),
       review: { request: review(requests.rows), usulan: review(usulan.rows) },
       pending: { request: pendingApproval(reqSummary), usulan: pendingApproval(usuSummary) },
     };
-  }, [requests.rows, usulan.rows, nowMs]);
+  }, [requests.rows, usulan.rows, nowMs, year]);
 
   const state = {
     rows: [],
@@ -117,7 +125,6 @@ export function LeaderDashboard() {
       <Panel title="Ringkasan Approval">
         <div className="figure-band">
           <Figure label="Request menunggu" value={data.pending.request} note={`dari ${data.reqSummary.total} request`} />
-          <Figure label="SPH Mandiri menunggu" value={data.pending.usulan} note={`dari ${data.usuSummary.total} SPH`} />
           <Figure label="Lewat deadline" value={data.overdue} note="masih berjalan" alert />
           <Figure label="Selesai" value={data.done} note={`${data.cancelled} dibatalkan`} />
         </div>
@@ -130,39 +137,44 @@ export function LeaderDashboard() {
             <ViewSwitch label="Jenis pengajuan" value={kind} onChange={setKind} options={KIND_OPTIONS.map((o) => ({ ...o, label: `${o.label} (${data.pending[o.value]})` }))} />
           }
         >
-          {rows.length === 0 ? (
-            <EmptyRow text={active.empty} />
-          ) : (
-            rows.map((r) => {
+          <DataTable
+            rows={rows}
+            rowKey={(r) => r.requestId}
+            rowHref={(r) => `${active.detailBase}/${encodeURIComponent(r.requestId)}`}
+            empty={active.empty}
+            head={["Request", "Sales", "Customer", "Barang", "Deadline", "Status"]}
+            row={(r) => {
               const late = dueMs(r) < nowMs;
-              return (
-                <div className="list-row review-row" key={r.requestId}>
-                  <div>
-                    <Link href={`${active.detailBase}/${encodeURIComponent(r.requestId)}`}><strong>{r.requestId}</strong></Link>
-                    <p>{r.pemohon || r.requestor || "-"} · {r.lokasi || "-"}</p>
-                  </div>
-                  <div className="review-meta">
-                    <span className={late ? "due late" : "due"}>{r.deadlineUsulan ? `${late ? "Lewat " : "Deadline "}${fmtDate(r.deadlineUsulan)}` : "Tanpa deadline"}</span>
-                    <RequestStatusPill status={r.statusUsulan} />
-                  </div>
-                </div>
-              );
-            })
-          )}
+              return [
+                <span key="id" className="mono">{r.requestId}</span>,
+                r.requestor || "-",
+                r.pemohon || "-",
+                r.items?.length ?? r.usulanSales?.items.length ?? 0,
+                <span key="due" className={late ? "due late" : "due"}>{r.deadlineUsulan ? `${late ? "Lewat " : ""}${fmtDate(r.deadlineUsulan)}` : "Tanpa deadline"}</span>,
+                <RequestStatusPill key="st" status={r.statusUsulan} />,
+              ];
+            }}
+          />
           <div className="panel-foot">
             <Link className="text-button" href={active.listHref}>Lihat semua {active.label.toLowerCase()}</Link>
           </div>
         </Panel>
 
-        <Panel title="Komposisi Status">
+        <Panel title="Statistik Request">
           <div className="panel-body status-stack">
-            <StatusBars title="Request" summary={data.reqSummary} />
-            <StatusBars title="SPH Mandiri" summary={data.usuSummary} />
+            <StatusBars title="Status Request" total={data.reqSummary.total} bars={data.statusBars} />
+            <StatusBars wide title={`Lokasi Teratas ${year}`} total={sum(data.lokasiBars)} bars={data.lokasiBars} />
+            <StatusBars wide title={`Customer Teratas ${year}`} total={sum(data.customerBars)} bars={data.customerBars} />
           </div>
         </Panel>
       </div>
 
-      <SphChart />
+      <SphChart
+        salesPies={[
+          { title: "Kontribusi Sales · Quotation", data: data.sales.request },
+          { title: "Kontribusi Sales · SPH Mandiri", data: data.sales.usulan },
+        ]}
+      />
     </LoadState>
   );
 }

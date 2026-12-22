@@ -7,7 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "@/components/session/SessionProvider";
 import { ProposalPreview } from "@/components/sales-proposal/proposal-preview";
 import { ProposalSummary } from "@/components/sales-proposal/proposal-summary";
-import { APPROVAL_ROLES, PROPOSAL_STATUS_BY_FINAL, QMS_FINAL_STATUSES } from "@/lib/approval-edit";
+import { isLeaderSalesPortal } from "@/lib/roles";
+import { APPROVAL_ROLES, ITEM_APPROVAL_STATUSES, PROPOSAL_STATUS_BY_FINAL, QMS_FINAL_STATUSES, deriveFinalStatus } from "@/lib/approval-edit";
 import {
   categoryLabel,
   categoryProgress,
@@ -48,6 +49,7 @@ type Item = {
   statusApprovalItem?: string;
   tayangInaprocAdmin?: string;
   catatanAdminItem?: string;
+  feedbackLeader?: string;
   perusahaanAdminItem?: string;
   vendorAdminItem?: string;
   realisasiPengajuan?: number | string;
@@ -59,6 +61,7 @@ type Claim = { group: string; fullName: string; takenAt?: string | null; draftin
 
 type Detail = {
   requestId: string;
+  bendera?: string;
   requestor?: string;
   createdBy?: { role?: string };
   pemohon?: string;
@@ -92,7 +95,7 @@ const dash = (v: unknown) => (v === undefined || v === null || v === "" ? "-" : 
 
 type EditValue = string | number | AltVendor[] | AltProduct[];
 
-const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "linkInaproc", "linkEcom", "tayangInaprocAdmin", "statusBarangAdmin", "statusApprovalItem"];
+const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "linkInaproc", "linkEcom", "tayangInaprocAdmin", "statusBarangAdmin", "statusApprovalItem", "feedbackLeader"];
 
 const withoutKey = <T,>(o: Record<string, T>, k: string) => Object.fromEntries(Object.entries(o).filter(([key]) => key !== k));
 
@@ -175,7 +178,9 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
   const [edits, setEdits] = useState<Record<string, Record<string, EditValue>>>({});
   const [savingId, setSavingId] = useState("");
   const [itemError, setItemError] = useState("");
-  const { photos, photoBusy, pick, input: photoInput } = useBrandPhotos(`/api/e-procurement/requests/${encodeURIComponent(requestId)}`, tab === "Product Details", notify);
+  // Barang yang gagal disimpan karena Revisi tanpa feedback; pesannya hilang sendiri begitu status/feedback diperbaiki.
+  const [revisiFor, setRevisiFor] = useState("");
+  const { photos, adminPhotos, photoBusy, pick, pickAdmin, input: photoInput } = useBrandPhotos(`/api/e-procurement/requests/${encodeURIComponent(requestId)}`, tab === "Product Details", notify);
   const supplier = useSupplierOptions(tab === "Product Details");
   const { loadVendors } = supplier;
   const key = `${requestId}|${reloadKey}`;
@@ -252,24 +257,39 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
     ? proposalOnly ? ["Overview", "SPH Mandiri"] : ["Overview", "Product Details"]
     : proposalOnly
     ? ["Overview", "SPH Mandiri", "Approval", "Generate SPH"]
-    : ["Overview", "Product Details", "Approval", "Generate SPH"];
+    : ["Overview", "Product Details", "Generate SPH"];
   // SPH Mandiri murni: barang dan T&C surat penawaran berasal dari usulannya.
   const sphTerms = (proposalOnly ? detail.usulanSales?.terms : detail.termsSph) ?? defaultTerms();
   const sphRequest = proposalOnly && detail.usulanSales
     ? { ...detail, items: proposalQuotationItems(detail.usulanSales), termsSph: sphTerms }
     : detail;
   const progress = categoryProgress(detail.categoryStatuses ?? {});
-  const onItemSaved = (saved: Item) =>
-    patch((d) => ({ items: d.items?.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)) }));
+  const onItemSaved = (saved: Item, statusAkhir?: string) =>
+    patch((d) => ({ items: d.items?.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)), ...(statusAkhir !== undefined && { statusAkhir }) }));
+
+  // Status akhir otomatis dari status approval barang, termasuk perubahan yang belum disimpan.
+  const mergedItems = items.map((it) => ({ ...it, ...edits[it.id ?? ""] }));
+  const finalPreview = deriveFinalStatus(mergedItems);
+  const savedFinal = detail.statusAkhir ?? "";
+  const revisiItem = revisiFor ? mergedItems.find((x) => x.id === revisiFor) : undefined;
+  const revisiFixed = !!revisiFor && !(revisiItem?.statusApprovalItem === "Revisi" && !String(revisiItem.feedbackLeader ?? "").trim());
+  const shownError = revisiFixed ? "" : itemError;
 
   /** Simpan koreksi satu barang (harga, qty, catatan, isian teks, status) lewat endpoint approval. */
-  const saveItem = async (it: Item, id: string, extra: Record<string, string | number> = {}) => {
+  const saveItem = async (it: Item, id: string, extra: Record<string, string | number> = {}): Promise<boolean> => {
     const e = { ...edits[id], ...extra };
     const merged = { ...it, ...e } as Partial<QmsRequestItem>;
-    const doneIssue = String(merged.statusBarangAdmin).toLowerCase() === "done" ? doneError(merged, true) : null;
+    if (merged.statusApprovalItem === "Revisi" && !String(merged.feedbackLeader ?? "").trim()) {
+      setOpenItem(id);
+      setRevisiFor(id);
+      setItemError(`Feedback wajib diisi untuk barang ${it.merek || it.subKategori || ""} karena status approval Revisi`.replace("  ", " "));
+      return false;
+    }
+    const doneIssue = String(merged.statusBarangAdmin).toLowerCase() === "done" ? doneError(merged) : null;
     if (doneIssue) {
+      setRevisiFor("");
       setItemError(doneIssue);
-      return;
+      return false;
     }
     const num = (f: keyof Item) => {
       const v = e[f] ?? it[f];
@@ -277,6 +297,7 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
     };
     setSavingId(id);
     setItemError("");
+    setRevisiFor("");
     try {
       const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(detail.requestId)}/approval`, {
         method: "PATCH",
@@ -296,15 +317,25 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
           },
         }),
       });
-      const json = (await res.json().catch(() => ({}))) as { data?: { item: Item }; error?: string };
+      const json = (await res.json().catch(() => ({}))) as { data?: { item: Item; statusAkhir?: string }; error?: string };
       if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan perubahan");
-      onItemSaved(json.data.item);
+      onItemSaved(json.data.item, json.data.statusAkhir);
       setEdits((e) => withoutKey(e, id));
       notify("Perubahan barang disimpan");
+      return true;
     } catch (err) {
       setItemError(err instanceof Error ? err.message : "Gagal menyimpan perubahan");
+      return false;
     } finally {
       setSavingId("");
+    }
+  };
+
+  /** Simpan semua barang yang punya perubahan; berhenti di barang pertama yang gagal. */
+  const saveAll = async () => {
+    for (const id of Object.keys(edits)) {
+      const it = items.find((x) => (x.id ?? "") === id);
+      if (it && !(await saveItem(it, id))) return;
     }
   };
 
@@ -446,9 +477,50 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
         </div>
       )}
 
+      {tab === "Product Details" && !viewOnly && !proposalOnly && (
+        <div className="panel-body" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end" }}>
+          <div className="field" style={{ minWidth: 240 }}>
+            <label htmlFor="bulk-approval">Ubah semua status approval</label>
+            <select
+              id="bulk-approval"
+              value=""
+              disabled={savingId !== ""}
+              onChange={(e) => {
+                const st = e.target.value;
+                if (!st) return;
+                setEdits((prev) => {
+                  const next = { ...prev };
+                  for (const it of items) {
+                    if (it.id && String(it.statusBarangAdmin ?? "").toLowerCase() !== "cancel") next[it.id] = { ...next[it.id], statusApprovalItem: st };
+                  }
+                  return next;
+                });
+              }}
+            >
+              <option value="">Pilih status…</option>
+              {ITEM_APPROVAL_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+          <div style={{ minWidth: 200 }}>
+            <p className="figure-label" style={{ margin: 0 }}>Status Akhir (otomatis)</p>
+            <strong style={{ fontSize: 16 }}>{finalPreview || "Belum ditentukan"}</strong>
+            {finalPreview !== savedFinal && <span className="section-note"> · tersimpan: {savedFinal || "-"}</span>}
+          </div>
+          {Object.keys(edits).length > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginLeft: "auto" }}>
+              {shownError && savingId === "" && <span role="alert" style={{ color: "var(--red)", fontSize: 12 }}>{shownError}</span>}
+              <button type="button" className="primary-button" disabled={savingId !== ""} onClick={() => void saveAll()}>
+                {savingId !== "" ? "Menyimpan…" : `Simpan ${Object.keys(edits).length} perubahan`}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {tab === "Product Details" && (
         <ProductDetailsTable
           items={groups.flatMap((g) => g.items) as QmsRequestItem[]}
+          salesBendera={detail.bendera}
           showCategory
           openItem={openItem}
           onToggle={(id) => setOpenItem(openItem === id ? null : id)}
@@ -460,17 +532,18 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
           getProducts={(id, it) => (edits[id]?.produkAlternatif as AltProduct[] | undefined) ?? it.produkAlternatif ?? []}
           setProducts={(id, products) => setEdits((e) => ({ ...e, [id]: { ...e[id], produkAlternatif: products } }))}
           onSaveProducts={saveProducts}
+          hideVendorPrice={isLeaderSalesPortal(user?.role)}
           setField={(id, patch) => setEdits((e) => ({ ...e, [id]: { ...e[id], ...patch } }))}
-          canEdit={(f) => !viewOnly && f !== "paguPerItem"}
+          canEdit={(f) => !viewOnly && f !== "paguPerItem" && f !== "hargaTayangAdmin" && f !== "linkInaprocAdmin" && f !== "linkEcomAdmin" && f !== "spesifikasiAdmin" && (f !== "feedbackLeader" || user?.role === "LEADER_SPECIALIST")}
           showApprovalStatus
           onApprovalStatus={viewOnly ? undefined : (id, st) => {
             // Disimpan lewat tombol Simpan di form barang, seperti Status Barang.
-            setEdits((e) => ({ ...e, [id]: { ...e[id], statusApprovalItem: st } }));
+            setEdits((e) => ({ ...e, [id]: { ...e[id], statusApprovalItem: st, ...(st === "Revisi" ? { statusBarangAdmin: "Revisi" } : {}) } }));
             setOpenItem(id);
           }}
           onStatus={(id, st) => {
             const it = items.find((x) => (x.id ?? "") === id);
-            const err = st === "Done" && it ? doneError({ ...it, ...edits[id] } as Partial<QmsRequestItem>, true) : null;
+            const err = st === "Done" && it ? doneError({ ...it, ...edits[id] } as Partial<QmsRequestItem>) : null;
             if (err) {
               setOpenItem(id);
               return notify(err, "error");
@@ -485,11 +558,13 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
           photos={photos}
           photoBusy={photoBusy}
           onPickPhoto={pick}
+          adminPhotos={adminPhotos}
+          onPickAdminPhoto={pickAdmin}
           onAddVendor={viewOnly ? undefined : (id, company, itemCategory) => setVendorFor({ id, company, kategori: supplierKategoriFor(itemCategory) })}
           footer={(it, id) =>
             !viewOnly && edits[id] ? (
               <div className="form-actions" style={{ padding: "16px 0 0", border: 0 }}>
-                {itemError && savingId === "" && <span role="alert" style={{ alignSelf: "center", color: "var(--red)", fontSize: 12 }}>{itemError}</span>}
+                {shownError && savingId === "" && <span role="alert" style={{ alignSelf: "center", color: "var(--red)", fontSize: 12 }}>{shownError}</span>}
                 <button type="button" className="secondary-button" disabled={savingId !== ""} onClick={() => setEdits((e) => withoutKey(e, id))}>Batal</button>
                 <button type="button" className="primary-button" disabled={savingId !== ""} onClick={() => void saveItem(it, id)}>{savingId === id ? "Menyimpan…" : "Simpan"}</button>
               </div>
@@ -498,7 +573,7 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
         />
       )}
 
-      {tab === "Approval" && (
+      {tab === "Approval" && proposalOnly && (
         <ApprovalTab detail={detail} onSaved={(statusAkhir) =>
             patch(() => ({ statusAkhir, ...(proposalOnly ? { statusUsulan: PROPOSAL_STATUS_BY_FINAL[statusAkhir] ?? null } : {}) }))
           } notify={notify} />

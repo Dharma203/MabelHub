@@ -1,6 +1,5 @@
 "use client";
 
-import { Check, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -9,7 +8,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { SearchBox } from "@/components/ui/search-box";
 import { ToneBadge, type BadgeTone } from "@/components/ui/tone-badge";
 import { fmtDate } from "@/lib/format-date";
-import { partialItemState, slaRemaining, type QmsTask, type TaskStatus } from "@/lib/qms-tasks";
+import { approvalSummary, slaRemaining, type QmsTask, type TaskStatus } from "@/lib/qms-tasks";
 
 import { useQms } from "./qms-context";
 
@@ -22,24 +21,6 @@ export const STATUS_TONE: Record<TaskStatus, BadgeTone> = {
 };
 
 export const taskHref = (t: QmsTask) => `/qms/new-task/${encodeURIComponent(t.key)}`;
-
-/** Partial item: ceklis hijau = ada barang yang realisasinya kurang dari pengajuan; X merah = semua sesuai pengajuan. */
-export function PartialItemMark({ items }: { items: { qty?: number | string; realisasiPengajuan?: number | string }[] }) {
-  const state = partialItemState(items);
-  if (!state) return <>-</>;
-  const partial = state === "partial";
-  const Icon = partial ? Check : X;
-  return (
-    <span
-      role="img"
-      aria-label={partial ? "Partial item: realisasi kurang dari pengajuan" : "Realisasi sesuai pengajuan"}
-      title={partial ? "Partial item: realisasi kurang dari pengajuan" : "Realisasi sesuai pengajuan"}
-      style={{ display: "inline-flex", color: partial ? "#15803d" : "#b91c1c" }}
-    >
-      <Icon size={18} strokeWidth={3} aria-hidden="true" />
-    </span>
-  );
-}
 
 /** Warna bar progres mengikuti persentase: merah rendah, kuning sedang, biru tinggi, hijau hanya saat 100%. */
 export const pctTone = (pct: number) => (pct < 34 ? "#dc5a5a" : pct < 67 ? "#e3a021" : pct < 100 ? "#3b6fd4" : "#19a974");
@@ -56,6 +37,15 @@ export function ItemDoneBar({ items }: { items: { statusBarangAdmin?: string }[]
   );
 }
 
+const APPROVAL_TONE: Record<string, BadgeTone> = { Approve: "completed", Revisi: "progress", Hold: "pending", Cancel: "cancelled" };
+
+/** Status approval Leader untuk satu task: lencana bila seragam, teks ringkas bila beragam. */
+export function ApprovalBadge({ items }: { items: ReadonlyArray<{ statusApprovalItem?: string }> }) {
+  const text = approvalSummary(items);
+  const tone = APPROVAL_TONE[text];
+  return tone ? <ToneBadge tone={tone}>{text}</ToneBadge> : <>{text}</>;
+}
+
 export function StatusPill({ status }: { status: TaskStatus }) {
   return <ToneBadge tone={STATUS_TONE[status]}>{status}</ToneBadge>;
 }
@@ -65,7 +55,7 @@ export function PageState({ children }: { children: React.ReactNode }) {
   return <AsyncState loading={loading} error={error} onRetry={reload}>{children}</AsyncState>;
 }
 
-type Col = "request" | "customer" | "requestor" | "category" | "items" | "progress" | "partial" | "assigned" | "start" | "deadline" | "sla" | "status" | "action";
+type Col = "request" | "customer" | "requestor" | "category" | "items" | "progress" | "assigned" | "start" | "deadline" | "sla" | "status" | "action";
 
 const HEAD: Record<Col, string> = {
   request: "Request Number",
@@ -74,7 +64,6 @@ const HEAD: Record<Col, string> = {
   category: "Product Category",
   items: "Total Items",
   progress: "Item Done",
-  partial: "Partial Item",
   assigned: "Assigned Date",
   start: "Start Date",
   deadline: "Deadline",
@@ -123,7 +112,6 @@ export function TaskTable({
       case "category": return t.categoryLabel;
       case "items": return `${t.totalItems} item · ${t.totalQty} unit`;
       case "progress": return <ItemDoneBar items={t.items} />;
-      case "partial": return <PartialItemMark items={t.items} />;
       case "assigned": return fmtDate(t.assignedDate);
       case "start": return fmtDate(t.startDate);
       case "deadline": return fmtDate(t.deadline);
