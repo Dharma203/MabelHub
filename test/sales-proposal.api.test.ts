@@ -101,7 +101,7 @@ describe("POST /api/e-procurement/proposals", () => {
     expect(ids.sort()).toEqual(["REQ-1", "REQ-2"]);
   });
 
-  it("dokumen usulan ikut tampil di daftar approval, hanya untuk Superadmin/Admin", async () => {
+  it("dokumen usulan ikut tampil di daftar approval, hanya untuk Superadmin/Admin (dan Admin/Leader Sales)", async () => {
     const { data } = await (await POST(request("POST", body))).json();
     const list = async () => {
       const res = await listRequests(new Request("http://localhost?paginated=1&includeProposals=1"));
@@ -112,6 +112,14 @@ describe("POST /api/e-procurement/proposals", () => {
 
     session = { userId: ADMIN, role: "ADMIN", username: "admin", fullName: "Admin" };
     expect(await list()).toEqual(expect.arrayContaining(["REQ-1", "REQ-2", data.requestId]));
+  });
+
+  it("Admin Sales melihat dokumen usulan di daftar untuk dashboard", async () => {
+    const { data } = await (await POST(request("POST", body))).json();
+    session = { userId: ADMIN, role: "ADMIN_SALES", username: "as", fullName: "Admin Sales" };
+    const res = await listRequests(new Request("http://localhost?paginated=1&includeProposals=1"));
+    const ids = (await res.json()).data.map((d: { requestId: string }) => d.requestId);
+    expect(ids).toContain(data.requestId);
   });
 
   it("menolak harga katalog di bawah harga partner tanpa menyimpan apa pun", async () => {

@@ -207,10 +207,10 @@ export async function GET(req: Request) {
   const col = db.collection<EProcDoc>("eproc_requests");
   // Sales hanya melihat miliknya, Leader hanya timnya; null = role tidak dibatasi per pemilik.
   const owned = await ownerFilter(db, auth.session);
-  // Dokumen usulan sales hanya ikut bila diminta halaman approval; antrean Admin tidak memuatnya.
+  // Dokumen usulan sales hanya ikut bila diminta halaman approval Leader Specialist dan dashboard Leader/Admin Sales; antrean Admin tidak memuatnya.
   const proposalScope =
     searchParams.get("includeProposals") === "1" &&
-    APPROVAL_ROLES.includes(auth.session.role)
+    (APPROVAL_ROLES.includes(auth.session.role) || ["LEADER_SALES", "ADMIN_SALES"].includes(auth.session.role))
       ? {}
       : EXCLUDE_SALES_PROPOSAL;
   const filter: any = { ...proposalScope };
