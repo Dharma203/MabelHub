@@ -715,7 +715,8 @@
 .qms .quick-actions{
     grid-template-columns: repeat(3, minmax(140px, 1fr));
   }}
-@media (max-width: 820px){.qms{
+/* Layar sempit, dan tablet sentuh (tanpa hover): sidebar off-canvas dengan tombol menu. */
+@media (max-width: 820px), (hover: none) and (max-width: 1100px){.qms{
     --topbar-height: 68px;
   }
 .qms .sidebar{

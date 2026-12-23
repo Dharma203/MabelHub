@@ -42,3 +42,11 @@ export function activeSalesSegment(segments: readonly SalesSegment[], proposalSe
   if (segments.length === 1) return segments[0];
   return segments.find((s) => proposalSegment.startsWith(s)) ?? null;
 }
+
+/** Segmen request dari KLPD yang dipilih: Swasta B2B/B2C mengikuti jenisnya, KLPD pemerintah = B2G; kosong bila belum jelas. */
+export function segmentForKlpd(klpd: string): SalesSegment | null {
+  if (!klpd.trim()) return null;
+  if (!/\bswasta\b/i.test(klpd)) return "B2G";
+  const kind = /\bb2([bc])\b/i.exec(klpd)?.[1]?.toUpperCase();
+  return kind ? (`B2${kind}` as SalesSegment) : null;
+}

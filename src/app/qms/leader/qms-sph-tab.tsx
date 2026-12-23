@@ -372,20 +372,20 @@ export function SphTab({ request, notify, onTermsSaved, onAltShown }: { request:
           <>
             <p className="section-note">Centang produk yang ingin ditampilkan di surat penawaran. Tersimpan otomatis.</p>
             <div className="table-wrap" tabIndex={0}>
-              <table>
+              <table className="stack">
                 <thead>
                   <tr>{["No.", "Merek", "Barang Utama", "Qty", "Harga Penawaran", "Vendor", "Tampilkan di SPH"].map((h) => <th key={h}>{h}</th>)}</tr>
                 </thead>
                 <tbody>
                   {alternatives.map(({ item, alt, index, key }, i) => (
                     <tr key={key}>
-                      <td>{i + 1}</td>
-                      <td>{alt.merek || "-"}</td>
-                      <td>{item.merek || item.subKategori || "-"}</td>
-                      <td>{lineQtyLabel(alt.qty, alt.realisasiPengajuan)}</td>
-                      <td>{alt.hargaPenawaran ? formatRupiah(Number(alt.hargaPenawaran)) : "-"}</td>
-                      <td>{alt.vendorAdminItem || "-"}</td>
-                      <td>
+                      <td data-label="No.">{i + 1}</td>
+                      <td data-label="Merek" data-primary="">{alt.merek || "-"}</td>
+                      <td data-label="Barang Utama">{item.merek || item.subKategori || "-"}</td>
+                      <td data-label="Qty">{lineQtyLabel(alt.qty, alt.realisasiPengajuan)}</td>
+                      <td data-label="Harga Penawaran">{alt.hargaPenawaran ? formatRupiah(Number(alt.hargaPenawaran)) : "-"}</td>
+                      <td data-label="Vendor">{alt.vendorAdminItem || "-"}</td>
+                      <td data-label="Tampilkan di SPH">
                         <input
                           type="checkbox"
                           aria-label={`Tampilkan produk alternatif ${alt.merek || i + 1} di SPH`}

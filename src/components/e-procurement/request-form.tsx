@@ -10,6 +10,7 @@ import SearchableSelect from '@/components/ui/SearchableSelect'
 import { Toast } from '@/components/Toast'
 import { Textarea } from '@/components/ui/textarea'
 import {
+  CATALOG_MAIN_LABEL,
   categoryLabel,
   SPECIALIST_CATEGORIES,
   type SpecialistCategory,
@@ -36,6 +37,14 @@ import {
 import { ProductPhotoThumb } from '@/components/ui/product-photo-thumb'
 import { CatalogCardPicker, type PickerProduct } from '@/components/e-procurement/catalog-card-picker'
 import { isPlaceholderPhoto } from '@/lib/katalog-photos'
+import { catalogPrice, toCatalogInfo } from '@/lib/sales-proposal'
+import {
+  activeSalesSegment,
+  priceLabelForSalesSegment,
+  priceModeForSalesSegment,
+  segmentForKlpd,
+  type SalesSegment,
+} from '@/lib/sales-segment'
 import { ThousandsInput } from '@/components/ui/thousands-input'
 import {
   preparePhoto,
@@ -476,6 +485,29 @@ export function EProcurementRequestForm({
   const [pickedItems, setPickedItems] = useState<Record<string, string>>({})
   const canPickCatalog =
     embedded && !detailId && ['SALES', 'LEADER_SALES'].includes(user?.role ?? '')
+  // Harga katalog mengikuti segmen sales pemilik request (dipetakan di Mapping Segmen Sales).
+  const ownerId = (canPickAssignee && assignedToUserId) || user?.userId || ''
+  const [ownerSegments, setOwnerSegments] = useState<SalesSegment[]>([])
+  useEffect(() => {
+    if (!canPickCatalog || !ownerId) return
+    let cancelled = false
+    fetch(`/api/sales-segment?userId=${encodeURIComponent(ownerId)}`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((json) => {
+        if (!cancelled) setOwnerSegments(Array.isArray(json?.roleSegmen) ? json.roleSegmen : [])
+      })
+      .catch(() => {
+        if (!cancelled) setOwnerSegments([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [canPickCatalog, ownerId])
+  const salesSegment = activeSalesSegment(ownerSegments, segmentForKlpd(klpd) ?? '')
+  const priceMode = salesSegment ? priceModeForSalesSegment(salesSegment) : 'srp'
+  const priceLabel = salesSegment ? priceLabelForSalesSegment(salesSegment) : ''
+  const priceOf = (product: PickerProduct) => catalogPrice(toCatalogInfo(product), priceMode)
+
   const pickCatalogProduct = (product: PickerProduct) => {
     const rowId = pickedItems[product._id]
     if (rowId && items.some((x) => x.id === rowId)) {
@@ -484,7 +516,10 @@ export function EProcurementRequestForm({
       )
       return
     }
-    const fields = catalogProductToItemFields(product, categoryOptions, categoryMappings, bendera)
+    const fields = {
+      ...catalogProductToItemFields(product, categoryOptions, categoryMappings, bendera),
+      hargaTayang: priceOf(product) || ('' as const),
+    }
     const id = String(Date.now() + Math.random().toString(36).slice(2, 7))
     const row: ProductItem = {
       id,
@@ -1661,16 +1696,34 @@ export function EProcurementRequestForm({
             </div>
           </section>
 
-          {canPickCatalog && (
-            <CatalogCardPicker
-              key={bendera}
-              penyedia={bendera ? penyediaForBendera(bendera) : ''}
-              onPick={pickCatalogProduct}
-              counts={pickedCounts}
-              categories={categoryOptions}
-              mappings={categoryMappings}
-            />
-          )}
+          {canPickCatalog &&
+            (() => {
+              const shared = {
+                penyedia: bendera ? penyediaForBendera(bendera) : '',
+                onPick: pickCatalogProduct,
+                counts: pickedCounts,
+                categories: categoryOptions,
+                mappings: categoryMappings,
+                priceOf,
+              }
+              const suffix = priceLabel ? ` (${priceLabel})` : ''
+              return (
+                <>
+                  <CatalogCardPicker
+                    key={`main-${bendera}`}
+                    title={`Pilih Main Product${suffix}`}
+                    fixedKategori={CATALOG_MAIN_LABEL}
+                    {...shared}
+                  />
+                  <CatalogCardPicker
+                    key={`other-${bendera}`}
+                    title={`Pilih Produk Lainnya${suffix}`}
+                    excludeKategori={CATALOG_MAIN_LABEL}
+                    {...shared}
+                  />
+                </>
+              )
+            })()}
 
           <section className='flex flex-col gap-6 md:flex-row md:items-center md:justify-between'>
             <div className='flex items-center gap-1.5'>
@@ -1968,7 +2021,8 @@ export function EProcurementRequestForm({
                       <>
                     <div className='md:col-span-3'>
                       <label className='text-sm font-semibold text-blue-600'>
-                        HARGA TAYANG{embedded ? ' (OPSIONAL)' : ''}
+                        {(embedded && priceLabel ? priceLabel : 'Harga Tayang').toUpperCase()}
+                        {embedded ? ' (OPSIONAL)' : ''}
                       </label>
                       <ThousandsInput
                         required={!embedded}

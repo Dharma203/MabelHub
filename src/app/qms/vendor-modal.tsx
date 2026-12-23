@@ -93,7 +93,7 @@ export function VendorModal({
     }
   }
 
-  const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 };
+  const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 };
   const wide: React.CSSProperties = { gridColumn: "1 / -1" };
 
   return (

@@ -120,6 +120,7 @@ function CalendarView({ tasks, nowMs }: { tasks: QmsTask[]; nowMs: number }) {
           <button type="button" onClick={() => setOffset((o) => o + 1)} aria-label="Bulan berikutnya">›</button>
         </div>
       </div>
+      <div className="calendar-scroll" tabIndex={0} aria-label="Kalender task, geser untuk melihat hari lain">
       <div className="calendar">
         {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => <div className="cal-head" key={d}>{d}</div>)}
         {cells.map((day, i) => {
@@ -133,6 +134,7 @@ function CalendarView({ tasks, nowMs }: { tasks: QmsTask[]; nowMs: number }) {
             </div>
           );
         })}
+      </div>
       </div>
       <ul className="cal-legend" aria-label="Keterangan warna status">
         {CAL_LEGEND.map(({ tone, label }) => (

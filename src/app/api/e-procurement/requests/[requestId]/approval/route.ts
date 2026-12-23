@@ -162,7 +162,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
 
     // Status akhir request otomatis mengikuti status approval tiap barang.
     let statusAkhir: string | undefined;
-    if (!proposalOnly && edit.statusApprovalItem !== undefined) {
+    if (!proposalOnly && (edit.statusApprovalItem !== undefined || edit.statusBarangAdmin !== undefined)) {
       const fresh = await col.findOne({ requestId }, { projection: { items: 1, statusAkhir: 1 } });
       statusAkhir = deriveFinalStatus(Array.isArray(fresh?.items) ? fresh.items : []);
       if (statusAkhir !== String(fresh?.statusAkhir ?? "")) await applyFinal(statusAkhir);

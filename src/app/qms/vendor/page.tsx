@@ -83,7 +83,7 @@ export default function VendorPage() {
         ) : (
           <>
             <div className="table-wrap" tabIndex={0} aria-label="Tabel vendor, geser untuk melihat kolom lain">
-              <table>
+              <table className="stack">
                 <thead><tr>{HEAD.map((h) => <th key={h}>{h}</th>)}</tr></thead>
                 <tbody>
                   {rows.map((r) => (
@@ -94,14 +94,14 @@ export default function VendorPage() {
                       onClick={() => router.push(`/qms/vendor/${r._id}`)}
                       onKeyDown={(e) => e.key === "Enter" && router.push(`/qms/vendor/${r._id}`)}
                     >
-                      <td>{r.perusahaan}</td>
-                      <td><strong>{r.name}</strong></td>
-                      <td>{r.kategori ?? "-"}</td>
-                      <td>{r.tahun}</td>
-                      <td>{r.pic_name ?? "-"}</td>
-                      <td>{r.no_telepon ?? "-"}</td>
-                      <td>{r.is_top ? <ToneBadge tone="completed">TOP {r.tahun_top ?? ""}</ToneBadge> : "-"}</td>
-                      <td>{fmtDateTime(r.updated_at)}</td>
+                      <td data-label={HEAD[0]}>{r.perusahaan}</td>
+                      <td data-label={HEAD[1]} data-primary=""><strong>{r.name}</strong></td>
+                      <td data-label={HEAD[2]}>{r.kategori ?? "-"}</td>
+                      <td data-label={HEAD[3]}>{r.tahun}</td>
+                      <td data-label={HEAD[4]}>{r.pic_name ?? "-"}</td>
+                      <td data-label={HEAD[5]}>{r.no_telepon ?? "-"}</td>
+                      <td data-label={HEAD[6]}>{r.is_top ? <ToneBadge tone="completed">TOP {r.tahun_top ?? ""}</ToneBadge> : "-"}</td>
+                      <td data-label={HEAD[7]}>{fmtDateTime(r.updated_at)}</td>
                     </tr>
                   ))}
                 </tbody>

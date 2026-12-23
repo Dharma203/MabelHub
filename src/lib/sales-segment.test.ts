@@ -1,4 +1,4 @@
-import { activeSalesSegment, parseSalesSegment, parseSalesSegments, priceLabelForSalesSegment, priceModeForSalesSegment } from "./sales-segment";
+import { activeSalesSegment, parseSalesSegment, parseSalesSegments, priceLabelForSalesSegment, priceModeForSalesSegment, segmentForKlpd } from "./sales-segment";
 
 describe("sales-segment", () => {
   it("hanya menerima B2B, B2C, dan B2G", () => {
@@ -30,5 +30,15 @@ describe("sales-segment", () => {
     expect(priceLabelForSalesSegment("B2B")).toBe("Harga Partner");
     expect(priceLabelForSalesSegment("B2G")).toBe("Harga Tayang");
     expect(priceLabelForSalesSegment("B2C")).toBe("Harga Retail");
+  });
+});
+
+describe("segmentForKlpd", () => {
+  it("menurunkan segmen dari KLPD", () => {
+    expect(segmentForKlpd("Kementerian Agama")).toBe("B2G");
+    expect(segmentForKlpd("Swasta B2B")).toBe("B2B");
+    expect(segmentForKlpd("SWASTA B2C")).toBe("B2C");
+    expect(segmentForKlpd("Swasta")).toBeNull();
+    expect(segmentForKlpd("")).toBeNull();
   });
 });

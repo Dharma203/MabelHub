@@ -67,7 +67,7 @@ export default function PricesPage() {
 
   const FILTER: React.CSSProperties = { width: 180, flex: "0 0 auto" };
   const searchable = (id: string, label: string, list: string[], value: string, set: (v: string) => void) => (
-    <div className="field" style={FILTER}>
+    <div className="field price-filter" style={FILTER}>
       <label htmlFor={id}>{label}</label>
       <div className="rs-wrap">
       <SearchableSelect
@@ -85,7 +85,7 @@ export default function PricesPage() {
     </div>
   );
   const plain = (id: string, label: string, list: string[], value: string, set: (v: string) => void) => (
-    <div className="field" style={FILTER}>
+    <div className="field price-filter" style={FILTER}>
       <label htmlFor={id}>{label}</label>
       <select id={id} value={value} onChange={(e) => set(e.target.value)}>
         <option value="">Semua {label.toLowerCase()}</option>
@@ -100,12 +100,12 @@ export default function PricesPage() {
         kicker="Referensi harga"
         title={`Price Database (${rows.length})`}
         actions={
-          <div style={{ display: "flex", flexWrap: "nowrap", gap: 8, alignItems: "flex-end", justifyContent: "flex-end" }}>
+          <div className="price-filters" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end", justifyContent: "flex-end" }}>
             {plain("pf-category", "Category", options.category, category, setCategory)}
             {searchable("pf-sub", "Sub Category", options.subCategory, subCategory, setSubCategory)}
             {plain("pf-bendera", "Bendera", options.bendera, bendera, setBendera)}
             {searchable("pf-vendor", "Vendor", options.vendor, vendor, setVendor)}
-            <div className="field" style={{ flex: "1 1 220px", minWidth: 200 }}>
+            <div className="field price-search" style={{ flex: "1 1 220px", minWidth: 200 }}>
               <label>Cari Data</label>
               <SearchBox bare value={q} onChange={setQ} label="Cari data harga" placeholder="Produk, merek, spec, vendor" />
             </div>

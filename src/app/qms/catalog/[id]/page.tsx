@@ -127,15 +127,15 @@ export default function CatalogDetailPage({ params }: { params: Promise<{ id: st
       <Panel title="Riwayat Perubahan Harga">
         {(p.riwayatHarga ?? []).length === 0 ? <EmptyRow text="Belum ada perubahan harga." /> : (
           <div className="table-wrap" tabIndex={0}>
-            <table>
+            <table className="stack">
               <thead><tr>{["Tanggal", "Harga Tayang", "Harga Partner", "Diubah oleh"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
               <tbody>
                 {(p.riwayatHarga ?? []).map((h) => (
                   <tr key={h.tanggal}>
-                    <td>{new Date(h.tanggal).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</td>
-                    <td>{idr(h.hargaSebelum)} → {idr(h.hargaSesudah)}</td>
-                    <td>{idr(h.partnerSebelum)} → {idr(h.partnerSesudah)}</td>
-                    <td>{h.user}</td>
+                    <td data-label="Tanggal" data-primary="">{new Date(h.tanggal).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</td>
+                    <td data-label="Harga Tayang">{idr(h.hargaSebelum)} → {idr(h.hargaSesudah)}</td>
+                    <td data-label="Harga Partner">{idr(h.partnerSebelum)} → {idr(h.partnerSesudah)}</td>
+                    <td data-label="Diubah oleh">{h.user}</td>
                   </tr>
                 ))}
               </tbody>

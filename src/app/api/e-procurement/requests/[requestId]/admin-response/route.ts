@@ -5,7 +5,7 @@ import { assertLoggedIn } from "@/lib/auth-server";
 import { withKategori } from "@/lib/category-mapping";
 import { categoryStatus, categoryStatusFromItems } from "@/lib/e-procurement-claims";
 import { can } from "@/lib/permissions";
-import { QMS_FINAL_STATUSES } from "@/lib/approval-edit";
+import { QMS_FINAL_STATUSES, deriveFinalStatus } from "@/lib/approval-edit";
 import { cleanAltProducts, cleanAltVendors, realisasiMatchesQty } from "@/lib/qms-tasks";
 import type { SpecialistCategory } from "@/lib/roles";
 
@@ -249,10 +249,18 @@ export async function PUT(
     }
   }
 
+  // SPH yang sudah dirilis harus tetap sesuai barang Done + Approve: status barang berubah -> RILIS/PARTIAL ikut menyesuaikan.
+  const currentFinal = String(existing.statusAkhir ?? "");
+  const reconciled = ["RILIS SPH", "PARTIAL SPH"].includes(currentFinal) ? deriveFinalStatus(items) : currentFinal;
+  if (reconciled !== currentFinal) {
+    if (scopeGroups !== null) setPayload.statusAkhir = reconciled;
+    if (reconciled === "RILIS SPH") setPayload.sphReleasedAt = now;
+  }
+
   if (scopeGroups === null) {
     let finalStatusAkhir = computedStatus === "Done" ? statusAkhirInput : "";
     // Status akhir dari Leader (RILIS SPH, dll.) tidak dihapus oleh simpan Admin; hanya status Admin yang menggantinya.
-    const leaderStatus = String(existing.statusAkhir ?? "");
+    const leaderStatus = reconciled;
     if (!finalStatusAkhir && (QMS_FINAL_STATUSES as readonly string[]).includes(leaderStatus)) finalStatusAkhir = leaderStatus;
     const isRilisKontrak = finalStatusAkhir.toUpperCase() === "RILIS KONTRAK";
     const isTerbitBast = finalStatusAkhir.toUpperCase() === "TERBIT BAST";
