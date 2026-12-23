@@ -53,6 +53,7 @@ export function CatalogCardPicker({
   priceOf = (p) => p.hargaProduk,
   kicker = "Dari katalog",
   title = "Pilih Produk",
+  mobilePageSize = MOBILE_PAGE_SIZE,
 }: {
   onPick: (product: PickerProduct) => void;
   /** Jumlah per produk yang sudah masuk daftar. */
@@ -67,12 +68,14 @@ export function CatalogCardPicker({
   priceOf?: (product: PickerProduct) => number | undefined;
   kicker?: string;
   title?: string;
+  /** Jumlah kartu per halaman di layar sempit. */
+  mobilePageSize?: number;
 }) {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const [kategori, setKategori] = useState("");
   const [subKategori, setSubKategori] = useState("");
-  const PAGE_SIZE = useSyncExternalStore(watchMobile, () => (isMobile() ? MOBILE_PAGE_SIZE : DESKTOP_PAGE_SIZE), () => DESKTOP_PAGE_SIZE);
+  const PAGE_SIZE = useSyncExternalStore(watchMobile, () => (isMobile() ? mobilePageSize : DESKTOP_PAGE_SIZE), () => DESKTOP_PAGE_SIZE);
   const [page, setPage] = useState(1);
   const [rows, setRows] = useState<PickerProduct[]>([]);
   const [total, setTotal] = useState(0);

@@ -355,8 +355,8 @@ export function ManualProductForm({
           </DrawerFormRow>
         </>
       ) : null}
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-3">
+        <div className="min-w-0 sm:flex-1">
           <DrawerFormRow label="Harga Tayang (Rp)" htmlFor="manual-tayang" required={qms}>
             <MoneyInput
               id="manual-tayang"
@@ -373,7 +373,7 @@ export function ManualProductForm({
           ) : null}
         </div>
         {qms ? (
-          <div className="w-56 shrink-0">
+          <div className="sm:w-56 sm:shrink-0">
             <DrawerFormRow label="Diskon %" htmlFor="manual-diskon">
               <Input
                 id="manual-diskon"
