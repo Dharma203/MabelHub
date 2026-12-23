@@ -7,7 +7,7 @@ import { EmptyRow, Panel } from "@/components/ui/panel";
 import { SearchBox } from "@/components/ui/search-box";
 import { catalogThumbUrl, isPlaceholderPhoto } from "@/lib/katalog-photos";
 import { CATALOG_LAINNYA_LABEL, CATALOG_MAIN_LABEL, categoryKeyOfCatalogLabel, categoryLabel } from "@/lib/roles";
-import { subcategoriesForGroup, type SubCategoryMapping } from "@/lib/eproc-product-fields";
+import { subcategoriesForGroup, subcategoriesForMainProductGroup, type SubCategoryMapping } from "@/lib/eproc-product-fields";
 import { idr } from "@/lib/qms-tasks";
 
 export type PickerProduct = {
@@ -35,14 +35,25 @@ export function CatalogCardPicker({
   categories,
   mappings,
   penyedia,
+  fixedKategori,
+  excludeKategori,
+  priceOf = (p) => p.hargaProduk,
+  kicker = "Dari katalog",
+  title = "Pilih Produk",
 }: {
   onPick: (product: PickerProduct) => void;
   /** Jumlah per produk yang sudah masuk daftar. */
   counts: Record<string, number>;
   categories: readonly string[];
   mappings: readonly SubCategoryMapping[];
-  /** Hanya produk dari penyedia (bendera) ini; kosong = belum ada produk ditampilkan. */
-  penyedia: string;
+  /** Hanya produk dari penyedia (bendera) ini; "" = belum ada produk ditampilkan, undefined = semua. */
+  penyedia?: string;
+  /** Kunci daftar ke satu kategori katalog (filter Kategori disembunyikan), atau keluarkan satu kategori. */
+  fixedKategori?: string;
+  excludeKategori?: string;
+  priceOf?: (product: PickerProduct) => number | undefined;
+  kicker?: string;
+  title?: string;
 }) {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
@@ -63,7 +74,7 @@ export function CatalogCardPicker({
   }, [q]);
 
   useEffect(() => {
-    if (!penyedia) return;
+    if (penyedia === "") return;
     const controller = new AbortController();
     (async () => {
       setLoading(true);
@@ -71,7 +82,9 @@ export function CatalogCardPicker({
       try {
         const params = new URLSearchParams({ limit: String(PAGE_SIZE), page: String(page), search: term, sort: "nama_asc" });
         if (penyedia) params.set("penyedia", penyedia);
-        if (kategori) params.set("kategori", labelOf(kategori));
+        if (fixedKategori) params.set("kategori", fixedKategori);
+        else if (kategori) params.set("kategori", labelOf(kategori));
+        else if (excludeKategori) params.set("excludeKategori", excludeKategori);
         if (subKategori) params.set("subKategori", subKategori);
         const res = await fetch(`/api/katalog-produk?${params}`, { cache: "no-store", signal: controller.signal });
         const json = (await res.json().catch(() => ({}))) as { items?: PickerProduct[]; total?: number; error?: string };
@@ -87,29 +100,36 @@ export function CatalogCardPicker({
       }
     })();
     return () => controller.abort();
-  }, [term, page, kategori, subKategori, penyedia]);
+  }, [term, page, kategori, subKategori, penyedia, fixedKategori, excludeKategori]);
 
-  const shown = penyedia ? rows : [];
-  const subOptions = kategori ? subcategoriesForGroup(mappings, categoryKeyOfCatalogLabel(kategori) ?? kategori) : [];
-  const categoryChoices = categories.flatMap((c) =>
-    c === "MAIN_PRODUCT_DAN_LAINNYA" ? [CATALOG_MAIN_LABEL, CATALOG_LAINNYA_LABEL] : [c],
-  );
+  const waiting = penyedia === "";
+  const shown = waiting ? [] : rows;
+  const activeKategori = fixedKategori ?? kategori;
+  const groupKey = categoryKeyOfCatalogLabel(activeKategori) ?? activeKategori;
+  const subOptions = !activeKategori
+    ? []
+    : fixedKategori === CATALOG_MAIN_LABEL
+      ? subcategoriesForMainProductGroup(mappings, groupKey, "MAIN")
+      : subcategoriesForGroup(mappings, groupKey);
+  const categoryChoices = categories
+    .flatMap((c) => (c === "MAIN_PRODUCT_DAN_LAINNYA" ? [CATALOG_MAIN_LABEL, CATALOG_LAINNYA_LABEL] : [c]))
+    .filter((c) => c !== excludeKategori);
 
   return (
     <Panel
-      kicker="Dari katalog"
-      title="Pilih Produk"
+      kicker={kicker}
+      title={title}
       actions={
         <div className="table-tools catalog-picker-filters">
-          <label className="filter-field"><span>Kategori</span>
+          {!fixedKategori && <label className="filter-field"><span>Kategori</span>
             <select value={kategori} onChange={(e) => { setKategori(e.target.value); setSubKategori(""); setPage(1); }}>
               <option value="">Semua Kategori</option>
               {categoryChoices.map((c) => <option key={c} value={c}>{labelOf(c)}</option>)}
             </select>
-          </label>
+          </label>}
           <label className="filter-field"><span>Sub Kategori</span>
-            <select value={subKategori} disabled={!kategori} onChange={(e) => { setSubKategori(e.target.value); setPage(1); }}>
-              <option value="">{kategori ? "Semua Sub Kategori" : "Pilih kategori dahulu"}</option>
+            <select value={subKategori} disabled={!activeKategori} onChange={(e) => { setSubKategori(e.target.value); setPage(1); }}>
+              <option value="">{activeKategori ? "Semua Sub Kategori" : "Pilih kategori dahulu"}</option>
               {subOptions.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
@@ -119,7 +139,7 @@ export function CatalogCardPicker({
     >
       <>
         {error && <div className="error-box" role="alert" style={{ margin: 16 }}>{error}</div>}
-        {!penyedia ? (
+        {waiting ? (
           <EmptyRow text="Pilih Bendera terlebih dahulu." />
         ) : (
           !error && !loading && rows.length === 0 && <EmptyRow text="Produk tidak ditemukan." />
@@ -138,14 +158,14 @@ export function CatalogCardPicker({
                 <div className="product-card-body">
                   <small>{p.kategori ?? "-"}{p.merek && p.merek !== "Tanpa Merek" ? ` · ${p.merek}` : ""}</small>
                   <strong>{p.namaProduk ?? "-"}</strong>
-                  <span className="product-card-price">{idr(p.hargaProduk)}</span>
+                  <span className="product-card-price">{idr(priceOf(p))}</span>
                 </div>
               </button>
             );
           })}
         </div>
-        {penyedia && loading && <div className="loading">Memuat data…</div>}
-        {penyedia && !loading && rows.length < total && (
+        {!waiting && loading && <div className="loading">Memuat data…</div>}
+        {!waiting && !loading && rows.length < total && (
           <div style={{ textAlign: "center", padding: "0 20px 20px" }}>
             <button type="button" className="secondary-button" onClick={() => setPage((x) => x + 1)}>
               Muat lebih banyak ({rows.length}/{total})

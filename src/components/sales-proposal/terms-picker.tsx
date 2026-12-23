@@ -14,7 +14,7 @@ const PRESET = new Set(PRESET_ORDER);
 const OPEN_BY_DEFAULT = PROPOSAL_TERM_GROUPS.filter((g) => g.terms.some((t) => t.isDefault)).map((g) => g.category);
 
 /** `value` berisi teks T&C terpilih; yang di luar daftar baku adalah tambahan manual. */
-export function TermsPicker({ value, onChange }: { value: string[]; onChange: (terms: string[]) => void }) {
+export function TermsPicker({ value, onChange, columns = 1 }: { value: string[]; onChange: (terms: string[]) => void; columns?: 1 | 3 }) {
   const [open, setOpen] = useState<string[]>(OPEN_BY_DEFAULT);
   const selected = new Set(value.filter((t) => PRESET.has(t)));
   const custom = value.filter((t) => !PRESET.has(t));
@@ -37,7 +37,7 @@ export function TermsPicker({ value, onChange }: { value: string[]; onChange: (t
 
   return (
     <div className="flex flex-col gap-4">
-      <Accordion type="multiple" value={open} onValueChange={setOpen}>
+      <Accordion type="multiple" value={open} onValueChange={setOpen} className={columns === 3 ? "grid items-start gap-x-6 gap-y-2 md:grid-cols-3" : undefined}>
         {PROPOSAL_TERM_GROUPS.map((group) => {
           const count = group.terms.filter((t) => selected.has(t.text)).length;
           return (

@@ -246,8 +246,73 @@ export function ManualProductForm({
     setError("");
   };
 
+  const tkdnField = (
+    <DrawerFormRow label="TKDN+BMP (Opsional)" htmlFor="manual-tkdn">
+      <Input
+        id="manual-tkdn"
+        placeholder="Contoh: 40.50%"
+        value={fields.tkdn}
+        onChange={(e) => setFields((f) => ({ ...f, tkdn: e.target.value }))}
+        className="rounded-xl"
+      />
+    </DrawerFormRow>
+  );
+
+  const imageField = (
+    <div className={qms ? undefined : "sm:col-span-2"}>
+      <DrawerFormRow
+        label="Gambar Produk (Opsional)"
+        htmlFor="manual-gambar"
+        error={imageError || undefined}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          {image ? (
+            <>
+              <ProductPhotoThumb
+                full={image.url}
+                thumb={attachmentThumbUrl(image.url)}
+                alt="Pratinjau gambar produk"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Hapus gambar produk"
+                title="Hapus gambar"
+                onClick={() => setImage(null)}
+              >
+                <X className="size-4" aria-hidden />
+              </Button>
+            </>
+          ) : null}
+          <Button asChild variant="outline" className={qms ? "flex-1 focus-within:ring-2 focus-within:ring-ring rounded-xl" : "focus-within:ring-2 focus-within:ring-ring rounded-xl"} aria-disabled={uploading}>
+            <label>
+              {uploading ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <ImagePlus className="size-4" aria-hidden />
+              )}
+              {uploading ? "Mengunggah..." : image ? "Ganti Gambar" : "Pilih Gambar"}
+              <input
+                id="manual-gambar"
+                disabled={uploading}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(e) => {
+                  void pickImage(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </Button>
+        </div>
+      </DrawerFormRow>
+    </div>
+  );
+
   return (
-    <div className={qms ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-4 sm:grid-cols-2"}>
+    <div className={qms ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]" : "grid gap-4 sm:grid-cols-2"}>
       <div className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
         <DrawerFormRow label="Merek / Nama Produk" htmlFor="manual-nama" required>
           <Input
@@ -308,7 +373,7 @@ export function ManualProductForm({
           ) : null}
         </div>
         {qms ? (
-          <div className="w-24 shrink-0">
+          <div className="w-56 shrink-0">
             <DrawerFormRow label="Diskon %" htmlFor="manual-diskon">
               <Input
                 id="manual-diskon"
@@ -341,15 +406,7 @@ export function ManualProductForm({
           />
         </DrawerFormRow>
       </div>
-      <DrawerFormRow label="TKDN+BMP (Opsional)" htmlFor="manual-tkdn">
-        <Input
-          id="manual-tkdn"
-          placeholder="Contoh: 40.50%"
-          value={fields.tkdn}
-          onChange={(e) => setFields((f) => ({ ...f, tkdn: e.target.value }))}
-          className="rounded-xl"
-        />
-      </DrawerFormRow>
+      {qms ? null : tkdnField}
       <DrawerFormRow label={qms ? "Link Produk Tayang (Opsional)" : "Link Produk (Opsional)"} htmlFor="manual-link">
         <Input
           id="manual-link"
@@ -372,56 +429,15 @@ export function ManualProductForm({
           />
         </DrawerFormRow>
       ) : null}
-      <div className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
-        <DrawerFormRow
-          label="Gambar Produk (Opsional)"
-          htmlFor="manual-gambar"
-          error={imageError || undefined}
-        >
-          <div className="flex items-center gap-3">
-            {image ? (
-              <>
-                <ProductPhotoThumb
-                  full={image.url}
-                  thumb={attachmentThumbUrl(image.url)}
-                  alt="Pratinjau gambar produk"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Hapus gambar produk"
-                  title="Hapus gambar"
-                  onClick={() => setImage(null)}
-                >
-                  <X className="size-4" aria-hidden />
-                </Button>
-              </>
-            ) : null}
-            <Button asChild variant="outline" className="focus-within:ring-2 focus-within:ring-ring rounded-xl" aria-disabled={uploading}>
-              <label>
-                {uploading ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden />
-                ) : (
-                  <ImagePlus className="size-4" aria-hidden />
-                )}
-                {uploading ? "Mengunggah..." : image ? "Ganti Gambar" : "Pilih Gambar"}
-                <input
-                  id="manual-gambar"
-                  disabled={uploading}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="sr-only"
-                  onChange={(e) => {
-                    void pickImage(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-            </Button>
-          </div>
-        </DrawerFormRow>
-      </div>
+      {qms ? (
+        // TKDN berbagi kolom ketiga dengan Gambar, sejajar dengan Harga Tayang dan Diskon.
+        <div className="flex flex-col gap-4 lg:flex-row lg:gap-3">
+          <div className="min-w-0 flex-1">{tkdnField}</div>
+          <div className="lg:w-56 lg:shrink-0">{imageField}</div>
+        </div>
+      ) : (
+        imageField
+      )}
       {error ? <ErrorNotice message={error} className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"} /> : null}
       <Button type="button" variant="outline" onClick={submit} disabled={uploading} className={qms ? "rounded-xl sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
         <Plus className="size-4" aria-hidden />

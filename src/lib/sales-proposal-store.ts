@@ -9,6 +9,7 @@ import { canViewRequest, ownerFilter } from "@/lib/eproc-access";
 import { QUOTATION_COMPANIES, formatLetterNumber } from "@/lib/quotation";
 import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
 import type { PhotoKeys } from "@/lib/eproc-photos";
+import { parseSalesSegments } from "@/lib/sales-segment";
 import { findProposalPhotoKey, resolveProposalPhotos, withCatalogPhotos } from "@/lib/sales-proposal-photos";
 import {
   PROPOSAL_SEGMENTS,
@@ -33,7 +34,7 @@ const REQUEST_COUNTER = "sls_request";
 
 type Session = { userId: string; role: string; username: string; fullName: string };
 
-type UserLite = { userId: string; fullName: string; username: string; role: string; salesCode: string };
+type UserLite = { userId: string; fullName: string; username: string; role: string; salesCode: string; roleSegmen: string[] };
 
 type RequestDoc = {
   requestId: string;
@@ -50,7 +51,7 @@ type RequestDoc = {
   usulanSales?: SalesProposal;
 };
 
-export type SalesOption = { userId: string; fullName: string; salesCode: string; role: string };
+export type SalesOption = { userId: string; fullName: string; salesCode: string; role: string; roleSegmen: string[] };
 
 type Failure = { ok: false; status: number; error: string };
 const fail = (status: number, error: string): Failure => ({ ok: false, status, error });
@@ -62,10 +63,11 @@ function toUserLite(user: Record<string, unknown>): UserLite {
     username: String(user.username ?? ""),
     role: String(user.role ?? ""),
     salesCode: String(user.salesCode ?? ""),
+    roleSegmen: parseSalesSegments(user.roleSegmen),
   };
 }
 
-const USER_PROJECTION = { _id: 1, fullName: 1, username: 1, role: 1, salesCode: 1 } as const;
+const USER_PROJECTION = { _id: 1, fullName: 1, username: 1, role: 1, salesCode: 1, roleSegmen: 1 } as const;
 
 async function findUser(db: Db, userId: string): Promise<UserLite | null> {
   if (!ObjectId.isValid(userId)) return null;
@@ -89,7 +91,7 @@ export async function listSalesOptions(db: Db, session: Session): Promise<SalesO
   const users = await db.collection("users").find(filter, { projection: USER_PROJECTION }).limit(500).toArray();
   return users
     .map(toUserLite)
-    .map(({ userId, fullName, salesCode, role }) => ({ userId, fullName, salesCode, role }))
+    .map(({ userId, fullName, salesCode, role, roleSegmen }) => ({ userId, fullName, salesCode, role, roleSegmen }))
     .sort((a, b) => a.fullName.localeCompare(b.fullName, "id"));
 }
 

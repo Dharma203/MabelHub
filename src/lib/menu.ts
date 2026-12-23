@@ -391,6 +391,12 @@ export const MENU_SECTIONS: MenuSection[] = [
         roles: ['SUPERADMIN'],
       },
       {
+        label: 'Mapping Segmen Sales',
+        href: '/mapping-segmen-sales',
+        icon: 'UserCog',
+        roles: ['SUPERADMIN'],
+      },
+      {
         label: 'Settings',
         href: '/settings',
         icon: 'SlidersHorizontal',

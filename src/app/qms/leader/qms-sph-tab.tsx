@@ -360,7 +360,7 @@ export function SphTab({ request, notify, onTermsSaved, onAltShown }: { request:
         <h3 className="form-section">Term &amp; Condition</h3>
         <p className="section-note">Tertulis di surat penawaran dan tersimpan otomatis saat Preview atau Generate SPH.</p>
         <LegacyEmbed>
-          <TermsPicker value={terms} onChange={setTerms} />
+          <TermsPicker value={terms} onChange={setTerms} columns={3} />
         </LegacyEmbed>
       </div>
 
