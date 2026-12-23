@@ -24,7 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format-rupiah";
 import { isPlaceholderPhoto } from "@/lib/katalog-photos";
 import { QUOTATION_COMPANIES } from "@/lib/quotation";
-import { ROLE_LABELS, categoryLabel, isRole } from "@/lib/roles";
+import { CATALOG_MAIN_LABEL, ROLE_LABELS, categoryLabel, isRole } from "@/lib/roles";
 import {
   PRICE_MODES,
   PROPOSAL_ROLES,
@@ -92,7 +92,7 @@ const SORTS = [
 ];
 
 const AUTO_SALES = "auto";
-const MAIN_PRODUCT = categoryLabel("MAIN_PRODUCT_DAN_LAINNYA");
+const MAIN_PRODUCT = CATALOG_MAIN_LABEL;
 const YES_NO = [
   { value: "ya", label: "Ya" },
   { value: "tidak", label: "Tidak" },

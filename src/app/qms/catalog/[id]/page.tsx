@@ -1,5 +1,6 @@
 "use client";
 
+import { NoPhoto } from "@/components/ui/no-photo";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 
@@ -99,7 +100,7 @@ export default function CatalogDetailPage({ params }: { params: Promise<{ id: st
           <div>
             <div className="product-detail-img">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {photos.length ? <img src={full(photos[active] ?? photos[0])} alt={p.namaProduk ?? "Produk"} /> : <span>Tanpa foto</span>}
+              {photos.length ? <img src={full(photos[active] ?? photos[0])} alt={p.namaProduk ?? "Produk"} /> : <NoPhoto />}
             </div>
             {photos.length > 1 && (
               <div className="product-detail-thumbs">

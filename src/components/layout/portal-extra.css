@@ -311,7 +311,7 @@ body:has(.qms){
 
 /* Jarak: blok-blok di halaman tidak boleh saling menempel */
 .qms .dashboard{display:flex;flex-direction:column;gap:16px}
-.qms .dashboard .content-grid,.qms .dashboard .chart-row,.qms .dashboard .chart-stack,.qms .dashboard .chart-pair{margin-top:0}
+.qms .dashboard .content-grid,.qms .dashboard .chart-row,.qms .dashboard .chart-stack{margin-top:0}
 .qms .panel>.table-tools{padding:16px 20px;border-bottom:1px solid var(--slate-100);flex-wrap:wrap}
 .qms .panel>.table-tools .search-box{flex:1 1 220px;max-width:340px}
 .qms .panel-body{padding:20px}
@@ -494,6 +494,9 @@ body:has(.qms){
 .qms .chart-stack .bar-chart li{max-width:none}
 .qms .chart-stack .bar-chart-track{max-width:56px}
 .qms .pie-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.qms .pie-row>.panel{display:flex;flex-direction:column}
+.qms .pie-row>.panel>.panel-body{flex:1;display:flex;flex-direction:column;min-height:0}
+.qms .pie-row .bar-chart{min-height:200px}
 .qms .contents{display:contents}
 @media (max-width:1100px){.qms .pie-row{grid-template-columns:1fr}}
 
@@ -518,11 +521,6 @@ body:has(.qms){
 .qms .sph-download:hover:not(:disabled){background:#eff6ff}
 .qms .sph-download:focus-visible{outline:2px solid var(--blue-600);outline-offset:2px}
 .qms .sph-download:disabled{opacity:.6;cursor:wait}
-.qms .chart-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;align-items:stretch}
-.qms .chart-pair>.panel{display:flex;flex-direction:column}
-.qms .chart-pair .pie-chart{flex-direction:row;align-items:center;gap:24px}
-.qms .chart-pair .pie-chart-legend{flex:1;min-width:0}
-@media (max-width:980px){.qms .chart-pair{grid-template-columns:1fr}.qms .chart-pair .pie-chart{flex-direction:column;align-items:stretch}}
 /* Tabel dengan baris yang bisa di-expand dibuat ringkas agar muat tanpa scroll horizontal. */
 .qms table.expandable{min-width:0}
 .qms table.expandable table{min-width:0}
@@ -544,3 +542,12 @@ body:has(.qms){
 .qms .notif-main{flex:1;min-width:0;display:flex;align-items:flex-start;gap:12px;padding:14px 12px 14px 20px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .qms .notif-main:focus-visible{outline:2px solid var(--blue-600);outline-offset:-2px}
 .qms .notif-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:10px;padding:14px 20px}
+.qms button.product-card{padding:0;font:inherit;text-align:left;cursor:pointer}
+.qms button.product-card:focus-visible{outline:2px solid var(--blue-600);outline-offset:2px}
+.qms .catalog-picker-filters .filter-field{flex:none;width:200px}
+.qms .catalog-picker-filters .filter-field select{width:100%;min-width:0;text-overflow:ellipsis}
+.qms .panel-header:has(.catalog-picker-filters){flex-wrap:wrap}
+.qms .catalog-picker-filters{flex:none;margin-left:auto;justify-content:flex-end}
+.qms .catalog-picker-filters .filter-field:last-child{width:240px}
+.qms .catalog-picker-filters .search-box{width:100%;max-width:none}
+@media (max-width:720px){.qms .catalog-picker-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin-left:0}.qms .catalog-picker-filters .filter-field,.qms .catalog-picker-filters .filter-field:last-child{width:auto;min-width:0}.qms .catalog-picker-filters .filter-field:last-child{grid-column:1/-1}}

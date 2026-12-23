@@ -136,6 +136,19 @@ describe("GET /api/katalog-produk/photo", () => {
     expect(thumb.headers.get("Location")).toBe(`https://s3.example/${KEYS.thumbKey}?sig=1`);
   });
 
+  it("proxy=1 mengembalikan bytes gambar lewat server, bukan redirect", async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn(async () => new Response("img", { headers: { "content-type": "image/webp" } })) as typeof fetch;
+    try {
+      const res = await get(`key=${encodeURIComponent(KEYS.fotoKey)}&size=full&proxy=1`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("image/webp");
+      expect(await res.text()).toBe("img");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   it("404 untuk key yang bukan milik produk", async () => {
     expect((await get("key=e-procurement/2026/12/lain.webp&size=full")).status).toBe(404);
     expect(getSignedUrl).not.toHaveBeenCalled();

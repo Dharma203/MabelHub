@@ -12,6 +12,7 @@ export async function GET(req: Request) {
     const search = searchParams.get("search") || "";
     const kategori = searchParams.get("kategori") || "";
     const merek = searchParams.get("merek") || "";
+    const subKategori = searchParams.get("subKategori") || "";
     const jenisProduk = searchParams.get("jenisProduk") || "";
     const labelProduk = searchParams.get("labelProduk") || "";
     const jenisPenyedia = searchParams.get("jenisPenyedia") || "";
@@ -91,6 +92,10 @@ export async function GET(req: Request) {
 
     if (minTkdn > 0) {
       query.tkdnBmp = { $gte: minTkdn };
+    }
+
+    if (subKategori && subKategori !== "all") {
+      query.subKategori = { $regex: `^${escapeRegex(subKategori.trim())}$`, $options: "i" };
     }
 
     if (minHarga > 0 || maxHarga > 0) {
