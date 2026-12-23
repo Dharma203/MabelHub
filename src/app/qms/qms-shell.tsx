@@ -92,7 +92,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const name = user?.fullName ?? "Pengguna";
 
   return (
-    <PortalScope>
+    <PortalScope className="qms-compact">
       <div className="app-shell">
         <aside className="sidebar" id="sidebar" style={open ? { transform: "translateX(0)" } : undefined}>
           <div className="brand">

@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useState } from "react";
 
+import { pageItems } from "@/lib/pagination";
+
 import { EmptyRow } from "./panel";
 
 export const PAGE_SIZES = [10, 25, 50];
@@ -39,8 +41,6 @@ export function Pager({
   if (total === 0) return null;
   const from = pageSize ? (page - 1) * pageSize + 1 : null;
   const to = pageSize ? Math.min(total, page * pageSize) : null;
-  const nums: number[] = [];
-  for (let i = Math.max(1, page - 2); i <= Math.min(totalPages, page + 2); i++) nums.push(i);
   return (
     <div className="table-footer">
       <span>
@@ -56,9 +56,13 @@ export function Pager({
       </span>
       <div className="pagination">
         <button type="button" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
-        {nums.map((n) => (
-          <button key={n} type="button" className={n === page ? "active" : ""} aria-current={n === page ? "page" : undefined} onClick={() => setPage(n)}>{n}</button>
-        ))}
+        {pageItems(page, totalPages).map((n, i) =>
+          n === "gap" ? (
+            <span key={`gap-${i}`} className="page-gap" aria-hidden="true">…</span>
+          ) : (
+            <button key={n} type="button" className={n === page ? "page-num active" : "page-num"} aria-label={`Halaman ${n}`} aria-current={n === page ? "page" : undefined} onClick={() => setPage(n)}>{n}</button>
+          ),
+        )}
         <button type="button" aria-label="Halaman berikutnya" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>›</button>
       </div>
     </div>

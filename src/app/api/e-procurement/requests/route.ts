@@ -24,6 +24,7 @@ import { formatRequestId } from "@/lib/request-id";
 import { notifyNewRequest } from "@/lib/eproc-email";
 import { APPROVAL_ROLES } from "@/lib/approval-edit";
 import { can } from "@/lib/permissions";
+import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 
 const NO_STORE = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -273,12 +274,18 @@ export async function GET(req: Request) {
       FACET_FIELDS.map((field) => col.distinct(field, facetBase)),
     );
 
+    // Penanda SPH sudah digenerate (nomor surat terbit) untuk tombol unduh di daftar.
+    const issuedIds = new Set<string>(
+      await db.collection(QUOTATION_COLLECTION).distinct("requestId", { requestId: { $in: items.map((d) => String(d.requestId)) } }),
+    );
+
     return NextResponse.json(
       {
         data: await Promise.all(
           items.map(async (doc) => {
             const viewGroups = visibleGroups(scope, doc, now);
-            return withViewerClaims(await scopeItems(db, doc, viewGroups), { ...viewer, viewGroups });
+            const scoped = withViewerClaims(await scopeItems(db, doc, viewGroups), { ...viewer, viewGroups });
+            return { ...scoped, sphGenerated: issuedIds.has(String(doc.requestId)) };
           }),
         ),
         pagination: {

@@ -17,7 +17,7 @@ Baca bagian **Alur Pengerjaan** sebelum mulai, dan **Standarisasi Kode** sebelum
 
 - **Stack**: Next.js 16 (App Router, `next dev --webpack`), React 19, TypeScript `strict`, lint `eslint` (flat config), test `jest` + Testing Library.
 - **Basis data**: MongoDB lewat driver `mongodb` (akses langsung via `clientPromise`) — lihat `src/lib/mongodb.ts`. Ada juga `mongoose`/`@prisma/client` di dependensi, tapi modul baru mengikuti pola driver langsung.
-- **Styling**: Tailwind CSS v4 + komponen shadcn/ui di `src/components/ui`.
+- **Styling**: komponen portal sendiri di `src/components/ui` + `src/components/layout` (gaya `.qms` di `portal-base.css`/`portal-extra.css`). Tailwind v4 hanya untuk halaman lama.
 - **Bahasa**: UI dan pesan error berbahasa Indonesia; nama variabel/fungsi/tipe berbahasa Inggris.
 - **Alias import**: `@/*` → `src/*` (lihat `tsconfig.json`).
 
@@ -25,7 +25,7 @@ Baca bagian **Alur Pengerjaan** sebelum mulai, dan **Standarisasi Kode** sebelum
 
 ```
 src/app/            Halaman (App Router) + API route (src/app/api/**/route.ts)
-src/components/     Komponen UI; src/components/ui + layout = komponen global portal (utama) dan primitif shadcn
+src/components/     Komponen UI; src/components/ui + layout = komponen global portal (standar wajib)
 src/lib/            Logika domain murni + helper (banyak file *.test.ts berdampingan)
 src/hooks/          Custom React hook
 src/utils/          Utilitas lintas modul
@@ -78,7 +78,7 @@ docs/               Dokumen kontrak & roadmap
 
 ### UI (React / Next)
 - Halaman interaktif: `"use client"` di baris pertama; data sesi lewat `useSession()` dari `@/components/session/SessionProvider`.
-- **Utamakan komponen global portal** untuk semua UI baru, di modul/portal mana pun. Urutan mencari: (1) komponen portal di `src/components/ui` dan `src/components/layout` (tabel di bawah), (2) primitif shadcn lain di `src/components/ui`, (3) `src/components/data-grid`, `metronic`, `reui` hanya bila komponen portal tidak mencakup kebutuhannya atau halaman yang diubah sudah memakainya. Komponen custom hanya boleh bila prompt/tugas secara khusus memintanya; bila tidak ada yang cocok, tanyakan dulu.
+- **Standar frontend ini WAJIB** untuk semua UI baru dan perubahan UI. **Pakai komponen global portal** (`src/components/ui`, `src/components/layout`; tabel di bawah). Jangan memakai shadcn/Metronic/ReUI atau komponen custom untuk UI baru; bila tidak ada komponen portal yang cocok, tanyakan dulu atau tambahkan komponen global baru (lihat "Menambah komponen global").
 - **Komponen portal** diimpor per file (`@/components/ui/<nama>`), dan gayanya di-scope ke kelas `.qms`. Halaman di luar shell QMS harus dibungkus `PortalScope` (`@/components/layout/portal-scope`, sekaligus memuat CSS-nya); shell QMS sudah melakukannya sendiri.
 
   | Kebutuhan | Komponen (file) |
@@ -96,8 +96,11 @@ docs/               Dokumen kontrak & roadmap
   | Membungkus halaman Tailwind/shadcn lama di dalam portal | `LegacyEmbed` (`ui/legacy-embed`) |
 
 - **Menambah komponen global**: komponen UI yang bisa dipakai lintas modul ditaruh di `src/components/ui/` (atau `layout/` bila berupa kerangka halaman), satu file per komponen, bukan di `src/app/<modul>/`. Isinya presentasional murni: data & aksi lewat props, tanpa mengimpor context/hook domain. Gaya tambahan masuk ke `layout/portal-base.css`/`portal-extra.css` dengan awalan `.qms`. Komponen terikat domain (mis. `TaskTable`, `PortalDashboard`) tetap di `src/app/qms/` dan menyusun komponen global.
-- Halaman lama (mis. `src/app/supplier/page.tsx`) memakai `PageHeader`, `ContentCard`, `DrawerSection`, `DrawerFormRow`, `Drawer`, dan `components/data-grid`. Pertahankan pola itu saat memperbaiki halaman tersebut; jangan mencampur dua gaya dalam satu halaman.
-
+- **Tata letak dashboard/halaman QMS (wajib sejajar)**:
+  - Jarak antar kartu/blok selalu 16px, dari `gap` kontainer (`.dashboard` = flex kolom gap 16, `.content-grid`/`.chart-row`/`.pie-row` gap 16). Jangan menambah `margin-top` pada blok di dalam `.dashboard`.
+  - Baris multi-kolom memakai grid 6 kolom (`content-grid six`): 2 kolom (mis. 3 kartu sama lebar) atau 4 + 2 supaya tepi kartu antar baris lurus. `pie-row` (3 kartu), `figure-band` (3 angka), dan `content-grid six` memakai kolom + gap yang sama.
+  - Padding isi kartu/sel tabel 20px (judul panel, `panel-body`, sel pertama/terakhir tabel) supaya teks sejajar dengan judul di atasnya. Kartu sebaris sama tinggi (`align-items:stretch`), kosong tidak masalah.
+  - Tabel peran QMS (`qms-compact`) harus muat di layar laptop tanpa scroll horizontal; scroll hanya muncul di layar lebih kecil bila memang tidak muat.
 - **Ukuran seragam**: pakai ukuran bawaan (tinggi 36px). Jangan memberi `size="lg"`/`variant="lg"` atau menimpa tinggi, radius, dan font kontrol lewat `className`. Ikon di tombol `size-4`.
 - Gabungkan class dengan `cn` dari `@/lib/utils`. Tema terang saja (tanpa varian `dark:`).
 - State loading/error/kosong wajib ditangani (halaman portal: `AsyncState`, `ErrorBox`, `EmptyRow`; halaman lama: `Loader2`, `ErrorNotice`, `EmptyState`).

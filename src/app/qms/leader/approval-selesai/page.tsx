@@ -9,6 +9,7 @@ export default function LeaderApprovalSelesaiPage() {
     <RequestListPanel
       tipe="request"
       approvalColumns
+      sphDownload
       kicker="Approval"
       title="Completed Approval"
       detailBase="/qms/leader/approval-request"

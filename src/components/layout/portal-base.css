@@ -831,6 +831,6 @@
 .qms .table-footer{
     gap: 12px;
   }
-.qms .pagination button:nth-child(3), .qms .pagination button:nth-child(4){
+.qms .pagination .page-num:not(.active), .qms .pagination .page-gap{
     display: none;
   }}

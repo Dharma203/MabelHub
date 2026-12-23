@@ -144,6 +144,15 @@ describe("status approval barang", () => {
     expect(saved().items[0]).toMatchObject({ statusApprovalItem: "Revisi", feedbackLeader: "Ganti merek" });
   });
 
+  it("keluar dari Revisi mengembalikan status barang ke Done", async () => {
+    as("LEADER_SPECIALIST", "lead");
+    two();
+    await approve("a", "Revisi", { feedbackLeader: "Ganti merek" });
+    expect(saved().items[0].statusBarangAdmin).toBe("Revisi");
+    expect((await approve("a", "Approve", { feedbackLeader: "Ganti merek" })).status).toBe(200);
+    expect(saved().items[0]).toMatchObject({ statusApprovalItem: "Approve", statusBarangAdmin: "Done" });
+  });
+
   it("status akhir otomatis mengikuti status approval semua barang", async () => {
     as("LEADER_SPECIALIST", "lead");
     two();
@@ -157,4 +166,14 @@ describe("status approval barang", () => {
     await approve("a", "Hold");
     expect(saved().statusAkhir).toBe("HOLD");
   });
+});
+
+it("Leader Specialist bisa mengoreksi data Admin Spesialisasi", async () => {
+  as("LEADER_SPECIALIST", "lead");
+  const res = await patch({
+    item: { ...item, merekAdmin: " Axioo ", spesifikasiAdmin: "RAM 16", linkInaprocAdmin: "https://a.id", linkEcomAdmin: "https://b.id", hargaTayangAdmin: 2500 },
+  });
+  expect(res.status).toBe(200);
+  expect(saved().items[0]).toMatchObject({ merekAdmin: "Axioo", spesifikasiAdmin: "RAM 16", linkInaprocAdmin: "https://a.id", linkEcomAdmin: "https://b.id", hargaTayangAdmin: 2500 });
+  expect((await patch({ item: { ...item, linkEcomAdmin: "bukan-url" } })).status).toBe(400);
 });

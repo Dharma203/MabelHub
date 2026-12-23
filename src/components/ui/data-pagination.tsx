@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { getPageWindow, pageRange } from "@/lib/pagination";
+import { pageItems, pageRange } from "@/lib/pagination";
 
 const DEFAULT_PAGE_SIZES = [10, 25, 50, 100] as const;
 
@@ -53,7 +53,7 @@ export function DataPagination({
   className,
 }: DataPaginationProps) {
   const { from, to } = pageRange(page, pageSize, total);
-  const windowPages = getPageWindow(page, totalPages, 5);
+  const items = pageItems(page, totalPages);
 
   return (
     <div
@@ -106,20 +106,24 @@ export function DataPagination({
           <ChevronLeft className="h-4 w-4" aria-hidden />
         </PageButton>
 
-        {windowPages.map((value) => (
-          <Button
-            key={value}
-            type="button"
-            size="sm"
-            variant={value === page ? "primary" : "outline"}
-            onClick={() => onPageChange(value)}
-            aria-label={`Halaman ${value}`}
-            aria-current={value === page ? "page" : undefined}
-            className="h-8 min-w-8 rounded-md px-2 text-xs font-bold tabular-nums"
-          >
-            {value}
-          </Button>
-        ))}
+        {items.map((value, i) =>
+          value === "gap" ? (
+            <span key={`gap-${i}`} className="min-w-6 text-center text-xs text-slate-400" aria-hidden>…</span>
+          ) : (
+            <Button
+              key={value}
+              type="button"
+              size="sm"
+              variant={value === page ? "primary" : "outline"}
+              onClick={() => onPageChange(value)}
+              aria-label={`Halaman ${value}`}
+              aria-current={value === page ? "page" : undefined}
+              className="h-8 min-w-8 rounded-md px-2 text-xs font-bold tabular-nums"
+            >
+              {value}
+            </Button>
+          ),
+        )}
 
         <PageButton
           label="Halaman berikutnya"

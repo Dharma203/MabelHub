@@ -9,6 +9,7 @@ export default function LeaderApprovalPartialPage() {
     <RequestListPanel
       tipe="request"
       approvalColumns
+      sphDownload
       kicker="Approval"
       title="Partial Approval"
       detailBase="/qms/leader/approval-request"

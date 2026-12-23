@@ -188,7 +188,7 @@ function AltVendorList({ keyId, alts, onChange, company, vendors, required, vend
   );
 }
 
-type Field = "spesifikasi" | "hargaTayang" | "perusahaanAdminItem" | "vendorAdminItem" | "realisasiPengajuan" | "hargaPenawaran" | "linkInaproc" | "linkEcom" | "tayangInaprocAdmin" | "catatanAdminItem" | "paguPerItem" | "statusBarangAdmin" | "statusApprovalItem" | "feedbackLeader" | "hargaTayangAdmin" | "linkInaprocAdmin" | "linkEcomAdmin" | "spesifikasiAdmin";
+type Field = "spesifikasi" | "hargaTayang" | "perusahaanAdminItem" | "vendorAdminItem" | "realisasiPengajuan" | "hargaPenawaran" | "linkInaproc" | "linkEcom" | "tayangInaprocAdmin" | "catatanAdminItem" | "paguPerItem" | "statusBarangAdmin" | "statusApprovalItem" | "feedbackLeader" | "hargaTayangAdmin" | "linkInaprocAdmin" | "linkEcomAdmin" | "spesifikasiAdmin" | "merekAdmin";
 
 /**
  * Tabel Product Details + form accordion per barang, dipakai Admin Spesialisasi dan Leader
@@ -260,7 +260,7 @@ export function ProductDetailsTable({
   setProducts?: (id: string, products: AltProduct[]) => void;
   /** Simpan produk alternatif ke server saat tombol Simpan di popup; true bila berhasil. */
   onSaveProducts?: (id: string, products: AltProduct[]) => Promise<boolean>;
-  /** Sembunyikan data harga milik Admin Spesialisasi (Harga Tayang, Harga Vendor, kolom harga Produk Alternatif), mis. untuk Leader Sales. */
+  /** Sembunyikan harga vendor Admin Spesialisasi (section Harga Vendor, kolom Vendor/Total di ringkasan Produk Alternatif), mis. untuk Leader Sales. */
   hideVendorPrice?: boolean;
   /** Bendera dari form request Sales; tanpa ini kolom Bendera Sales memakai bendera Admin Spesialisasi. */
   salesBendera?: string;
@@ -272,18 +272,16 @@ export function ProductDetailsTable({
   const [savingProd, setSavingProd] = useState(false);
   const [prodError, setProdError] = useState("");
   const [brands, setBrands] = useState<string[]>([]);
-  const hasProducts = Boolean(getProducts);
   useEffect(() => {
-    if (!hasProducts) return;
     const c = new AbortController();
     fetch("/api/katalog-produk?limit=1", { cache: "no-store", credentials: "include", signal: c.signal })
       .then((r) => r.json().catch(() => ({})))
       .then((j: { availableBrands?: string[] }) => setBrands(j.availableBrands ?? []))
       .catch(() => null);
     return () => c.abort();
-  }, [hasProducts]);
-  const cols = (showCategory ? 10 : 9) + (showApprovalStatus ? 1 : 0);
-  const head = ["", "No.", ...(showCategory ? ["Kategori"] : []), "Sub Kategori", "Merek", "Qty", "Pagu per Item", "Total Harga Request", "Total Harga Aktual", "Status Barang", ...(showApprovalStatus ? ["Status Approval"] : [])];
+  }, []);
+  const cols = (showCategory ? 9 : 8) + (showApprovalStatus ? 1 : 0);
+  const head = ["", "No.", ...(showCategory ? ["Kategori"] : []), "Sub Kategori", "Qty", "Pagu per Item", "Total Harga Request", "Total Harga Aktual", "Status Barang", ...(showApprovalStatus ? ["Status Approval"] : [])];
   const off = (f: Field) => locked || !canEdit(f);
   return (
     <div className="table-wrap" tabIndex={0}>
@@ -309,7 +307,6 @@ export function ProductDetailsTable({
                   <td>{i + 1}</td>
                   {showCategory && <td>{it.kategori ? categoryLabel(it.kategori) : "-"}</td>}
                   <td>{it.subKategori || "-"}</td>
-                  <td>{it.merek || "-"}</td>
                   <td>{it.qty ?? "-"}</td>
                   <td>{idr(it.paguPerItem)}</td>
                   <td>{product(value(id, "paguPerItem", it.paguPerItem), it.qty)}</td>
@@ -347,6 +344,10 @@ export function ProductDetailsTable({
                       <section className="item-section">
                         <h4 className="form-section">Spesifikasi</h4>
                         <div className="form-grid">
+                        <div className="field">
+                          <label htmlFor={`mk-${id}`}>Merek</label>
+                          <input id={`mk-${id}`} disabled value={it.merek ?? ""} readOnly />
+                        </div>
                         <div className="field wide">
                           <label htmlFor={`sp-${id}`}>Spesifikasi</label>
                           <textarea id={`sp-${id}`} rows={4} disabled value={String(value(id, "spesifikasi", it.spesifikasi))} onChange={(e) => setField(id, { spesifikasi: e.target.value })} />
@@ -390,13 +391,29 @@ export function ProductDetailsTable({
                       <section className="item-section">
                         <h4 className="form-section">Spesifikasi</h4>
                         <div className="form-grid">
+                        <div className="field">
+                          <label htmlFor={`mka-${id}`}>Merek</label>
+                          <div className="rs-wrap">
+                            <SearchableSelect
+                              instanceId={`mka-${id}`}
+                              inputId={`mka-${id}`}
+                              isDisabled={off("merekAdmin")}
+                              styles={SELECT_STYLES}
+                              noOptionsMessage={() => "Merek tidak ditemukan"}
+                              value={String(value(id, "merekAdmin", it.merekAdmin))}
+                              onChange={(v) => setField(id, { merekAdmin: v })}
+                              placeholder="Pilih atau ketik merek"
+                              allowCreate
+                              options={withCurrentOption(brands, String(value(id, "merekAdmin", it.merekAdmin))).map((m) => ({ value: m, label: m }))}
+                            />
+                          </div>
+                        </div>
                         <div className="field wide">
                           <label htmlFor={`spa-${id}`}>Spesifikasi<Req /></label>
                           <textarea id={`spa-${id}`} rows={4} disabled={off("spesifikasiAdmin")} value={String(value(id, "spesifikasiAdmin", it.spesifikasiAdmin))} onChange={(e) => setField(id, { spesifikasiAdmin: e.target.value })} />
                         </div>
                         </div>
                       </section>
-{!hideVendorPrice && (
                       <section className="item-section">
                         <h4 className="form-section">Harga Tayang (Inaproc)</h4>
                         <div className="form-grid">
@@ -461,7 +478,6 @@ export function ProductDetailsTable({
                         </div>
                         </div>
                       </section>
-)}
 {!hideVendorPrice && (
                       <section className="item-section">
                         <h4 className="form-section">Harga Vendor</h4>
@@ -604,7 +620,8 @@ export function ProductDetailsTable({
                           noOptionsMessage={() => "Merek tidak ditemukan"}
                           value={p.merek ?? ""}
                           onChange={(v) => update(k, { merek: v })}
-                          placeholder="Pilih merek"
+                          placeholder="Pilih atau ketik merek"
+                          allowCreate
                           options={withCurrentOption(brands, p.merek).map((m) => ({ value: m, label: m }))}
                         />
                       </div>
@@ -625,7 +642,6 @@ export function ProductDetailsTable({
                     </div>
                   </div>
                 </section>
-{!hideVendorPrice && (
                 <section className="item-section">
                   <h4 className="form-section">Harga Tayang (Inaproc)</h4>
                   <div className="form-grid">
@@ -691,7 +707,6 @@ export function ProductDetailsTable({
                     </div>
                   </div>
                 </section>
-)}
 {!hideVendorPrice && (
                 <section className="item-section">
                   <h4 className="form-section">Harga Vendor</h4>
@@ -776,12 +791,12 @@ export function ProductDetailsTable({
                         </div>
                         </div>
                       </section>
-                      {(canEdit("feedbackLeader") || it.feedbackLeader) && (
+                      {value(id, "statusApprovalItem", it.statusApprovalItem ?? "") === "Revisi" && (canEdit("feedbackLeader") || it.feedbackLeader) && (
                         <section className="item-section">
                           <h4 className="form-section">Feedback</h4>
                           <div className="form-grid">
                             <div className="field wide">
-                              <label htmlFor={`fb-${id}`}>Feedback Leader{value(id, "statusApprovalItem", it.statusApprovalItem) === "Revisi" && <Req />}</label>
+                              <label htmlFor={`fb-${id}`}>Feedback ke Admin Spesialis{value(id, "statusApprovalItem", it.statusApprovalItem) === "Revisi" && <Req />}</label>
                               <textarea
                                 id={`fb-${id}`}
                                 rows={3}

@@ -7,6 +7,7 @@ import { AsyncState } from "@/components/ui/async-state";
 import { DataTable } from "@/components/ui/data-table";
 import { SearchBox } from "@/components/ui/search-box";
 import { ToneBadge, type BadgeTone } from "@/components/ui/tone-badge";
+import { ClipText } from "@/components/ui/clip-text";
 import { fmtDate } from "@/lib/format-date";
 import { approvalSummary, slaRemaining, type QmsTask, type TaskStatus } from "@/lib/qms-tasks";
 
@@ -39,11 +40,17 @@ export function ItemDoneBar({ items }: { items: { statusBarangAdmin?: string }[]
 
 const APPROVAL_TONE: Record<string, BadgeTone> = { Approve: "completed", Revisi: "progress", Hold: "pending", Cancel: "cancelled" };
 
-/** Status approval Leader untuk satu task: lencana bila seragam, teks ringkas bila beragam. */
+/** Status approval Leader untuk satu task: satu lencana per status (dengan jumlah bila beragam). */
 export function ApprovalBadge({ items }: { items: ReadonlyArray<{ statusApprovalItem?: string }> }) {
   const text = approvalSummary(items);
-  const tone = APPROVAL_TONE[text];
-  return tone ? <ToneBadge tone={tone}>{text}</ToneBadge> : <>{text}</>;
+  if (text === "-") return <>-</>;
+  return (
+    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 4 }}>
+      {text.split(" · ").map((part) => (
+        <ToneBadge key={part} tone={APPROVAL_TONE[part.replace(/ \(\d+\)$/, "")] ?? "todo"}>{part}</ToneBadge>
+      ))}
+    </span>
+  );
 }
 
 export function StatusPill({ status }: { status: TaskStatus }) {
@@ -107,8 +114,8 @@ export function TaskTable({
     switch (c) {
       case "request":
         return onRowClick ? <span className="mono">{t.requestNumber}</span> : <Link className="mono" href={taskHref(t)}>{t.requestNumber}</Link>;
-      case "customer": return t.customer;
-      case "requestor": return t.requestor;
+      case "customer": return <ClipText>{t.customer}</ClipText>;
+      case "requestor": return <ClipText>{t.requestor}</ClipText>;
       case "category": return t.categoryLabel;
       case "items": return `${t.totalItems} item · ${t.totalQty} unit`;
       case "progress": return <ItemDoneBar items={t.items} />;
