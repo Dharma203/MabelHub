@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { ClipText } from "@/components/ui/clip-text";
 import { fmtDate } from "@/lib/format-date";
 import { isPendingTask, pendingReasonOf } from "@/lib/qms-tasks";
 
@@ -33,7 +34,7 @@ export default function PendingPage() {
           head={["Request Number", "Customer", "Product Category", "Pending Reason", "Pending With", "Last Update", "Approval Status", "Status"]}
           row={(t) => [
             <Link key="r" className="mono" href={taskHref(t)}>{t.requestNumber}</Link>,
-            t.customer,
+            <ClipText key="customer">{t.customer}</ClipText>,
             t.categoryLabel,
             pendingReasonOf(t.items),
             t.requestor,

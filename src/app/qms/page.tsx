@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { useSession } from "@/components/session/SessionProvider";
+import { ClipText } from "@/components/ui/clip-text";
 import { portalOf } from "@/lib/qms-access";
 
 import { LeaderDashboard } from "./qms-leader-dashboard";
@@ -63,7 +64,6 @@ function SalesDashboard() {
           </Panel>
         </div>
         <SphChart />
-        <div style={{ marginTop: 16 }}>
         <Panel kicker="Terbaru" title="Request Saya" actions={<Link className="text-button" href="/qms/sales/eproc">Lihat semua</Link>}>
           {latest.length === 0 ? (
             <EmptyRow text="Belum ada data." />
@@ -75,8 +75,8 @@ function SalesDashboard() {
                   {latest.map((r) => (
                     <tr key={r.requestId}>
                       <td><Link className="mono" href={href(r.requestId)}>{r.requestId}</Link></td>
-                      <td>{r.pemohon || r.requestor || "-"}</td>
-                      <td>{r.lokasi || "-"}</td>
+                      <td><ClipText>{r.pemohon || r.requestor}</ClipText></td>
+                      <td><ClipText>{r.lokasi}</ClipText></td>
                       <td><RequestStatusPill status={r.statusUsulan} /></td>
                     </tr>
                   ))}
@@ -85,7 +85,6 @@ function SalesDashboard() {
             </div>
           )}
         </Panel>
-        </div>
       </LoadState>
     </>
   );

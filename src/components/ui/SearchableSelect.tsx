@@ -39,6 +39,7 @@ export default function SearchableSelect({
     <Component
       instanceId={rest.instanceId || reactId}
       className={`text-sm ${className}`}
+      classNamePrefix="ss"
       options={options}
       value={selectedOption}
       onChange={(selected: any) => {
@@ -62,7 +63,7 @@ export default function SearchableSelect({
           padding: 0,
           borderColor: state.isFocused ? "#bfdbfe" : "#e5e7eb", // blue-200 : gray-200
           boxShadow: state.isFocused ? "0 0 0 2px #bfdbfe" : "none", // ring-2 ring-blue-200
-          backgroundColor: state.isDisabled ? "#f8fafc" : base.backgroundColor,
+          backgroundColor: state.isDisabled ? "#f8fafc" : "#fff",
           cursor: state.isDisabled ? "not-allowed" : "default",
           opacity: state.isDisabled ? 0.75 : 1,
           "&:hover": {

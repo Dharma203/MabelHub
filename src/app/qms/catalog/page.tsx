@@ -25,7 +25,8 @@ type Product = {
   createdAt?: string;
 };
 
-const PAGE_SIZE = 20;
+// Kelipatan jumlah kolom grid (2, 3, 4, 6) supaya baris terakhir selain halaman terakhir selalu penuh.
+const PAGE_SIZE = 24;
 
 const dateId = (iso?: string) => {
   const d = iso ? new Date(iso) : null;

@@ -42,6 +42,7 @@ type Item = {
   qty?: number | string;
   paguPerItem?: number | string;
   hargaTayang?: number | string;
+  hargaTayangAdmin?: number | string;
   hargaPenawaran?: number | string;
   linkInaproc?: string;
   linkEcom?: string;
@@ -95,7 +96,7 @@ const dash = (v: unknown) => (v === undefined || v === null || v === "" ? "-" : 
 
 type EditValue = string | number | AltVendor[] | AltProduct[];
 
-const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "linkInaproc", "linkEcom", "tayangInaprocAdmin", "statusBarangAdmin", "statusApprovalItem", "feedbackLeader"];
+const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "linkInaproc", "linkEcom", "tayangInaprocAdmin", "statusBarangAdmin", "statusApprovalItem", "feedbackLeader", "spesifikasiAdmin", "merekAdmin", "linkInaprocAdmin", "linkEcomAdmin"];
 
 const withoutKey = <T,>(o: Record<string, T>, k: string) => Object.fromEntries(Object.entries(o).filter(([key]) => key !== k));
 
@@ -310,6 +311,7 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
             hargaTayang: num("hargaTayang"),
             realisasiPengajuan: num("realisasiPengajuan"),
             hargaPenawaran: num("hargaPenawaran"),
+            hargaTayangAdmin: num("hargaTayangAdmin"),
             catatanAdminItem: String(e.catatanAdminItem ?? it.catatanAdminItem ?? ""),
             ...Object.fromEntries(TEXT_FIELDS.filter((f) => e[f] !== undefined).map((f) => [f, String(e[f])])),
             ...(e.vendorAlternatif !== undefined && { vendorAlternatif: e.vendorAlternatif }),
@@ -517,6 +519,13 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
         </div>
       )}
 
+      {tab === "Product Details" && viewOnly && !proposalOnly && (
+        <div className="panel-body">
+          <p className="figure-label" style={{ margin: 0 }}>Status Akhir</p>
+          <strong style={{ fontSize: 16 }}>{savedFinal || "Belum ditentukan"}</strong>
+        </div>
+      )}
+
       {tab === "Product Details" && (
         <ProductDetailsTable
           items={groups.flatMap((g) => g.items) as QmsRequestItem[]}
@@ -534,11 +543,16 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
           onSaveProducts={saveProducts}
           hideVendorPrice={isLeaderSalesPortal(user?.role)}
           setField={(id, patch) => setEdits((e) => ({ ...e, [id]: { ...e[id], ...patch } }))}
-          canEdit={(f) => !viewOnly && f !== "paguPerItem" && f !== "hargaTayangAdmin" && f !== "linkInaprocAdmin" && f !== "linkEcomAdmin" && f !== "spesifikasiAdmin" && (f !== "feedbackLeader" || user?.role === "LEADER_SPECIALIST")}
+          canEdit={(f) => !viewOnly && f !== "paguPerItem" && (f !== "feedbackLeader" || user?.role === "LEADER_SPECIALIST")}
           showApprovalStatus
           onApprovalStatus={viewOnly ? undefined : (id, st) => {
             // Disimpan lewat tombol Simpan di form barang, seperti Status Barang.
-            setEdits((e) => ({ ...e, [id]: { ...e[id], statusApprovalItem: st, ...(st === "Revisi" ? { statusBarangAdmin: "Revisi" } : {}) } }));
+            setEdits((e) => {
+              const now = String(e[id]?.statusBarangAdmin ?? items.find((x) => x.id === id)?.statusBarangAdmin ?? "");
+              // Keluar dari Revisi: status barang yang ikut Revisi dikembalikan ke Done.
+              const barang = st === "Revisi" ? "Revisi" : now === "Revisi" ? "Done" : undefined;
+              return { ...e, [id]: { ...e[id], statusApprovalItem: st, ...(barang && { statusBarangAdmin: barang }) } };
+            });
             setOpenItem(id);
           }}
           onStatus={(id, st) => {

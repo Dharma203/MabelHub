@@ -11,6 +11,8 @@
 .qms .stats-grid.six .stat-card{min-height:96px;padding:14px;gap:10px}
 .qms .stats-grid.six .stat-icon{width:40px;height:40px}
 .qms .stats-grid.six .stat-card strong{font-size:22px}
+/* Sejajar kolom kartu KPI: 4 kolom (Masuk–Done) dan 2 kolom (Cancel–Penyelesaian). */
+@media (min-width:1101px){.qms .content-grid.six{grid-template-columns:repeat(6,minmax(0,1fr))}.qms .content-grid.six>:first-child{grid-column:span 4}.qms .content-grid.six>:last-child{grid-column:span 2}}
 .qms .stat-icon.slate{color:#475569;background:#eef2f6}
 .qms .stat-icon.indigo{color:#4338ca;background:#eef0fd}
 .qms .badge{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:700;white-space:nowrap}
@@ -260,6 +262,8 @@ body:has(.qms){
 /* Kontrol: tinggi 38px dan sudut 7px seperti kontrol QMS */
 .qms .legacy-embed .h-9,.qms .legacy-embed .h-10,.qms .legacy-embed .h-12{height:38px}
 .qms .legacy-embed .h-14{height:42px}
+/* react-select (SearchableSelect) memakai 3rem inline; samakan dengan input h-12 di atas. */
+.qms .legacy-embed .ss__control{height:38px;min-height:38px}
 .qms .legacy-embed .rounded-full.h-14,.qms .legacy-embed .rounded-lg.h-10{border-radius:7px}
 .qms .legacy-embed input,.qms .legacy-embed select,.qms .legacy-embed textarea{font-size:12px}
 .qms .legacy-embed input:focus-visible,.qms .legacy-embed textarea:focus-visible,.qms .legacy-embed select:focus-visible{border-color:var(--blue-600)}
@@ -307,7 +311,7 @@ body:has(.qms){
 
 /* Jarak: blok-blok di halaman tidak boleh saling menempel */
 .qms .dashboard{display:flex;flex-direction:column;gap:16px}
-.qms .dashboard .content-grid{margin-top:0}
+.qms .dashboard .content-grid,.qms .dashboard .chart-row,.qms .dashboard .chart-stack,.qms .dashboard .chart-pair{margin-top:0}
 .qms .panel>.table-tools{padding:16px 20px;border-bottom:1px solid var(--slate-100);flex-wrap:wrap}
 .qms .panel>.table-tools .search-box{flex:1 1 220px;max-width:340px}
 .qms .panel-body{padding:20px}
@@ -321,9 +325,9 @@ body:has(.qms){
 .qms .panel-header{gap:16px}
 
 /* Dashboard Leader */
-.qms .figure-band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.qms .figure{display:grid;gap:4px;align-content:start;padding:20px 24px;border-left:1px solid var(--slate-100)}
-.qms .figure:first-child{border-left:0}
+.qms .figure-band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px}
+.qms .figure{display:grid;gap:4px;align-content:start;padding:20px;border-left:1px solid var(--slate-100)}
+.qms .figure:first-child{border-left-color:transparent}
 .qms .figure-label{color:var(--slate-500);font-size:12px;font-weight:600}
 .qms .figure-value{font-size:28px;line-height:1.1;font-weight:700;color:var(--navy-950);font-variant-numeric:tabular-nums}
 .qms .figure-value.alert{color:#a63d3d}
@@ -338,13 +342,13 @@ body:has(.qms){
 .qms .status-bars{display:grid;gap:10px}
 .qms .status-bars-title{margin:0;font-size:12px;font-weight:700;color:var(--navy-950)}
 .qms .status-bars-title span{color:var(--slate-400);font-weight:600}
-.qms .status-bar-row{display:grid;grid-template-columns:64px minmax(0,1fr) 28px;align-items:center;gap:12px;font-size:12px;color:var(--slate-700)}
+.qms .status-bar-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px;align-items:center;gap:12px;font-size:12px;color:var(--slate-700)}
 .qms .status-bar-row strong{text-align:right;font-variant-numeric:tabular-nums}
 .qms .status-bar-row .bar{height:6px}
 .qms .status-bar-row .bar>span{border-radius:3px}
 
 @media (max-width:720px){
-  .qms .figure-band{grid-template-columns:1fr}
+  .qms .figure-band{grid-template-columns:1fr;gap:0}
   .qms .figure{border-left:0}
   .qms .figure:nth-child(n+2){border-top:1px solid var(--slate-100)}
 }
@@ -405,7 +409,10 @@ body:has(.qms){
 .qms .field .relative.mb-2>svg{display:none}
 
 /* Katalog produk gaya e-commerce */
-.qms .product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;padding:20px}
+.qms .product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:20px}
+@media (min-width:720px){.qms .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1000px){.qms .product-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1650px){.qms .product-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .qms .product-card{display:flex;flex-direction:column;border:1px solid var(--slate-200);border-radius:10px;background:var(--surface);overflow:hidden;color:inherit;text-decoration:none;transition:box-shadow .15s,transform .15s}
 .qms .product-card:hover{box-shadow:0 8px 22px rgba(15,43,79,.12);transform:translateY(-2px)}
 .qms .product-card-img,.qms .product-detail-img{position:relative;display:grid;place-items:center;aspect-ratio:1/1;background:var(--slate-100);color:var(--slate-400);font-size:12px}
@@ -486,12 +493,24 @@ body:has(.qms){
 .qms .chart-stack{display:grid;gap:16px;margin-top:16px}
 .qms .chart-stack .bar-chart li{max-width:none}
 .qms .chart-stack .bar-chart-track{max-width:56px}
-.qms .pie-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.qms .pie-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
 .qms .contents{display:contents}
-@media (max-width:980px){.qms .pie-row{grid-template-columns:1fr}}
+@media (max-width:1100px){.qms .pie-row{grid-template-columns:1fr}}
 
-.qms .sales-bar-row{grid-template-columns:minmax(0,280px) minmax(0,1fr) 28px}
 .qms .sales-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.qms .clip-text{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.35;max-width:22ch}
+/* Role Admin/Leader Specialist & Sales: tabel muat di layar laptop tanpa scroll horizontal. */
+.qms.qms-compact table{min-width:0;table-layout:auto}
+.qms.qms-compact th,.qms.qms-compact td{white-space:normal;overflow-wrap:anywhere;padding-left:10px;padding-right:10px}
+.qms.qms-compact th{height:auto;padding-top:8px;padding-bottom:8px}
+.qms.qms-compact td{height:auto;padding-top:10px;padding-bottom:10px}
+.qms.qms-compact th:first-child,.qms.qms-compact td:first-child{padding-left:20px}
+.qms.qms-compact th:last-child,.qms.qms-compact td:last-child{padding-right:20px}
+/* Scroll hanya muncul bila tabel memang tidak muat (layar lebih kecil dari laptop). */
+.qms.qms-compact .table-wrap{overflow-x:auto}
+.qms.qms-compact .mono{white-space:nowrap;overflow-wrap:normal}
+.qms .pagination .page-gap{min-width:20px;text-align:center;color:var(--slate-400);font-size:12px}
 .qms table.expandable>tbody>tr:not(.row-detail)>td{border-top:1px solid var(--slate-300,#cbd5e1)}
 .qms table.expandable>tbody>tr.row-open>td,.qms table.expandable>tbody>tr.row-detail>td{background:var(--slate-100)}
 .qms table.expandable>tbody>tr.row-detail>td{border-top:1px solid var(--slate-200);border-bottom:2px solid var(--slate-300,#cbd5e1)}

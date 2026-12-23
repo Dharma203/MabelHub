@@ -81,7 +81,13 @@ export function SpecialistDashboard() {
         </article>
       </section>
 
-      <div className="content-grid">
+      <Panel kicker="Task Done per bulan" title="Ketepatan Waktu Penyelesaian">
+        <div className="panel-body">
+          <GroupedBarChart data={data.timeliness} series={TIMELINESS_SERIES} label="Jumlah request done per bulan berdasarkan lama pengerjaan" />
+        </div>
+      </Panel>
+
+      <div className="content-grid six">
         <Panel kicker="Hari ini" title="My Workload" actions={<Link className="text-button" href="/qms/new-task">Lihat semua</Link>}>
           <TaskTable
             tasks={data.workload}
@@ -116,13 +122,6 @@ export function SpecialistDashboard() {
           </div>
         </Panel>
       </div>
-
-      <Panel kicker="Task Done per bulan" title="Ketepatan Waktu Penyelesaian">
-        <div className="panel-body">
-          <GroupedBarChart data={data.timeliness} series={TIMELINESS_SERIES} label="Jumlah request done per bulan berdasarkan lama pengerjaan" />
-        </div>
-      </Panel>
-
     </PageState>
   );
 }

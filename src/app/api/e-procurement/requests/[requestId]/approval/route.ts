@@ -133,7 +133,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
       if (edit.statusApprovalItem === "Revisi" && String(current.statusApprovalItem ?? "") !== "Revisi" && !edit.statusBarangAdmin) {
         stamped.statusBarangAdmin = "Revisi";
       }
-      const status = String(edit.statusBarangAdmin ?? "").toLowerCase();
+      // Approval keluar dari Revisi: status barang yang ikut Revisi kembali ke Done (kecuali ikut diubah eksplisit).
+      if (edit.statusApprovalItem !== undefined && edit.statusApprovalItem !== "Revisi" && String(current.statusApprovalItem ?? "") === "Revisi" && !edit.statusBarangAdmin && String(current.statusBarangAdmin ?? "") === "Revisi") {
+        stamped.statusBarangAdmin = "Done";
+      }
+      const status = String(stamped.statusBarangAdmin ?? "").toLowerCase();
       if (status && status !== String(current.statusBarangAdmin ?? "").toLowerCase()) {
         if (status === "progress" && !current.tanggalProses) stamped.tanggalProses = now;
         if (status === "done" && !current.tanggalDone) stamped.tanggalDone = now;

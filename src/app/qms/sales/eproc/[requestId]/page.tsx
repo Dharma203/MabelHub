@@ -27,7 +27,15 @@ export default function RequestDetailPage() {
       <LegacyEmbed>
         <EProcurementRequestForm embedded key={`${rid}-${version}`} detailId={rid}
           startEditing={startEditing}
-          renderActions={(statusAkhir) => (statusAkhir === "RILIS SPH" ? <SphDownloadButton requestId={rid} /> : null)}
+          renderActions={(statusAkhir) => (
+            <>
+              <div style={{ textAlign: "right" }}>
+                <p className="figure-label" style={{ margin: 0 }}>Status Akhir</p>
+                <strong>{statusAkhir || "Belum ditentukan"}</strong>
+              </div>
+              {statusAkhir === "RILIS SPH" && <SphDownloadButton requestId={rid} />}
+            </>
+          )}
           onSaved={() => {
             router.replace(`/qms/sales/eproc/${encodeURIComponent(rid)}`);
             setVersion((v) => v + 1);

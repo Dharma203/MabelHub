@@ -80,6 +80,7 @@ export type QmsRequestItem = {
   linkInaprocAdmin?: string;
   linkEcomAdmin?: string;
   spesifikasiAdmin?: string;
+  merekAdmin?: string;
   realisasiPengajuan?: number | string;
   hargaPenawaran?: number | string;
   statusBarangAdmin?: string;
@@ -364,6 +365,7 @@ export type ItemEdit = Partial<
     | "linkInaprocAdmin"
     | "linkEcomAdmin"
     | "spesifikasiAdmin"
+    | "merekAdmin"
     | "realisasiPengajuan"
     | "hargaPenawaran"
   >

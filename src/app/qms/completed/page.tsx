@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { ClipText } from "@/components/ui/clip-text";
 import { fmtDate } from "@/lib/format-date";
 import { completedAtOf } from "@/lib/qms-tasks";
 
@@ -43,7 +44,7 @@ export default function CompletedPage() {
             const doneAt = completedAtOf(t.items);
             return [
               <Link key="r" className="mono" href={taskHref(t)}>{t.requestNumber}</Link>,
-              t.customer,
+              <ClipText key="customer">{t.customer}</ClipText>,
               t.categoryLabel,
               `${t.totalItems} item`,
               fmtDate(doneAt),

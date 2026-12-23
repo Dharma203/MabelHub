@@ -221,6 +221,8 @@ export function EProcurementRequestForm({
 
   // Parameter API
   const [paramLokasi, setParamLokasi] = useState<string[]>([])
+  // Request lama tersimpan huruf kapital; tampilkan sebagai nama berformat dari daftar lokasi.
+  const lokasiValue = paramLokasi.find((l) => l.toLowerCase() === (lokasi[0] ?? '').toLowerCase()) ?? lokasi[0] ?? ''
   const [paramBendera, setParamBendera] = useState<string[]>([])
   const [categoryMappings, setCategoryMappings] = useState<
     SubCategoryMapping[]
@@ -243,18 +245,6 @@ export function EProcurementRequestForm({
         if (Array.isArray(json?.data)) {
           setParamLokasi(json.data.map((l: { label: string }) => l.label))
         }
-      })
-      .catch(() => {})
-  }, [])
-  // Lokasi mengikuti data lokasi asli (kabupaten/kota + provinsi), seluruhnya huruf kapital.
-  useEffect(() => {
-    fetch('/api/locations')
-      .then((res) => res.json())
-      .then((json) => {
-        const labels = Array.isArray(json?.data)
-          ? json.data.map((l: { label: string }) => String(l.label).toUpperCase())
-          : []
-        if (labels.length) setParamLokasi(labels)
       })
       .catch(() => {})
   }, [])
@@ -1551,12 +1541,12 @@ export function EProcurementRequestForm({
                   <Req on={embedded} />
                 </label>
                 <SearchableSelect
-                  value={lokasi[0] || ''}
+                  value={lokasiValue}
                   onChange={(val: string) => setLokasi([val])}
                   options={[
                     { value: '', label: '-- Pilih Lokasi --' },
-                    // Lokasi lama (huruf kapital) tetap tampil sebagai pilihan saat request diedit.
-                    ...(lokasi[0] && !paramLokasi.includes(lokasi[0]) ? [lokasi[0]] : []).concat(paramLokasi).map((l) => ({ value: l, label: l })),
+                    // Lokasi lama yang tidak ada di daftar tetap tampil sebagai pilihan saat request diedit.
+                    ...(lokasiValue && !paramLokasi.includes(lokasiValue) ? [lokasiValue] : []).concat(paramLokasi).map((l) => ({ value: l, label: l })),
                   ]}
                   className='mt-2 border-0 bg-white'
                   placeholder='Pilih Lokasi...'

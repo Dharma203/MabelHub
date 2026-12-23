@@ -18,6 +18,8 @@ export default function SalesEprocPage() {
       kicker="Pengajuan"
       title="Form Quotation"
       detailBase="/qms/sales/eproc"
+      approvalStatusColumn={leaderSales}
+      sphDownload
       viewHref={leaderSales ? (r) => `/qms/sales/eproc/${encodeURIComponent(r.requestId)}/detail` : undefined}
       editHref={
         leaderSales

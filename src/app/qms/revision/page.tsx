@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { ClipText } from "@/components/ui/clip-text";
 import { fmtDate } from "@/lib/format-date";
 import { isRevisionTask } from "@/lib/qms-tasks";
 
@@ -34,7 +35,7 @@ export default function RevisionPage() {
           head={["Request Number", "Customer", "Product Category", "Total Items", "Last Update", "Approval Status", "Status"]}
           row={(t) => [
             <Link key="r" className="mono" href={taskHref(t)}>{t.requestNumber}</Link>,
-            t.customer,
+            <ClipText key="customer">{t.customer}</ClipText>,
             t.categoryLabel,
             `${t.totalItems} item`,
             fmtDate(t.updatedAt),

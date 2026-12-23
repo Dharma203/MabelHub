@@ -24,6 +24,7 @@ import { formatRequestId } from "@/lib/request-id";
 import { notifyNewRequest } from "@/lib/eproc-email";
 import { APPROVAL_ROLES } from "@/lib/approval-edit";
 import { can } from "@/lib/permissions";
+import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 
 const NO_STORE = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -206,10 +207,10 @@ export async function GET(req: Request) {
   const col = db.collection<EProcDoc>("eproc_requests");
   // Sales hanya melihat miliknya, Leader hanya timnya; null = role tidak dibatasi per pemilik.
   const owned = await ownerFilter(db, auth.session);
-  // Dokumen usulan sales hanya ikut bila diminta halaman approval; antrean Admin tidak memuatnya.
+  // Dokumen usulan sales hanya ikut bila diminta halaman approval Leader Specialist dan dashboard Leader/Admin Sales; antrean Admin tidak memuatnya.
   const proposalScope =
     searchParams.get("includeProposals") === "1" &&
-    APPROVAL_ROLES.includes(auth.session.role)
+    (APPROVAL_ROLES.includes(auth.session.role) || ["LEADER_SALES", "ADMIN_SALES"].includes(auth.session.role))
       ? {}
       : EXCLUDE_SALES_PROPOSAL;
   const filter: any = { ...proposalScope };
@@ -273,12 +274,18 @@ export async function GET(req: Request) {
       FACET_FIELDS.map((field) => col.distinct(field, facetBase)),
     );
 
+    // Penanda SPH sudah digenerate (nomor surat terbit) untuk tombol unduh di daftar.
+    const issuedIds = new Set<string>(
+      await db.collection(QUOTATION_COLLECTION).distinct("requestId", { requestId: { $in: items.map((d) => String(d.requestId)) } }),
+    );
+
     return NextResponse.json(
       {
         data: await Promise.all(
           items.map(async (doc) => {
             const viewGroups = visibleGroups(scope, doc, now);
-            return withViewerClaims(await scopeItems(db, doc, viewGroups), { ...viewer, viewGroups });
+            const scoped = withViewerClaims(await scopeItems(db, doc, viewGroups), { ...viewer, viewGroups });
+            return { ...scoped, sphGenerated: issuedIds.has(String(doc.requestId)) };
           }),
         ),
         pagination: {

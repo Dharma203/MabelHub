@@ -11,10 +11,10 @@ import { quotationItemsOf } from "@/lib/sales-proposal";
 import { formatLetterNumber, groupQuotationItems, isIssuable, type QuotationCompany } from "@/lib/quotation";
 import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
 
-/** Sales dan Admin Sales hanya boleh mengunduh SPH setelah Leader menetapkan RILIS SPH. */
+/** Sales dan Admin Sales hanya boleh mengunduh SPH setelah Leader menetapkan RILIS SPH atau PARTIAL SPH. */
 const DOWNLOAD_ONLY: readonly string[] = ["SALES", "ADMIN_SALES"];
 const SPH_ROLES = rolesFor("sph.quotation");
-const released = (doc: Record<string, unknown>) => doc.statusAkhir === "RILIS SPH";
+const released = (doc: Record<string, unknown>) => doc.statusAkhir === "RILIS SPH" || doc.statusAkhir === "PARTIAL SPH";
 
 /** Bahan surat penawaran untuk tombol Download PDF; hanya field yang dipakai di surat. */
 export async function GET(req: Request, { params }: { params: Promise<{ requestId: string }> }) {

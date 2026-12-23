@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { ClipText } from "@/components/ui/clip-text";
 import { EPROC_STATUSES, normalizeStatus } from "@/lib/e-procurement-status";
 import { fmtDate } from "@/lib/format-date";
 import { overdueCount, pendingApproval, salesContribution, summarizeByStatus } from "@/lib/qms-portal";
@@ -130,7 +131,14 @@ export function LeaderDashboard() {
         </div>
       </Panel>
 
-      <div className="content-grid">
+      <SphChart
+        salesPies={[
+          { title: "Kontribusi Sales · Quotation", data: data.sales.request },
+          { title: "Kontribusi Sales · SPH Mandiri", data: data.sales.usulan },
+        ]}
+      />
+
+      <div className="content-grid six">
         <Panel
           title="Perlu Ditinjau"
           actions={
@@ -147,8 +155,8 @@ export function LeaderDashboard() {
               const late = dueMs(r) < nowMs;
               return [
                 <span key="id" className="mono">{r.requestId}</span>,
-                r.requestor || "-",
-                r.pemohon || "-",
+                <ClipText key="rq">{r.requestor}</ClipText>,
+                <ClipText key="pm">{r.pemohon}</ClipText>,
                 r.items?.length ?? r.usulanSales?.items.length ?? 0,
                 <span key="due" className={late ? "due late" : "due"}>{r.deadlineUsulan ? `${late ? "Lewat " : ""}${fmtDate(r.deadlineUsulan)}` : "Tanpa deadline"}</span>,
                 <RequestStatusPill key="st" status={r.statusUsulan} />,
@@ -168,13 +176,6 @@ export function LeaderDashboard() {
           </div>
         </Panel>
       </div>
-
-      <SphChart
-        salesPies={[
-          { title: "Kontribusi Sales · Quotation", data: data.sales.request },
-          { title: "Kontribusi Sales · SPH Mandiri", data: data.sales.usulan },
-        ]}
-      />
     </LoadState>
   );
 }

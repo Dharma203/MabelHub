@@ -12,6 +12,7 @@ const NUMBER_FIELDS = {
   hargaTayang: "Harga tayang",
   realisasiPengajuan: "Realisasi pengajuan",
   hargaPenawaran: "Harga penawaran",
+  hargaTayangAdmin: "Harga tayang (Admin Spesialisasi)",
 } as const;
 
 const MAX_TERMS = 60;
@@ -29,6 +30,10 @@ const TEXT_FIELDS = {
   vendorAdminItem: { label: "Vendor", max: 200 },
   linkInaproc: { label: "Link Inaproc", max: 2000, url: true },
   linkEcom: { label: "Link E-Commerce", max: 2000, url: true },
+  spesifikasiAdmin: { label: "Spesifikasi (Admin Spesialisasi)", max: 5000 },
+  merekAdmin: { label: "Merek (Admin Spesialisasi)", max: 200 },
+  linkInaprocAdmin: { label: "Link Inaproc (Admin Spesialisasi)", max: 2000, url: true },
+  linkEcomAdmin: { label: "Link E-Commerce (Admin Spesialisasi)", max: 2000, url: true },
   tayangInaprocAdmin: { label: "Tayang Inaproc", max: 10, options: ["", "Ya", "Tidak"] },
   statusBarangAdmin: { label: "Status barang", max: 10, options: ["Todo", "Progress", "Hold", "Cancel", "Partial", "Revisi", "Done"] },
   statusApprovalItem: { label: "Status approval", max: 10, options: ["", ...ITEM_APPROVAL_STATUSES] },
@@ -38,8 +43,9 @@ const TEXT_FIELDS = {
 export type TextField = keyof typeof TEXT_FIELDS;
 
 /** `hargaPenawaran` opsional: klien lama (halaman approval non-QMS) tidak mengirimnya dan nilainya tidak boleh terhapus. */
-export type ItemEdit = { id: string; catatanAdminItem: string } & Record<Exclude<NumberField, "hargaPenawaran">, number | ""> & {
+export type ItemEdit = { id: string; catatanAdminItem: string } & Record<Exclude<NumberField, "hargaPenawaran" | "hargaTayangAdmin">, number | ""> & {
   hargaPenawaran?: number | "";
+  hargaTayangAdmin?: number | "";
   vendorAlternatif?: AltVendor[];
   produkAlternatif?: AltProduct[];
 } & Partial<Record<TextField, string>>;
@@ -195,7 +201,7 @@ export function describeItemEdit(before: Record<string, unknown>, edit: ItemEdit
   for (const field of Object.keys(TEXT_FIELDS) as TextField[]) {
     const next = edit[field];
     if (next === undefined || String(before[field] ?? "").trim() === next) continue;
-    changes.push(field === "spesifikasi" || field === "feedbackLeader" ? `${TEXT_FIELDS[field].label} diubah` : `${TEXT_FIELDS[field].label} ${before[field] || "-"} -> ${next || "-"}`);
+    changes.push(field === "spesifikasi" || field === "spesifikasiAdmin" || field === "feedbackLeader" ? `${TEXT_FIELDS[field].label} diubah` : `${TEXT_FIELDS[field].label} ${before[field] || "-"} -> ${next || "-"}`);
   }
   if (edit.vendorAlternatif && JSON.stringify(cleanAltVendors(before.vendorAlternatif)) !== JSON.stringify(edit.vendorAlternatif)) changes.push("Vendor alternatif diubah");
   if (edit.produkAlternatif && JSON.stringify(cleanAltProducts(before.produkAlternatif)) !== JSON.stringify(edit.produkAlternatif)) changes.push("Produk alternatif diubah");
