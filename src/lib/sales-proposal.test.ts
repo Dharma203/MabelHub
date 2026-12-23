@@ -2,6 +2,7 @@ import {
   abbreviateEntity,
   belowPartnerPrice,
   catalogPrice,
+  maxDiscountAboveFloor,
   modeForSegment,
   parsePriceMode,
   priceAfterDiscount,
@@ -153,5 +154,19 @@ describe("mode harga mengikuti segmen", () => {
   it("menghitung harga setelah diskon", () => {
     expect(priceAfterDiscount(1000, 35)).toBe(650);
     expect(priceAfterDiscount(1000, 0)).toBe(1000);
+  });
+});
+
+describe("maxDiscountAboveFloor", () => {
+  it("membatasi diskon agar harga tidak di bawah harga partner", () => {
+    expect(maxDiscountAboveFloor(1000, 800)).toBe(20);
+    expect(maxDiscountAboveFloor(1000, 650)).toBe(35);
+    expect(maxDiscountAboveFloor(1000, 1000)).toBe(0);
+    expect(maxDiscountAboveFloor(1000, 1200)).toBe(0);
+  });
+
+  it("tanpa harga partner tidak ada batas dari lantai", () => {
+    expect(maxDiscountAboveFloor(1000, 0)).toBe(100);
+    expect(maxDiscountAboveFloor(0, 500)).toBe(100);
   });
 });

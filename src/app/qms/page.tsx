@@ -30,57 +30,62 @@ function SalesDashboard() {
     <>
       <LoadState state={state}>
         <StatusTiles summary={summary} label="Form Quotation" />
-        <div className="content-grid">
-          <Panel kicker="Terbaru" title="Request Saya" actions={<Link className="text-button" href="/qms/sales/eproc">Lihat semua</Link>}>
-            {latest.length === 0 ? (
-              <EmptyRow text="Belum ada data." />
-            ) : (
-              <div className="table-wrap" tabIndex={0}>
-                <table style={{ minWidth: 0 }}>
-                  <thead><tr>{["Request", "Pemohon", "Lokasi", "Status"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-                  <tbody>
-                    {latest.map((r) => (
-                      <tr key={r.requestId}>
-                        <td><Link className="mono" href={href(r.requestId)}>{r.requestId}</Link></td>
-                        <td><ClipText>{r.pemohon || r.requestor}</ClipText></td>
-                        <td><ClipText>{r.lokasi}</ClipText></td>
-                        <td><RequestStatusPill status={r.statusUsulan} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Panel>
+        <div className="chart-pair">
           <Panel kicker="Ringkasan" title="Status Request">
-            {summary.total === 0 ? (
-              <EmptyRow text="Belum ada data." />
+            <div className="panel-body">
+              {summary.total === 0 ? (
+                <EmptyRow text="Belum ada data." />
+              ) : (
+                <PieChart label="Jumlah request per status" data={STATUSES.filter((k) => summary[k] > 0).map((k) => ({ label: k, total: summary[k] }))} />
+              )}
+            </div>
+          </Panel>
+          <Panel kicker="Perlu perhatian" title="Upcoming Deadline" actions={<Link className="text-button" href="/qms/sales/eproc">Lihat semua</Link>}>
+            {upcoming.length === 0 ? (
+              <EmptyRow text="Tidak ada request yang menunggu deadline." />
             ) : (
-              <PieChart label="Jumlah request per status" data={STATUSES.filter((k) => summary[k] > 0).map((k) => ({ label: k, total: summary[k] }))} />
+              upcoming.map((r) => {
+                const late = new Date(r.deadlineUsulan ?? "").getTime() < now;
+                return (
+                  <div className="list-row" key={r.requestId}>
+                    <span className="list-dot" />
+                    <div className="deadline-info">
+                      <Link href={href(r.requestId)}><strong>{r.requestId}</strong></Link>
+                      <p>{r.pemohon || r.requestor || "-"} · {r.lokasi || "-"}</p>
+                    </div>
+                    <div className="deadline-meta">
+                      <time className={late ? "deadline-late" : undefined}>{fmtDate(r.deadlineUsulan)}</time>
+                      {late ? <span className="deadline-badge">Terlambat</span> : null}
+                    </div>
+                  </div>
+                );
+              })
             )}
           </Panel>
         </div>
-        <Panel kicker="Perlu perhatian" title="Upcoming Deadline" actions={<Link className="text-button" href="/qms/sales/eproc">Lihat semua</Link>}>
-          {upcoming.length === 0 ? (
-            <EmptyRow text="Tidak ada request yang menunggu deadline." />
+        <SphChart />
+        <Panel kicker="Terbaru" title="Request Saya" actions={<Link className="text-button" href="/qms/sales/eproc">Lihat semua</Link>}>
+          {latest.length === 0 ? (
+            <EmptyRow text="Belum ada data." />
           ) : (
-            upcoming.map((r) => {
-              const late = new Date(r.deadlineUsulan ?? "").getTime() < now;
-              return (
-                <div className="list-row" key={r.requestId}>
-                  <span className="list-dot" />
-                  <div>
-                    <Link href={href(r.requestId)}><strong>{r.requestId}</strong></Link>
-                    <p>{r.pemohon || r.requestor || "-"} · {r.lokasi || "-"}</p>
-                  </div>
-                  <span className={late ? "deadline-late" : undefined}>{late ? "Terlambat · " : ""}{fmtDate(r.deadlineUsulan)}</span>
-                </div>
-              );
-            })
+            <div className="table-wrap" tabIndex={0}>
+              <table style={{ minWidth: 0 }}>
+                <thead><tr>{["Request", "Pemohon", "Lokasi", "Status"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {latest.map((r) => (
+                    <tr key={r.requestId}>
+                      <td><Link className="mono" href={href(r.requestId)}>{r.requestId}</Link></td>
+                      <td><ClipText>{r.pemohon || r.requestor}</ClipText></td>
+                      <td><ClipText>{r.lokasi}</ClipText></td>
+                      <td><RequestStatusPill status={r.statusUsulan} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Panel>
       </LoadState>
-      <SphChart />
     </>
   );
 }

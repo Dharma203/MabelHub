@@ -476,10 +476,10 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
               ariaLabel="Tanggal surat"
               value={draft.tanggalSurat}
               onChange={(tanggalSurat) => set({ tanggalSurat })}
-              className="text-sm font-normal"
+              className="text-sm font-normal rounded-xl"
             />
           </FormRow>
-          <div className="sm:col-span-2">
+          <div className={qms ? undefined : "sm:col-span-2"}>
             <FormRow label="Nama Pemohon (Entity)" htmlFor="proposal-pemohon" required>
               <Input
                 id="proposal-pemohon"
@@ -489,7 +489,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
               />
             </FormRow>
           </div>
-          <div className="sm:col-span-2">
+          <div className={qms ? undefined : "sm:col-span-2"}>
             <FormRow label="Lokasi" htmlFor="proposal-lokasi">
               <MultiSelectFilter
                 single

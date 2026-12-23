@@ -108,19 +108,19 @@ export function DataTable<T>({
   return (
     <>
       <div className="table-wrap" tabIndex={0} aria-label="Tabel data, geser untuk melihat kolom lain">
-        <table>
-          <thead><tr>{expand && <th><span className="sr-only">Detail</span></th>}{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <table className={expand ? "expandable" : undefined}>
+          <thead><tr>{expand && <th className="expand-col"><span className="sr-only">Detail</span></th>}{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
             {pg.slice.map((r, i) => (
               <Fragment key={rowKey(r)}>
               <tr
-                className={open ? "clickable" : undefined}
+                className={[open ? "clickable" : "", expand && expanded === rowKey(r) ? "row-open" : ""].filter(Boolean).join(" ") || undefined}
                 tabIndex={open ? 0 : undefined}
                 onClick={open ? (e) => !isInteractive(e.target) && open(r) : undefined}
                 onKeyDown={open ? (e) => e.key === "Enter" && e.target === e.currentTarget && open(r) : undefined}
               >
                 {expand && (
-                  <td>
+                  <td className="expand-col">
                     <button type="button" className="icon-button" aria-expanded={expanded === rowKey(r)} aria-label={expanded === rowKey(r) ? "Tutup detail" : "Lihat detail"} onClick={() => toggle(r)}>
                       <span aria-hidden="true">{expanded === rowKey(r) ? "▾" : "▸"}</span>
                     </button>
@@ -129,7 +129,7 @@ export function DataTable<T>({
                 {row(r, offset + i).map((c, j) => <td key={j}>{c}</td>)}
               </tr>
               {expand && expanded === rowKey(r) && (
-                <tr>
+                <tr className="row-detail">
                   <td colSpan={head.length + 1}>{expand(r)}</td>
                 </tr>
               )}

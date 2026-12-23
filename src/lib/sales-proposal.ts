@@ -487,6 +487,15 @@ export function priceAfterDiscount(base: number, discountPercent: number): numbe
   return Math.round(base * (1 - discountPercent / 100));
 }
 
+/**
+ * Diskon maksimal (persen, 2 desimal) agar harga tetap >= Harga Partner. Tanpa harga partner
+ * tidak ada batas dari lantai harga.
+ */
+export function maxDiscountAboveFloor(base: number, partner: number): number {
+  if (base <= 0 || partner <= 0) return 100;
+  return Math.max(0, Math.floor(Math.round((1 - partner / base) * 1e8) / 1e4) / 100);
+}
+
 /** Pesan error bila ada barang katalog yang ditawarkan di bawah harga partner. */
 export function belowPartnerPrice(
   items: readonly Pick<ProposalItem, "produkId" | "nama" | "harga">[],
