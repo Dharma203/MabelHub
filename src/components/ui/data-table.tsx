@@ -108,7 +108,7 @@ export function DataTable<T>({
   return (
     <>
       <div className="table-wrap" tabIndex={0} aria-label="Tabel data, geser untuk melihat kolom lain">
-        <table className={expand ? "expandable" : undefined}>
+        <table className={expand ? "stacked expandable" : "stacked"}>
           <thead><tr>{expand && <th className="expand-col"><span className="sr-only">Detail</span></th>}{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
             {pg.slice.map((r, i) => (
@@ -126,7 +126,7 @@ export function DataTable<T>({
                     </button>
                   </td>
                 )}
-                {row(r, offset + i).map((c, j) => <td key={j}>{c}</td>)}
+                {row(r, offset + i).map((c, j) => <td key={j} data-label={head[j]}>{c}</td>)}
               </tr>
               {expand && expanded === rowKey(r) && (
                 <tr className="row-detail">

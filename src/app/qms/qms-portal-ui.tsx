@@ -309,16 +309,16 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
 
 function ProposalRecap({ proposal, requestId }: { proposal: SalesProposal; requestId: string }) {
   return (
-    <div style={{ whiteSpace: "normal" }}>
+    <div className="recap" style={{ whiteSpace: "normal" }}>
       <table className="recap-table" style={{ marginTop: 4 }}>
         <thead><tr>{["Produk", "Qty", "Harga", "Subtotal"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>
           {proposal.items.map((it, i) => (
             <tr key={it.id ?? i}>
-              <td>{it.nama || "-"}</td>
-              <td>{it.qty}</td>
-              <td>{formatRupiah(it.harga)}</td>
-              <td>{formatRupiah(it.harga * it.qty)}</td>
+              <td data-label="Produk">{it.nama || "-"}</td>
+              <td data-label="Qty">{it.qty}</td>
+              <td data-label="Harga">{formatRupiah(it.harga)}</td>
+              <td data-label="Subtotal">{formatRupiah(it.harga * it.qty)}</td>
             </tr>
           ))}
         </tbody>

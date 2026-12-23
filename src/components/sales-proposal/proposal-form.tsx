@@ -388,6 +388,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
   const attachments = draft.items.reduce((sum, i) => sum + i.lampiran.length, 0);
 
   const catalogCards = {
+    mobilePageSize: 6,
     onPick: (product: PickerProduct) => addCatalogProduct(product as CatalogProduct),
     counts: Object.fromEntries(draft.items.flatMap((i) => (i.produkId ? [[i.produkId, i.qty]] : []))),
     categories: [...new Set<string>([...SPECIALIST_CATEGORIES, ...mappings.map((m) => m.group)])],

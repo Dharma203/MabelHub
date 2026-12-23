@@ -17,7 +17,7 @@ export function RequestRecap({ row }: { row: RequestRow }) {
     ["Catatan", row.catatan],
   ] as const;
   return (
-    <div style={{ whiteSpace: "normal" }}>
+    <div className="recap" style={{ whiteSpace: "normal" }}>
       <dl className="kv-grid">
         {info.map(([label, value]) => (
           <div className="kv" key={label}><dt>{label}</dt><dd>{value || "-"}</dd></div>
@@ -30,13 +30,13 @@ export function RequestRecap({ row }: { row: RequestRow }) {
         <tbody>
           {(row.items ?? []).map((item, i) => (
             <tr key={item.id ?? i}>
-              <td>{item.kategori ? categoryLabel(item.kategori) : "-"}</td>
-              <td>{item.subKategori || "-"}</td>
-              <td>{item.merek || "-"}</td>
-              <td>{item.qty ?? "-"}</td>
-              <td style={{ whiteSpace: "pre-wrap" }}>{item.spesifikasi || "-"}</td>
-              <td>{item.paguPerItem ? formatRupiah(Number(item.paguPerItem)) : "-"}</td>
-              <td>{item.statusBarangAdmin || "-"}</td>
+              <td data-label="Kategori">{item.kategori ? categoryLabel(item.kategori) : "-"}</td>
+              <td data-label="Sub Kategori">{item.subKategori || "-"}</td>
+              <td data-label="Merk">{item.merek || "-"}</td>
+              <td data-label="Qty">{item.qty ?? "-"}</td>
+              <td data-label="Spesifikasi" style={{ whiteSpace: "pre-wrap" }}>{item.spesifikasi || "-"}</td>
+              <td data-label="Pagu">{item.paguPerItem ? formatRupiah(Number(item.paguPerItem)) : "-"}</td>
+              <td data-label="Status">{item.statusBarangAdmin || "-"}</td>
             </tr>
           ))}
         </tbody>
