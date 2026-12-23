@@ -148,6 +148,10 @@ describe("deriveFinalStatus", () => {
     expect(deriveFinalStatus([done("Approve", "Progress")])).toBe("");
     expect(deriveFinalStatus([])).toBe("");
   });
+  it("barang Approve tapi belum Done tidak membuat RILIS SPH, hanya PARTIAL", () => {
+    expect(deriveFinalStatus([done("Approve"), done("Approve", "Progress"), done("Approve", "")])).toBe("PARTIAL SPH");
+    expect(deriveFinalStatus([done("Approve", "Progress"), done("Approve", "")])).toBe("");
+  });
   it("barang yang dicancel admin diabaikan", () => {
     expect(deriveFinalStatus([done("Approve"), done("", "Cancel")])).toBe("RILIS SPH");
   });

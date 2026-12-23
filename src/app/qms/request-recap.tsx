@@ -17,13 +17,13 @@ export function RequestRecap({ row }: { row: RequestRow }) {
     ["Catatan", row.catatan],
   ] as const;
   return (
-    <div className="recap" style={{ whiteSpace: "normal" }}>
+    <div style={{ whiteSpace: "normal" }}>
       <dl className="kv-grid">
         {info.map(([label, value]) => (
           <div className="kv" key={label}><dt>{label}</dt><dd>{value || "-"}</dd></div>
         ))}
       </dl>
-      <table className="recap-table" style={{ marginTop: 12 }}>
+      <table className="recap-table stack" style={{ marginTop: 12 }}>
         <thead>
           <tr>{["Kategori", "Sub Kategori", "Merk", "Qty", "Spesifikasi", "Pagu", "Status"].map((h) => <th key={h}>{h}</th>)}</tr>
         </thead>
@@ -32,7 +32,7 @@ export function RequestRecap({ row }: { row: RequestRow }) {
             <tr key={item.id ?? i}>
               <td data-label="Kategori">{item.kategori ? categoryLabel(item.kategori) : "-"}</td>
               <td data-label="Sub Kategori">{item.subKategori || "-"}</td>
-              <td data-label="Merk">{item.merek || "-"}</td>
+              <td data-label="Merk" data-primary="">{item.merek || "-"}</td>
               <td data-label="Qty">{item.qty ?? "-"}</td>
               <td data-label="Spesifikasi" style={{ whiteSpace: "pre-wrap" }}>{item.spesifikasi || "-"}</td>
               <td data-label="Pagu">{item.paguPerItem ? formatRupiah(Number(item.paguPerItem)) : "-"}</td>

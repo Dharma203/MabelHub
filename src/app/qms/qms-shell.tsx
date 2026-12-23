@@ -44,6 +44,13 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const menu = useMemo(() => getQmsMenu(role), [role]);
   const allowed = !sessionLoading && !!user && canAccessQmsPath(role, pathname);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   // Halaman di luar jatah role dialihkan ke dashboard, bukan 404.
   useEffect(() => {
     if (!sessionLoading && user && !canAccessQmsPath(role, pathname)) router.replace("/qms");
@@ -173,7 +180,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </aside>
-        {open && <div className="sidebar-overlay" style={{ display: "block", position: "fixed", inset: 0, zIndex: 20, background: "rgba(8,26,51,.45)" }} onClick={() => setOpen(false)} />}
+        <div className={`sidebar-overlay${open ? " show" : ""}`} onClick={() => setOpen(false)} aria-hidden="true" />
 
         <main className="main-content">
           <header className="topbar">

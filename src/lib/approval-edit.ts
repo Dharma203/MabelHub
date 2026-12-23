@@ -63,7 +63,7 @@ export type ApprovalEdit =
 
 /**
  * Status akhir otomatis dari status approval tiap barang (barang Cancel oleh admin diabaikan):
- * semua Revisi/Cancel/Hold -> REVISI/CANCEL/HOLD; semua Approve -> RILIS SPH; minimal satu Approve -> PARTIAL SPH;
+ * semua Revisi/Cancel/Hold -> REVISI/CANCEL/HOLD; semua barang Done dan Approve -> RILIS SPH; minimal satu Done dan Approve -> PARTIAL SPH;
  * selain itu kosong. SPH hanya bisa terbit bila ada barang Done.
  */
 export function deriveFinalStatus(items: ReadonlyArray<{ statusApprovalItem?: unknown; statusBarangAdmin?: unknown }>): string {
@@ -74,9 +74,10 @@ export function deriveFinalStatus(items: ReadonlyArray<{ statusApprovalItem?: un
   for (const [state, final] of [["revisi", "REVISI"], ["cancel", "CANCEL"], ["hold", "HOLD"]] as const) {
     if (approvals.every((a) => a === state)) return final;
   }
-  const approved = approvals.filter((a) => a === "approve").length;
-  if (approved === 0 || !live.some((it) => lower(it.statusBarangAdmin) === "done")) return "";
-  return approved === live.length ? "RILIS SPH" : "PARTIAL SPH";
+  // Hanya barang yang Done dan di-Approve yang bisa masuk SPH; ada barang belum Done -> PARTIAL.
+  const ready = live.filter((it) => lower(it.statusApprovalItem) === "approve" && lower(it.statusBarangAdmin) === "done").length;
+  if (ready === 0) return "";
+  return ready === live.length ? "RILIS SPH" : "PARTIAL SPH";
 }
 
 /** Pilihan Status Akhir di halaman approval QMS. */

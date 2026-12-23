@@ -24,18 +24,19 @@ export type PickerProduct = {
   linkMabel?: string;
 };
 
-/** 4 baris × 10 kartu di layar lebar. */
-const PAGE_SIZE = 40;
-
-/** Di bawah lebar ini grid menjadi 2 kartu per baris. */
+// Laptop: 40 (habis dibagi 4/5/10 kolom). Mobile (<720px, 2 kolom): 6.
+const DESKTOP_PAGE_SIZE = 40;
+const MOBILE_PAGE_SIZE = 6;
 const MOBILE_QUERY = "(max-width: 719px)";
 
-function subscribeMobile(onChange: () => void) {
-  const media = window.matchMedia?.(MOBILE_QUERY);
-  media?.addEventListener("change", onChange);
-  return () => media?.removeEventListener("change", onChange);
-}
-const isMobile = () => window.matchMedia?.(MOBILE_QUERY).matches ?? false;
+const hasMedia = () => typeof window.matchMedia === "function";
+const watchMobile = (notify: () => void) => {
+  if (!hasMedia()) return () => {};
+  const mq = window.matchMedia(MOBILE_QUERY);
+  mq.addEventListener("change", notify);
+  return () => mq.removeEventListener("change", notify);
+};
+const isMobile = () => hasMedia() && window.matchMedia(MOBILE_QUERY).matches;
 
 /** Pilihan Main Product / Lainnya sudah berupa label katalog; kategori lain dari kunci. */
 const labelOf = (choice: string) => (categoryKeyOfCatalogLabel(choice) ? choice : categoryLabel(choice));
@@ -52,7 +53,7 @@ export function CatalogCardPicker({
   priceOf = (p) => p.hargaProduk,
   kicker = "Dari katalog",
   title = "Pilih Produk",
-  mobilePageSize = PAGE_SIZE,
+  mobilePageSize = MOBILE_PAGE_SIZE,
 }: {
   onPick: (product: PickerProduct) => void;
   /** Jumlah per produk yang sudah masuk daftar. */
@@ -67,23 +68,20 @@ export function CatalogCardPicker({
   priceOf?: (product: PickerProduct) => number | undefined;
   kicker?: string;
   title?: string;
+  /** Jumlah kartu per halaman di layar sempit. */
   mobilePageSize?: number;
 }) {
-  const mobile = useSyncExternalStore(subscribeMobile, isMobile, () => false);
-  const pageSize = mobile ? mobilePageSize : PAGE_SIZE;
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const [kategori, setKategori] = useState("");
   const [subKategori, setSubKategori] = useState("");
+  const PAGE_SIZE = useSyncExternalStore(watchMobile, () => (isMobile() ? mobilePageSize : DESKTOP_PAGE_SIZE), () => DESKTOP_PAGE_SIZE);
   const [page, setPage] = useState(1);
-  // Ukuran halaman berubah (mis. layar diputar): kembali ke halaman 1.
-  const [pagedSize, setPagedSize] = useState(pageSize);
-  if (pagedSize !== pageSize) {
-    setPagedSize(pageSize);
-    setPage(1);
-  }
   const [rows, setRows] = useState<PickerProduct[]>([]);
   const [total, setTotal] = useState(0);
+  // Ukuran halaman bisa berubah (rotasi/resize); halaman tidak boleh melewati yang terakhir.
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const current = Math.min(page, totalPages);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -102,7 +100,7 @@ export function CatalogCardPicker({
       setLoading(true);
       setError("");
       try {
-        const params = new URLSearchParams({ limit: String(pageSize), page: String(page), search: term, sort: "nama_asc" });
+        const params = new URLSearchParams({ limit: String(PAGE_SIZE), page: String(current), search: term, sort: "nama_asc" });
         if (penyedia) params.set("penyedia", penyedia);
         if (fixedKategori) params.set("kategori", fixedKategori);
         else if (kategori) params.set("kategori", labelOf(kategori));
@@ -122,7 +120,7 @@ export function CatalogCardPicker({
       }
     })();
     return () => controller.abort();
-  }, [term, page, kategori, subKategori, penyedia, fixedKategori, excludeKategori, pageSize]);
+  }, [term, current, PAGE_SIZE, kategori, subKategori, penyedia, fixedKategori, excludeKategori]);
 
   const waiting = penyedia === "";
   const shown = waiting ? [] : rows;
@@ -166,7 +164,7 @@ export function CatalogCardPicker({
         ) : (
           !error && !loading && rows.length === 0 && <EmptyRow text="Produk tidak ditemukan." />
         )}
-        <div className="product-grid picker-grid">
+        <div className="product-grid compact">
           {shown.map((p) => {
             const img = p.fotoUtama && !isPlaceholderPhoto(p.fotoUtama) ? catalogThumbUrl(p.fotoUtama) : "";
             const n = counts[p._id] ?? 0;
@@ -187,7 +185,7 @@ export function CatalogCardPicker({
           })}
         </div>
         {!waiting && loading && <div className="loading">Memuat data…</div>}
-        {!waiting && <Pager page={page} setPage={setPage} total={total} totalPages={Math.max(1, Math.ceil(total / pageSize))} />}
+        {!waiting && <Pager page={current} setPage={setPage} total={total} totalPages={totalPages} />}
       </>
     </Panel>
   );

@@ -49,15 +49,15 @@ function SalesDashboard() {
               <EmptyRow text="Belum ada data." />
             ) : (
               <div className="table-wrap" tabIndex={0}>
-                <table style={{ minWidth: 0 }}>
+                <table className="stack" style={{ minWidth: 0 }}>
                   <thead><tr>{["Request", "Pemohon", "Lokasi", "Status"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
                   <tbody>
                     {latest.map((r) => (
                       <tr key={r.requestId}>
-                        <td><Link className="mono" href={href(r.requestId)}>{r.requestId}</Link></td>
-                        <td><ClipText>{r.pemohon || r.requestor}</ClipText></td>
-                        <td><ClipText>{r.lokasi}</ClipText></td>
-                        <td><RequestStatusPill status={r.statusUsulan} /></td>
+                        <td data-label="Request" data-primary=""><Link className="mono" href={href(r.requestId)}>{r.requestId}</Link></td>
+                        <td data-label="Pemohon"><ClipText>{r.pemohon || r.requestor}</ClipText></td>
+                        <td data-label="Lokasi"><ClipText>{r.lokasi}</ClipText></td>
+                        <td data-label="Status"><RequestStatusPill status={r.statusUsulan} /></td>
                       </tr>
                     ))}
                   </tbody>

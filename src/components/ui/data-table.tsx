@@ -108,7 +108,7 @@ export function DataTable<T>({
   return (
     <>
       <div className="table-wrap" tabIndex={0} aria-label="Tabel data, geser untuk melihat kolom lain">
-        <table className={expand ? "stacked expandable" : "stacked"}>
+        <table className={expand ? "stack expandable" : "stack"}>
           <thead><tr>{expand && <th className="expand-col"><span className="sr-only">Detail</span></th>}{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
             {pg.slice.map((r, i) => (
@@ -120,13 +120,13 @@ export function DataTable<T>({
                 onKeyDown={open ? (e) => e.key === "Enter" && e.target === e.currentTarget && open(r) : undefined}
               >
                 {expand && (
-                  <td className="expand-col">
+                  <td className="expand-col" data-label="">
                     <button type="button" className="icon-button" aria-expanded={expanded === rowKey(r)} aria-label={expanded === rowKey(r) ? "Tutup detail" : "Lihat detail"} onClick={() => toggle(r)}>
                       <span aria-hidden="true">{expanded === rowKey(r) ? "▾" : "▸"}</span>
                     </button>
                   </td>
                 )}
-                {row(r, offset + i).map((c, j) => <td key={j} data-label={head[j]}>{c}</td>)}
+                {row(r, offset + i).map((c, j) => <td key={j} data-label={head[j]} data-primary={j === 0 ? "" : undefined}>{c}</td>)}
               </tr>
               {expand && expanded === rowKey(r) && (
                 <tr className="row-detail">

@@ -285,7 +285,7 @@ export function ProductDetailsTable({
   const off = (f: Field) => locked || !canEdit(f);
   return (
     <div className="table-wrap" tabIndex={0}>
-      <table>
+      <table className="stack">
         <thead><tr>{head.map((h, k) => <th key={k}>{h}</th>)}</tr></thead>
         <tbody>
           {items.length === 0 && <tr><td colSpan={cols}>Belum ada barang.</td></tr>}
@@ -299,19 +299,19 @@ export function ProductDetailsTable({
             return (
               <Fragment key={id}>
                 <tr style={{ cursor: "pointer" }} onClick={() => onToggle(id)}>
-                  <td>
+                  <td className="expand-col" data-label="">
                     <button type="button" className="link-button" aria-expanded={expanded} aria-label={`${expanded ? "Tutup" : "Buka"} form barang ${i + 1}`} title="Detail barang" onClick={(e) => { e.stopPropagation(); onToggle(id); }}>
                       <Chevron className="size-4" aria-hidden="true" />
                     </button>
                   </td>
-                  <td>{i + 1}</td>
-                  {showCategory && <td>{it.kategori ? categoryLabel(it.kategori) : "-"}</td>}
-                  <td>{it.subKategori || "-"}</td>
-                  <td>{it.qty ?? "-"}</td>
-                  <td>{idr(it.paguPerItem)}</td>
-                  <td>{product(value(id, "paguPerItem", it.paguPerItem), it.qty)}</td>
-                  <td>{product(value(id, "realisasiPengajuan", it.realisasiPengajuan), value(id, "hargaPenawaran", it.hargaPenawaran))}</td>
-                  <td onClick={(e) => e.stopPropagation()}>
+                  <td data-label="No.">{i + 1}</td>
+                  {showCategory && <td data-label="Kategori">{it.kategori ? categoryLabel(it.kategori) : "-"}</td>}
+                  <td data-label="Sub Kategori" data-primary="">{it.subKategori || "-"}</td>
+                  <td data-label="Qty">{it.qty ?? "-"}</td>
+                  <td data-label="Pagu per Item">{idr(it.paguPerItem)}</td>
+                  <td data-label="Total Harga Request">{product(value(id, "paguPerItem", it.paguPerItem), it.qty)}</td>
+                  <td data-label="Total Harga Aktual">{product(value(id, "realisasiPengajuan", it.realisasiPengajuan), value(id, "hargaPenawaran", it.hargaPenawaran))}</td>
+                  <td data-label="Status Barang" onClick={(e) => e.stopPropagation()}>
                     <StatusSelect
                       id={`sb-${id}`}
                       label={`Status barang ${i + 1}`}
@@ -323,7 +323,7 @@ export function ProductDetailsTable({
                     />
                   </td>
                   {showApprovalStatus && (
-                    <td onClick={(e) => e.stopPropagation()}>
+                    <td data-label="Status Approval" onClick={(e) => e.stopPropagation()}>
                       <StatusSelect
                         id={`sa-${id}`}
                         label={`Status approval ${i + 1}`}
@@ -338,8 +338,9 @@ export function ProductDetailsTable({
                   )}
                 </tr>
                 {expanded && (
-                  <tr>
+                  <tr className="row-detail">
                     <td colSpan={cols} style={{ whiteSpace: "normal", background: "var(--slate-50, #f8fafc)" }}>
+                      <div className="item-expanded">
                       <h3 className="item-banner">Data Sales</h3>
                       <section className="item-section">
                         <h4 className="form-section">Spesifikasi</h4>
@@ -576,23 +577,23 @@ export function ProductDetailsTable({
                               <p className="section-note">Opsional. Tambahkan produk pengganti bila produk utama tidak tersedia.</p>
                             ) : (
                               <div className="table-wrap">
-                                <table>
+                                <table className="stack">
                                   <thead><tr>{["No.", "Merek", "Qty", ...(hideVendorPrice ? [] : ["Harga Tayang", "Vendor", "Total Harga Aktual"])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
                                   <tbody>
                                     {prods.map((x, i) => (
                                       <tr key={i} style={{ cursor: "pointer" }} onClick={() => setProdModal({ id, k: i })}>
-                                        <td>{i + 1}</td>
-                                        <td>
+                                        <td data-label="No.">{i + 1}</td>
+                                        <td data-label="Merek" data-primary="">
                                           <button type="button" className="link-button" aria-label={`Buka produk alternatif ${i + 1}`} onClick={(e) => { e.stopPropagation(); setProdModal({ id, k: i }); }}>
                                             {x.merek || "(belum diisi)"}
                                           </button>
                                         </td>
-                                        <td>{x.qty || "-"}</td>
+                                        <td data-label="Qty">{x.qty || "-"}</td>
                                         {!hideVendorPrice && (
                                           <>
-                                            <td>{idr(x.hargaTayang)}</td>
-                                            <td>{x.vendorAdminItem || "-"}</td>
-                                            <td>{product(x.realisasiPengajuan, x.hargaPenawaran)}</td>
+                                            <td data-label="Harga Tayang">{idr(x.hargaTayang)}</td>
+                                            <td data-label="Vendor">{x.vendorAdminItem || "-"}</td>
+                                            <td data-label="Total Harga Aktual">{product(x.realisasiPengajuan, x.hargaPenawaran)}</td>
                                           </>
                                         )}
                                       </tr>
@@ -813,6 +814,7 @@ export function ProductDetailsTable({
                         </section>
                       )}
                       {footer?.(it, id)}
+                      </div>
                     </td>
                   </tr>
                 )}

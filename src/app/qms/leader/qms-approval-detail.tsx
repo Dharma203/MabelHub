@@ -438,20 +438,20 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
               <p className="section-note">{progress.closed} dari {progress.total} kategori selesai (Done atau Cancel) · {progress.percent}%</p>
               <div className="bar" aria-label={`${progress.percent} persen selesai`}><span style={{ width: `${progress.percent}%`, background: pctTone(progress.percent) }} /></div>
               <div className="table-wrap" tabIndex={0} style={{ marginTop: 16 }}>
-                <table>
+                <table className="stack">
                   <thead><tr>{["Kategori", "Barang", "Total Qty", "Dikerjakan Oleh", "Mulai Dikerjakan", "Status", "Tanggal Status"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
                   <tbody>
                     {categories.length === 0 ? (
                       <tr><td colSpan={7}>Belum ada kategori.</td></tr>
                     ) : categories.map((c) => (
                       <tr key={c.group}>
-                        <td>{categoryLabel(c.group)}</td>
-                        <td>{c.count}</td>
-                        <td>{c.qty}</td>
-                        <td>{c.claim ? c.claim.fullName : "Belum dikerjakan"}</td>
-                        <td>{c.claim ? fmtDateTime(c.claim.draftingStartedAt ?? c.claim.takenAt) : "-"}</td>
-                        <td><RequestStatusPill status={c.status} /></td>
-                        <td>{c.statusAt ? fmtDateTime(c.statusAt) : "-"}</td>
+                        <td data-label="Kategori" data-primary="">{categoryLabel(c.group)}</td>
+                        <td data-label="Barang">{c.count}</td>
+                        <td data-label="Total Qty">{c.qty}</td>
+                        <td data-label="Dikerjakan Oleh">{c.claim ? c.claim.fullName : "Belum dikerjakan"}</td>
+                        <td data-label="Mulai Dikerjakan">{c.claim ? fmtDateTime(c.claim.draftingStartedAt ?? c.claim.takenAt) : "-"}</td>
+                        <td data-label="Status"><RequestStatusPill status={c.status} /></td>
+                        <td data-label="Tanggal Status">{c.statusAt ? fmtDateTime(c.statusAt) : "-"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -480,7 +480,7 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
       )}
 
       {tab === "Product Details" && !viewOnly && !proposalOnly && (
-        <div className="panel-body" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end" }}>
+        <div className="panel-body bulk-bar" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end" }}>
           <div className="field" style={{ minWidth: 240 }}>
             <label htmlFor="bulk-approval">Ubah semua status approval</label>
             <select
@@ -509,7 +509,7 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
             {finalPreview !== savedFinal && <span className="section-note"> · tersimpan: {savedFinal || "-"}</span>}
           </div>
           {Object.keys(edits).length > 0 && (
-            <div style={{ display: "flex", alignItems: "center", gap: 12, marginLeft: "auto" }}>
+            <div className="bulk-save" style={{ display: "flex", alignItems: "center", gap: 12, marginLeft: "auto" }}>
               {shownError && savingId === "" && <span role="alert" style={{ color: "var(--red)", fontSize: 12 }}>{shownError}</span>}
               <button type="button" className="primary-button" disabled={savingId !== ""} onClick={() => void saveAll()}>
                 {savingId !== "" ? "Menyimpan…" : `Simpan ${Object.keys(edits).length} perubahan`}

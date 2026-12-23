@@ -146,7 +146,8 @@
 .qms .error-box{margin-bottom:16px;padding:12px 16px;border:1px solid #f2c4c4;border-radius:8px;color:#a63d3d;background:#fdeeee;font-size:12px}
 .qms .proto-note{margin-bottom:16px;padding:10px 14px;border:1px dashed #b9c9da;border-radius:8px;color:var(--navy-700);background:#f5f8fc;font-size:12px}
 /* Desktop: sidebar berupa strip ikon; saat di-hover/fokus melebar menutupi konten tanpa menggeser layout. */
-@media (min-width:821px){
+/* Strip ikon + hover hanya untuk perangkat dengan hover; tablet sentuh memakai sidebar off-canvas. */
+@media (min-width:821px) and (hover:hover),(min-width:1101px){
 .qms{--sidebar-width:72px;--sidebar-expanded:300px}
 .qms .sidebar{overflow:hidden;transition:width .2s ease,box-shadow .2s ease}
 .qms .sidebar:hover,.qms .sidebar:has(:focus-visible){width:var(--sidebar-expanded);box-shadow:8px 0 28px rgba(8,26,51,.28)}
@@ -551,48 +552,168 @@ body:has(.qms){
 .qms .catalog-picker-filters .filter-field:last-child{width:240px}
 .qms .catalog-picker-filters .search-box{width:100%;max-width:none}
 @media (max-width:720px){.qms .catalog-picker-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin-left:0}.qms .catalog-picker-filters .filter-field,.qms .catalog-picker-filters .filter-field:last-child{width:auto;min-width:0}.qms .catalog-picker-filters .filter-field:last-child{grid-column:1/-1}}
-/* Kartu pilih produk (Form Quotation & SPH Mandiri) lebih kecil: 10 per baris di layar lebar. */
-.qms .product-grid.picker-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-@media (min-width:720px){.qms .product-grid.picker-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
-@media (min-width:1000px){.qms .product-grid.picker-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
-@media (min-width:1200px){.qms .product-grid.picker-grid{grid-template-columns:repeat(10,minmax(0,1fr))}}
-.qms .picker-grid .product-card-body{gap:2px;padding:8px}
-.qms .picker-grid .product-card-body small{font-size:10px}
-.qms .picker-grid .product-card-body strong{font-size:11px}
-.qms .picker-grid .product-card-price{font-size:12px}
-.qms .picker-grid .product-card-flag{top:4px;left:4px}
-/* Layar sempit: tiap baris DataTable menjadi kartu; kolom pertama judul, sisanya dua kolom "label di atas isi". */
+/* Pilih Produk: kartu kecil; 40 per halaman (4/5/10 kolom) di laptop, 6 (2 kolom) di mobile. */
+.qms .product-grid.compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:720px){.qms .product-grid.compact{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:900px){.qms .product-grid.compact{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (min-width:1400px){.qms .product-grid.compact{grid-template-columns:repeat(10,minmax(0,1fr))}}
+.qms .product-grid.compact .product-card{border-radius:8px}
+.qms .product-grid.compact .product-card-body{padding:8px;gap:2px}
+.qms .product-grid.compact .product-card-body small{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qms .product-grid.compact .product-card-body strong{font-size:11px;line-height:1.3}
+.qms .product-grid.compact .product-card-price{font-size:12px}
+.qms .product-grid.compact .product-card-flag{top:4px;left:4px;font-size:10px;padding:2px 6px}
+
+/* ===== Responsif: laptop / tablet / mobile (audit Admin & Leader Specialist) ===== */
+/* Judul + aksi panel boleh turun baris; kontrol di header tidak menggencet judul. */
+.qms .panel-header{flex-wrap:wrap}
+.qms .panel-header>.table-tools{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+.qms .table-tools>.table-tools{flex-wrap:wrap;min-width:0;margin-top:0}
+/* Judul topbar dipotong, bukan mendorong ikon keluar layar. */
+.qms .topbar>div:not(.topbar-actions){min-width:0}
+.qms .topbar h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Isi baris barang yang dibuka tetap selebar layar saat tabelnya digeser. */
+.qms .item-expanded{position:sticky;left:12px;width:min(100%,calc(100vw - 64px));box-sizing:border-box}
+@media (min-width:821px) and (max-width:1100px){.qms .item-expanded{width:min(100%,calc(100vw - 170px))}}
 @media (max-width:720px){
-  .qms table.stacked{min-width:0;display:block;width:100%}
-  .qms table.stacked>thead{display:none}
-  .qms table.stacked>tbody{display:flex;flex-direction:column;gap:10px;padding:12px}
-  .qms table.stacked>tbody>tr{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:14px;border:1px solid var(--slate-200);border-radius:10px;background:#fff}
-  .qms table.stacked>tbody>tr.row-open{background:var(--slate-100)}
-  .qms table.stacked>tbody>tr>td{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;width:auto;height:auto;padding:0;border:0;background:none;overflow-wrap:anywhere;font-size:13px}
-  /* Kelas diulang agar menang atas aturan sel tabel expandable dan qms-compact. */
-  .qms.qms table.stacked.stacked>tbody>tr:not(.row-detail)>td:not(:first-child):not(.expand-col+td){height:auto;padding:0;border:0}
-  .qms table.stacked>tbody>tr>td::before{content:attr(data-label);color:var(--slate-500);font-size:11px;font-weight:600}
-  .qms table.stacked>tbody>tr>td:first-child,.qms table.stacked>tbody>tr>td.expand-col+td{grid-column:1/-1;padding:0 36px 10px 0;border-bottom:1px solid var(--slate-200);font-size:14px;font-weight:700}
-  .qms table.stacked>tbody>tr>td:first-child::before,.qms table.stacked>tbody>tr>td.expand-col+td::before{content:none}
-  .qms table.stacked>tbody>tr>td.expand-col{position:absolute;top:10px;right:10px;padding:0;border:0}
-  .qms table.stacked>tbody>tr>td.expand-col::before{content:none}
-  .qms table.stacked>tbody>tr>td[data-label="Pemohon"],.qms table.stacked>tbody>tr>td[data-label="Lokasi"],.qms table.stacked>tbody>tr>td[data-label="Item Done"]{grid-column:1/-1}
-  .qms table.stacked>tbody>tr>td[data-label="Item Done"]>*{width:100%}
-  .qms table.stacked>tbody>tr>td[data-label="Aksi"],.qms table.stacked>tbody>tr>td[data-label="Actions"]{grid-column:1/-1;align-items:flex-end}
-  .qms table.stacked>tbody>tr>td[data-label="Aksi"]::before,.qms table.stacked>tbody>tr>td[data-label="Actions"]::before{content:none}
-  .qms table.stacked>tbody>tr.row-detail{display:block;margin-top:-6px;padding:8px}
-  .qms table.stacked>tbody>tr.row-detail>td{display:block;grid-column:auto;padding:0;border:0;overflow-x:auto;font-weight:400}
-  .qms table.stacked>tbody>tr.row-detail>td::before{content:none}
+  .qms .panel-header>.table-tools{flex:1 1 100%;justify-content:flex-start}
+  .qms .table-tools:has(.filter-field){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch}
+  .qms .table-tools:has(.filter-field) .filter-field{min-width:0}
+  .qms .table-tools:has(.filter-field) .filter-field select{grid-row:auto;grid-column:auto;width:100%;min-width:0}
+  .qms .table-tools:has(.filter-field) .filter-field:has(.search-box){grid-column:1/-1}
+  .qms .view-switch{width:100%}
+  .qms .view-switch button{flex:1}
 }
-/* Rekap di layar sempit: info dua kolom, tiap barang menjadi kartu (tanpa geser samping). */
+@media (max-width:600px){
+  .qms .panel-header>.table-tools{margin-top:0}
+  .qms .table-tools:has(>.table-tools){grid-template-columns:1fr}
+  .qms .form-grid{grid-template-columns:1fr}
+  .qms .stats-grid.six .stat-icon{display:none}
+  .qms .modal-header,.qms .modal-body{padding-left:16px;padding-right:16px}
+}
+
+/* Mobile: tabel jadi daftar kartu. Tiap baris satu kartu (garis tepi, bayangan tipis, jarak antar kartu);
+   sel ber-`data-primary` jadi judul kartu, sel lain berpasangan label : isi. Tabel tanpa class `stack` tetap digeser. */
 @media (max-width:720px){
-  .qms .recap .kv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;border:1px solid var(--slate-200);border-radius:10px;background:#fff}
-  .qms .recap .kv:nth-child(2),.qms .recap .kv:last-child{grid-column:1/-1}
-  .qms.qms .recap table.recap-table{display:block;min-width:0;width:100%}
-  .qms .recap-table>thead{display:none}
-  .qms .recap-table>tbody{display:flex;flex-direction:column;gap:8px}
-  .qms .recap-table>tbody>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:12px;border:1px solid var(--slate-200);border-left:3px solid var(--blue-600);border-radius:10px;background:#fff}
-  .qms.qms .recap .recap-table>tbody>tr>td{display:block;min-width:0;height:auto;padding:0;border:0;background:none;font-size:13px;font-weight:600;overflow-wrap:anywhere}
-  .qms .recap-table>tbody>tr>td::before{content:attr(data-label);display:block;margin-bottom:2px;color:var(--slate-500);font-size:11px;font-weight:600}
-  .qms .recap-table>tbody>tr>td[data-label="Spesifikasi"],.qms .recap-table>tbody>tr>td[data-label="Produk"]{grid-column:1/-1}
+  .qms .table-wrap:has(>table.stack){padding:12px;background:var(--slate-50,#f8fafc);overflow-x:visible}
+  :is(.qms,.qms.qms-compact) table.stack{min-width:0;display:block}
+  :is(.qms,.qms.qms-compact) table.stack>thead{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0)}
+  :is(.qms,.qms.qms-compact) table.stack>tbody{display:block}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr{position:relative;display:grid;gap:8px;margin:0 0 12px;padding:14px 16px;border:1px solid var(--slate-200);border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(15,43,79,.06)}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr:last-child{margin-bottom:0}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr.clickable:active{background:#f5f8fc}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr.row-open{border-color:var(--blue-600)}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr>td{display:grid;grid-template-columns:minmax(84px,36%) minmax(0,1fr);gap:12px;align-items:start;height:auto;padding:0;border:0;background:transparent;font-size:12.5px}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr>td::before{content:attr(data-label);color:var(--slate-500);font-size:11px;font-weight:600;line-height:1.5}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr>td:not([data-label]),
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr>td[data-label=""]{grid-template-columns:minmax(0,1fr)}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr>td:not([data-label])::before,
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr>td[data-label=""]::before{display:none}
+  /* Judul kartu */
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr>td[data-primary]{order:-1;grid-template-columns:minmax(0,1fr);padding-bottom:10px;border-bottom:1px solid var(--slate-100);color:var(--navy-950);font-size:14px;font-weight:700}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr>td[data-primary]::before{display:none}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr:has(>td.expand-col)>td[data-primary]{padding-right:40px}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr>td.expand-col{position:absolute;top:8px;right:8px;display:block;width:auto;padding:0}
+  /* Detail yang dibuka menempel di bawah kartu induknya */
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr.row-detail{display:block;margin-top:-4px;padding:12px 16px;background:var(--slate-50,#f8fafc);box-shadow:none}
+  :is(.qms,.qms.qms-compact) table.stack>tbody>tr.row-detail>td{display:block;padding:0}
+  .qms tbody tr.clickable:hover td{background:transparent}
+  .qms tbody tr.clickable:hover{background:#f5f8fc}
+}
+
+/* Kalender task: lebar minimal tetap, layar sempit menggeser kalendernya (judul bulan dan legenda tetap diam). */
+.qms .calendar-scroll{margin:16px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#b9c9da transparent}
+.qms .calendar-scroll::-webkit-scrollbar{display:block;height:10px}
+.qms .calendar-scroll .calendar{min-width:720px;margin:0}
+.qms .calendar-scroll:focus-visible{outline:2px solid var(--blue-600);outline-offset:2px}
+
+/* Form detail task & approval: rapi di tablet dan mobile. */
+@media (max-width:1100px){
+  .qms .item-section{padding:14px}
+  .qms .item-banner{padding:10px 14px}
+}
+@media (max-width:720px){
+  .qms .panel-body{padding:16px}
+  .qms .item-section{margin-top:10px;padding:12px}
+  .qms .item-banner{margin-top:16px;font-size:13px}
+  .qms .item-card{padding:16px}
+  .qms .tabs{padding:0 12px;scroll-snap-type:x proximity}
+  .qms .tabs>*{flex:0 0 auto;scroll-snap-align:start}
+  .qms .field-pair{grid-template-columns:minmax(0,1fr) minmax(88px,.45fr);gap:12px}
+  /* Tombol aksi: tumpuk penuh lebar supaya mudah disentuh */
+  .qms .form-actions{flex-direction:column-reverse;align-items:stretch;padding:14px 16px}
+  .qms .form-actions>*{width:100%;justify-content:center}
+  .qms .bulk-bar>*{flex:1 1 100%;min-width:0!important}
+  .qms .bulk-bar .bulk-save{margin-left:0!important;flex-direction:column;align-items:stretch!important}
+  .qms .bulk-bar .bulk-save .primary-button{width:100%;justify-content:center}
+  .qms .item-alt-head{gap:8px}
+  .qms .secondary-button.item-alt-add{width:100%;justify-content:center}
+}
+@media (max-width:600px){
+  /* span2 pada grid 1 kolom membuat kolom bayangan; paksa satu kolom */
+  .qms .form-grid .field.span2,.qms .form-grid>.field-pair{grid-column:1/-1}
+  .qms .form-grid{gap:14px}
+}
+
+/* Mobile: detail barang memakai lebar penuh kartu (tabel sudah tidak digeser, jadi tak perlu sticky). */
+@media (max-width:720px){
+  .qms .item-expanded{position:static;width:auto}
+  .qms table.stack>tbody>tr.row-detail{padding:8px 0 0;background:transparent;border:0;margin-top:-6px}
+  .qms .item-expanded .table-wrap:has(>table.stack){padding:8px;background:var(--slate-50,#f8fafc);border-radius:10px}
+}
+@media (max-width:720px){
+  .qms.qms-compact table.stack>tbody>tr.row-detail>td{padding:0!important}
+  .qms .item-expanded .table-wrap:has(>table.stack){padding:0;background:transparent}
+  .qms .item-expanded table.stack>tbody>tr{padding:12px 14px}
+  .qms .item-expanded table.stack>tbody>tr>td[data-primary]{text-align:left}
+}
+@media (max-width:720px){
+  .qms .table-wrap:has(>table.stack){padding:10px}
+  .qms table.stack>tbody>tr.row-detail{padding:0!important}
+}
+@media (max-width:720px){.qms table.stack>tbody>tr>td[data-primary] .link-button{justify-content:flex-start;text-align:left}}
+@media (max-width:720px){.qms table.stack>tbody>tr>td.expand-col .link-button,.qms table.stack>tbody>tr>td.expand-col .icon-button{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px}}
+
+/* Price Database: filter boleh turun baris; mobile 2 kolom, cari satu baris penuh. */
+.qms .price-filters{max-width:100%;min-width:0}
+@media (max-width:1100px){.qms .panel-header>.price-filters,.qms .panel-header .price-filters{flex:1 1 100%;justify-content:flex-start!important}}
+@media (max-width:720px){
+  .qms .price-filters{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .qms .price-filters .price-filter{width:auto!important;min-width:0}
+  .qms .price-filters .price-search{grid-column:1/-1;min-width:0!important}
+}
+
+/* Tablet: tabel lebar jangan memotong kata di tengah (MER·EK); header utuh, tabel digeser bila perlu. */
+@media (min-width:721px) and (max-width:1100px){
+  .qms.qms-compact th{white-space:nowrap}
+  .qms.qms-compact td{overflow-wrap:break-word;word-break:normal}
+  .qms.qms-compact table:not(.expandable):not(.recap-table){min-width:900px}
+}
+
+/* New Task & daftar sejenis: alat (cari, kategori, tampilan) satu baris penuh di bawah judul pada tablet; satu lebar di mobile. */
+@media (max-width:1100px){
+  .qms .panel-header>.table-tools{flex:1 1 100%;justify-content:stretch}
+  .qms .panel-header>.table-tools>.table-tools{flex:1 1 320px}
+  .qms .panel-header>.table-tools .search-box{flex:1 1 200px;max-width:none}
+}
+@media (max-width:720px){
+  .qms .panel-header .table-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%}
+  .qms .panel-header .table-tools>.table-tools{flex:none}
+  .qms .panel-header .table-tools .search-box,.qms .panel-header .table-tools select,.qms .panel-header .table-tools .view-switch{box-sizing:border-box;width:100%;max-width:none;min-width:0;grid-row:auto;grid-column:auto}
+}
+
+/* Kartu penyedia di tab Generate SPH */
+.qms .item-card-head{flex-wrap:wrap}
+.qms .item-card-head>h3{flex:1 1 200px;min-width:0}
+.qms .item-card-head .secondary-button,.qms .item-card-head .primary-button{white-space:nowrap}
+@media (max-width:720px){
+  .qms .item-card-head{gap:12px}
+  .qms .item-card-head>div{display:grid!important;grid-template-columns:1fr 1fr;width:100%}
+  .qms .item-card-head>div>button{justify-content:center;width:100%}
+  .qms .item-card .kv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+  .qms .item-card .kv-grid .kv:nth-child(n+3){grid-column:1/-1}
+  .qms .sph-preview-bar{flex-direction:column;align-items:stretch;gap:8px}
+  .qms .sph-preview-bar>span{overflow-wrap:anywhere}
+  .qms .sph-preview-bar .secondary-button{justify-content:center}
+  .qms .sph-preview iframe{height:460px}
 }
