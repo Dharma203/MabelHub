@@ -100,18 +100,18 @@ export default function NotificationsPage() {
         items.map((n) => {
           const request = requests.rows.find((r) => r.requestId === n.requestId);
           return (
-            <div key={n.id}>
-              <button type="button" className={`list-row${n.isRead ? "" : " unread"}`} onClick={() => void open(n)}>
+            <div key={n.id} className={`list-row notif-row${n.isRead ? "" : " unread"}`}>
+              <button type="button" className="notif-main" onClick={() => void open(n)}>
                 <span className={`list-dot${n.isRead ? " read" : ""}`} />
                 <div>
                   <strong>{n.title ?? n.type ?? "Notifikasi"}</strong><p>{n.message}</p>
                   {request ? <ItemDoneBar items={request.items ?? []} /> : null}
                 </div>
-                <time>{fmtDateTime(n.createdAt)}</time>
               </button>
-              {request?.statusAkhir === "RILIS SPH" ? (
-                <div style={{ padding: "0 16px 12px" }}><SphDownloadButton requestId={request.requestId} /></div>
-              ) : null}
+              <div className="notif-side">
+                <time>{fmtDateTime(n.createdAt)}</time>
+                {request?.statusAkhir === "RILIS SPH" ? <SphDownloadButton requestId={request.requestId} /> : null}
+              </div>
             </div>
           );
         })

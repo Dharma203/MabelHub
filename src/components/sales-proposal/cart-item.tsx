@@ -30,6 +30,7 @@ import {
   STOCK_STATUSES,
   MAX_CATALOG_DISCOUNT,
   catalogPrice,
+  maxDiscountAboveFloor,
   priceAfterDiscount,
   type CatalogInfo,
   type PriceMode,
@@ -78,7 +79,10 @@ export function CartItem({
 
   // Produk manual berdiskon dari Harga Tayang yang diisi; produk katalog dari harga katalog.
   const base = item.isManual ? Number(item.hargaTayang) || 0 : catalog ? catalogPrice(catalog, mode) : 0;
-  const capDiscount = qms && !item.isManual;
+  // Produk katalog: diskon tidak boleh membuat harga di bawah Harga Partner (nominal maupun persen).
+  const floorCap = catalog && !item.isManual ? maxDiscountAboveFloor(base, catalog.partner) : 100;
+  const maxDiscount = Math.min(floorCap, qms && !item.isManual ? MAX_CATALOG_DISCOUNT : 100);
+  const capDiscount = maxDiscount < 100;
   const discount = base > 0 && item.harga > 0 ? Math.round(((base - item.harga) / base) * 10000) / 100 : 0;
   const belowFloor = catalog !== undefined && item.harga < catalog.partner;
   const name = item.nama || `produk ${index + 1}`;
@@ -326,7 +330,7 @@ export function CartItem({
           {base > 0 ? (
             <Cell className="col-span-2">
               <DrawerFormRow
-                label={capDiscount ? `Diskon % (maks ${MAX_CATALOG_DISCOUNT}%)` : "Diskon %"}
+                label={capDiscount ? `Diskon % (maks ${maxDiscount}%)` : "Diskon %"}
                 htmlFor={id("diskon")}
               >
                 <Input
@@ -335,12 +339,12 @@ export function CartItem({
                   step="any"
                   placeholder="0"
                   value={discountText ?? (discount || "")}
-                  max={capDiscount ? MAX_CATALOG_DISCOUNT : undefined}
+                  max={capDiscount ? maxDiscount : undefined}
                   onChange={(e) => {
                     const raw = e.target.value;
-                    const value = capDiscount ? Math.min(Number(raw), MAX_CATALOG_DISCOUNT) : Number(raw);
-                    setDiscountText(capDiscount && Number(raw) > MAX_CATALOG_DISCOUNT ? String(MAX_CATALOG_DISCOUNT) : raw);
-                    if (raw) onChange({ harga: priceAfterDiscount(base, value) });
+                    const value = capDiscount ? Math.min(Number(raw), maxDiscount) : Number(raw);
+                    setDiscountText(capDiscount && Number(raw) > maxDiscount ? String(maxDiscount) : raw);
+                    if (raw) onChange({ harga: Math.max(priceAfterDiscount(base, value), catalog && !item.isManual ? catalog.partner : 0) });
                   }}
                   onBlur={() => setDiscountText(null)}
                 />

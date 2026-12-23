@@ -492,3 +492,36 @@ body:has(.qms){
 
 .qms .sales-bar-row{grid-template-columns:minmax(0,280px) minmax(0,1fr) 28px}
 .qms .sales-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qms table.expandable>tbody>tr:not(.row-detail)>td{border-top:1px solid var(--slate-300,#cbd5e1)}
+.qms table.expandable>tbody>tr.row-open>td,.qms table.expandable>tbody>tr.row-detail>td{background:var(--slate-100)}
+.qms table.expandable>tbody>tr.row-detail>td{border-top:1px solid var(--slate-200);border-bottom:2px solid var(--slate-300,#cbd5e1)}
+.qms .sph-download{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:1px solid var(--blue-600);border-radius:8px;background:#fff;color:var(--blue-600);font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}
+.qms .sph-download:hover:not(:disabled){background:#eff6ff}
+.qms .sph-download:focus-visible{outline:2px solid var(--blue-600);outline-offset:2px}
+.qms .sph-download:disabled{opacity:.6;cursor:wait}
+.qms .chart-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;align-items:stretch}
+.qms .chart-pair>.panel{display:flex;flex-direction:column}
+.qms .chart-pair .pie-chart{flex-direction:row;align-items:center;gap:24px}
+.qms .chart-pair .pie-chart-legend{flex:1;min-width:0}
+@media (max-width:980px){.qms .chart-pair{grid-template-columns:1fr}.qms .chart-pair .pie-chart{flex-direction:column;align-items:stretch}}
+/* Tabel dengan baris yang bisa di-expand dibuat ringkas agar muat tanpa scroll horizontal. */
+.qms table.expandable{min-width:0}
+.qms table.expandable table{min-width:0}
+.qms table.expandable>thead>tr>th,.qms table.expandable>tbody>tr>td{padding-left:10px;padding-right:10px}
+.qms table.expandable>tbody>tr:not(.row-detail)>td{height:48px}
+.qms table.expandable>thead>tr>th.expand-col,.qms table.expandable>tbody>tr>td.expand-col{width:28px;padding-left:6px;padding-right:0}
+.qms table.expandable .icon-button{width:24px;height:24px;padding:4px;font-size:12px}
+.qms table.expandable .icon-button svg{width:14px;height:14px}
+/* Dropdown react-select di form embed disamakan dengan tinggi kontrol lain (38px). */
+.qms .legacy-embed div[class$="-control"]{height:38px!important;min-height:38px!important}
+.qms .deadline-info{flex:1;min-width:0}
+.qms .deadline-info p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qms .deadline-meta{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;font-size:12px;font-weight:600;color:var(--slate-700)}
+.qms .deadline-meta .deadline-late{font-weight:700}
+.qms .deadline-badge{padding:2px 8px;border-radius:999px;background:#fdeeee;color:#b91c1c;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+.qms .notif-row{align-items:stretch;gap:0;padding:0}
+.qms .notif-row:hover{background:var(--slate-100)}
+.qms .notif-row.unread:hover{background:#dcebf9}
+.qms .notif-main{flex:1;min-width:0;display:flex;align-items:flex-start;gap:12px;padding:14px 12px 14px 20px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.qms .notif-main:focus-visible{outline:2px solid var(--blue-600);outline-offset:-2px}
+.qms .notif-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:10px;padding:14px 20px}

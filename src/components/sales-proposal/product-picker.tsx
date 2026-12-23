@@ -256,6 +256,7 @@ export function ManualProductForm({
             value={fields.nama}
             onChange={(e) => setName(e.target.value)}
             placeholder="Contoh: Videotron P2.5 Indoor"
+            className="rounded-xl"
           />
           <datalist id="manual-product-history">
             {history.map((h) => (
@@ -273,6 +274,7 @@ export function ManualProductForm({
               value={fields.kategori}
               onChange={(kategori) => setFields((f) => ({ ...f, kategori, subKategori: "" }))}
               options={toOptions(categories.map(categoryLabel))}
+              className="rounded-xl"
             />
           </DrawerFormRow>
           <DrawerFormRow label="Sub Kategori" htmlFor="manual-sub">
@@ -283,40 +285,50 @@ export function ManualProductForm({
               value={fields.subKategori}
               onChange={(subKategori) => setFields((f) => ({ ...f, subKategori }))}
               options={toOptions(subcategoriesForGroup(mappings, group))}
+              className="rounded-xl"
             />
           </DrawerFormRow>
         </>
       ) : null}
-      <DrawerFormRow label="Harga Tayang (Rp)" htmlFor="manual-tayang" required={qms}>
-        <MoneyInput
-          id="manual-tayang"
-          value={hargaTayang}
-          onChange={setHargaTayang}
-          placeholder={qms ? "Contoh: 15.000.000" : "Opsional (Harga Awal)"}
-        />
-      </DrawerFormRow>
-      {qms ? (
-        <DrawerFormRow label="Diskon %" htmlFor="manual-diskon">
-          <Input
-            id="manual-diskon"
-            type="number"
-            step="any"
-            min={0}
-            placeholder="0"
-            value={diskon}
-            onChange={(e) => setDiskon(e.target.value)}
-          />
-          {Number(hargaTayang) > 0 ? (
-            <p className="text-xs text-muted-foreground">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <DrawerFormRow label="Harga Tayang (Rp)" htmlFor="manual-tayang" required={qms}>
+            <MoneyInput
+              id="manual-tayang"
+              value={hargaTayang}
+              onChange={setHargaTayang}
+              placeholder={qms ? "Contoh: 15.000.000" : "Opsional (Harga Awal)"}
+              className="rounded-xl"
+            />
+          </DrawerFormRow>
+          {qms && Number(hargaTayang) > 0 ? (
+            <p className="mt-1 text-xs text-muted-foreground">
               Harga setelah diskon: {formatRupiah(priceAfterDiscount(Number(hargaTayang), Number(diskon) || 0))}
             </p>
           ) : null}
-        </DrawerFormRow>
-      ) : (
+        </div>
+        {qms ? (
+          <div className="w-24 shrink-0">
+            <DrawerFormRow label="Diskon %" htmlFor="manual-diskon">
+              <Input
+                id="manual-diskon"
+                type="number"
+                step="any"
+                min={0}
+                placeholder="0"
+                value={diskon}
+                onChange={(e) => setDiskon(e.target.value)}
+                className="rounded-xl"
+              />
+            </DrawerFormRow>
+          </div>
+        ) : null}
+      </div>
+      {!qms ? (
         <DrawerFormRow label="Harga Final (Rp)" htmlFor="manual-harga" required>
           <MoneyInput id="manual-harga" value={harga} onChange={setHarga} placeholder="Contoh: 15.000.000" />
         </DrawerFormRow>
-      )}
+      ) : null}
       <div className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
         <DrawerFormRow label="Spesifikasi" htmlFor="manual-spek">
           <Textarea
@@ -325,6 +337,7 @@ export function ManualProductForm({
             placeholder="Tulis spesifikasi lengkap di sini..."
             value={fields.spesifikasi}
             onChange={(e) => setFields((f) => ({ ...f, spesifikasi: e.target.value }))}
+            className="rounded-xl"
           />
         </DrawerFormRow>
       </div>
@@ -334,6 +347,7 @@ export function ManualProductForm({
           placeholder="Contoh: 40.50%"
           value={fields.tkdn}
           onChange={(e) => setFields((f) => ({ ...f, tkdn: e.target.value }))}
+          className="rounded-xl"
         />
       </DrawerFormRow>
       <DrawerFormRow label={qms ? "Link Produk Tayang (Opsional)" : "Link Produk (Opsional)"} htmlFor="manual-link">
@@ -343,6 +357,7 @@ export function ManualProductForm({
           value={fields.link}
           onChange={(e) => setFields((f) => ({ ...f, link: e.target.value }))}
           placeholder="https://..."
+          className="rounded-xl"
         />
       </DrawerFormRow>
       {qms ? (
@@ -353,6 +368,7 @@ export function ManualProductForm({
             value={fields.linkEcom}
             onChange={(e) => setFields((f) => ({ ...f, linkEcom: e.target.value }))}
             placeholder="https://..."
+            className="rounded-xl"
           />
         </DrawerFormRow>
       ) : null}
@@ -382,7 +398,7 @@ export function ManualProductForm({
                 </Button>
               </>
             ) : null}
-            <Button asChild variant="outline" className="focus-within:ring-2 focus-within:ring-ring" aria-disabled={uploading}>
+            <Button asChild variant="outline" className="focus-within:ring-2 focus-within:ring-ring rounded-xl" aria-disabled={uploading}>
               <label>
                 {uploading ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -407,7 +423,7 @@ export function ManualProductForm({
         </DrawerFormRow>
       </div>
       {error ? <ErrorNotice message={error} className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"} /> : null}
-      <Button type="button" variant="outline" onClick={submit} disabled={uploading} className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
+      <Button type="button" variant="outline" onClick={submit} disabled={uploading} className={qms ? "rounded-xl sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
         <Plus className="size-4" aria-hidden />
         Tambah ke Keranjang
       </Button>

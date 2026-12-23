@@ -1158,7 +1158,7 @@ export function EProcurementRequestForm({
             <h2 className='mb-5 text-lg font-bold text-slate-800'>
               Informasi Request
             </h2>
-            <div className='grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3'>
+            <div className={cn('grid grid-cols-1 gap-5 md:grid-cols-2', embedded ? 'md:grid-cols-4' : 'xl:grid-cols-3')}>
               <div>
                 <label className='text-sm font-semibold text-blue-600'>
                   REQUESTOR
@@ -1558,7 +1558,7 @@ export function EProcurementRequestForm({
                     // Lokasi lama (huruf kapital) tetap tampil sebagai pilihan saat request diedit.
                     ...(lokasi[0] && !paramLokasi.includes(lokasi[0]) ? [lokasi[0]] : []).concat(paramLokasi).map((l) => ({ value: l, label: l })),
                   ]}
-                  className='mt-1 border-0 bg-white'
+                  className='mt-2 border-0 bg-white'
                   placeholder='Pilih Lokasi...'
                 />
               </div>
@@ -1577,26 +1577,36 @@ export function EProcurementRequestForm({
                   onChange={setBendera}
                   options={paramBendera.map((b) => ({ value: b, label: b }))}
                   isClearable
-                  className='mt-1 border-0 bg-white'
+                  className='mt-2 border-0 bg-white'
                   placeholder='Pilih Bendera...'
                 />
               </div>
 
-              <div className='md:col-span-2 xl:col-span-3'>
+              <div className={embedded ? undefined : 'md:col-span-2 xl:col-span-3'}>
                 <label
                   htmlFor='catatan-header'
                   className='text-sm font-semibold text-blue-600'
                 >
                   CATATAN HEADER
                 </label>
-                <Textarea
-                  id='catatan-header'
-                  value={catatanHeader}
-                  onChange={(e) => setCatatanHeader(e.target.value)}
-                  rows={2}
-                  placeholder='Tulis catatan untuk request ini...'
-                  className='mt-2 min-h-14 resize-y rounded-xl border-gray-200 px-4'
-                />
+                {embedded ? (
+                  <input
+                    id='catatan-header'
+                    value={catatanHeader}
+                    onChange={(e) => setCatatanHeader(e.target.value)}
+                    placeholder='Tulis catatan untuk request ini...'
+                    className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                  />
+                ) : (
+                  <Textarea
+                    id='catatan-header'
+                    value={catatanHeader}
+                    onChange={(e) => setCatatanHeader(e.target.value)}
+                    rows={2}
+                    placeholder='Tulis catatan untuk request ini...'
+                    className='mt-2 min-h-14 resize-y rounded-xl border-gray-200 px-4'
+                  />
+                )}
               </div>
             </div>
           </section>
@@ -1754,7 +1764,7 @@ export function EProcurementRequestForm({
                             value: subKategori,
                             label: subKategori,
                           })),
-                          ...(embedded
+                          ...(embedded && it.kategori !== MAIN_KEY
                             ? [{ value: NO_SUBCATEGORY, label: NO_SUBCATEGORY }]
                             : []),
                         ]}

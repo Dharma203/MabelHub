@@ -1,5 +1,6 @@
 "use client";
 
+import { Download, Loader2 } from "lucide-react";
 import { useState } from "react";
 
 import { useQms } from "./qms-context";
@@ -19,7 +20,8 @@ export function SphDownloadButton({ requestId }: { requestId: string }) {
     }
   };
   return (
-    <button type="button" className="secondary-button" disabled={busy} onClick={() => void download()}>
+    <button type="button" className="sph-download" disabled={busy} onClick={() => void download()}>
+      {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
       {busy ? "Menyiapkan…" : "Download PDF SPH"}
     </button>
   );
