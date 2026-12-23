@@ -1,5 +1,6 @@
 "use client";
 
+import { NoPhoto } from "@/components/ui/no-photo";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -130,7 +131,7 @@ export default function CatalogPage() {
               <Link key={p._id} href={`/qms/catalog/${p._id}`} className="product-card">
                 <div className="product-card-img">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {img ? <img src={img} alt={p.namaProduk ?? "Produk"} loading="lazy" /> : <span>Tanpa foto</span>}
+                  {img ? <img src={img} alt={p.namaProduk ?? "Produk"} loading="lazy" /> : <NoPhoto />}
                   {p.statusDraf && <span className="badge todo product-card-flag">Draft</span>}
                 </div>
                 <div className="product-card-body">

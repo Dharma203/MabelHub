@@ -30,15 +30,40 @@ function SalesDashboard() {
     <>
       <LoadState state={state}>
         <StatusTiles summary={summary} label="Form Quotation" />
-        <div className="chart-pair">
-          <Panel kicker="Ringkasan" title="Status Request">
-            <div className="panel-body">
-              {summary.total === 0 ? (
-                <EmptyRow text="Belum ada data." />
-              ) : (
-                <PieChart label="Jumlah request per status" data={STATUSES.filter((k) => summary[k] > 0).map((k) => ({ label: k, total: summary[k] }))} />
-              )}
-            </div>
+        <SphChart
+          leadPanel={(
+            <Panel kicker="Ringkasan" title="Status Request">
+              <div className="panel-body">
+                {summary.total === 0 ? (
+                  <EmptyRow text="Belum ada data." />
+                ) : (
+                  <PieChart label="Jumlah request per status" data={STATUSES.filter((k) => summary[k] > 0).map((k) => ({ label: k, total: summary[k] }))} />
+                )}
+              </div>
+            </Panel>
+          )}
+        />
+        <div className="content-grid six">
+          <Panel kicker="Terbaru" title="Request Saya" actions={<Link className="text-button" href="/qms/sales/eproc">Lihat semua</Link>}>
+            {latest.length === 0 ? (
+              <EmptyRow text="Belum ada data." />
+            ) : (
+              <div className="table-wrap" tabIndex={0}>
+                <table style={{ minWidth: 0 }}>
+                  <thead><tr>{["Request", "Pemohon", "Lokasi", "Status"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                  <tbody>
+                    {latest.map((r) => (
+                      <tr key={r.requestId}>
+                        <td><Link className="mono" href={href(r.requestId)}>{r.requestId}</Link></td>
+                        <td><ClipText>{r.pemohon || r.requestor}</ClipText></td>
+                        <td><ClipText>{r.lokasi}</ClipText></td>
+                        <td><RequestStatusPill status={r.statusUsulan} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Panel>
           <Panel kicker="Perlu perhatian" title="Upcoming Deadline" actions={<Link className="text-button" href="/qms/sales/eproc">Lihat semua</Link>}>
             {upcoming.length === 0 ? (
@@ -63,28 +88,6 @@ function SalesDashboard() {
             )}
           </Panel>
         </div>
-        <SphChart />
-        <Panel kicker="Terbaru" title="Request Saya" actions={<Link className="text-button" href="/qms/sales/eproc">Lihat semua</Link>}>
-          {latest.length === 0 ? (
-            <EmptyRow text="Belum ada data." />
-          ) : (
-            <div className="table-wrap" tabIndex={0}>
-              <table style={{ minWidth: 0 }}>
-                <thead><tr>{["Request", "Pemohon", "Lokasi", "Status"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-                <tbody>
-                  {latest.map((r) => (
-                    <tr key={r.requestId}>
-                      <td><Link className="mono" href={href(r.requestId)}>{r.requestId}</Link></td>
-                      <td><ClipText>{r.pemohon || r.requestor}</ClipText></td>
-                      <td><ClipText>{r.lokasi}</ClipText></td>
-                      <td><RequestStatusPill status={r.statusUsulan} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
       </LoadState>
     </>
   );

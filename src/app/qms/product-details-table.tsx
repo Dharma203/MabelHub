@@ -445,10 +445,12 @@ export function ProductDetailsTable({
                           <label htmlFor={`lia-${id}`}>Link Inaproc<Req /></label>
                           <input id={`lia-${id}`} type="url" disabled={off("linkInaprocAdmin")} value={String(value(id, "linkInaprocAdmin", it.linkInaprocAdmin))} onChange={(e) => setField(id, { linkInaprocAdmin: e.target.value })} />
                         </div>
+                        {!hideVendorPrice && (
                         <div className="field">
                           <label htmlFor={`lea-${id}`}>Link E-Commerce<Req /></label>
                           <input id={`lea-${id}`} type="url" disabled={off("linkEcomAdmin")} value={String(value(id, "linkEcomAdmin", it.linkEcomAdmin))} onChange={(e) => setField(id, { linkEcomAdmin: e.target.value })} />
                         </div>
+                        )}
                         <div className="field">
                           <label htmlFor={`ty-${id}`}>Sudah Tayang di Inaproc?<Req /></label>
                           <div className="rs-wrap">

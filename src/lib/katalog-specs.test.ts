@@ -15,20 +15,24 @@ describe('katalog-specs registry dari category-mappings', () => {
     expect(backupFamily('MAIN_PRODUCT_DAN_LAINNYA')).toEqual(['MAIN_PRODUCT_DAN_LAINNYA'])
   })
 
-  it('memiliki 5 grup terpakai dan total 106 sub-kategori', () => {
+  it('memiliki 6 kategori terpakai (Main Product dan Lainnya terpisah) dengan sub-kategori yang sama', () => {
     expect(PRODUCT_SPEC_REGISTRY.map((g) => g.name)).toEqual([
       'Elektronik - Home Use',
       'Elektronik - Office',
       'Elektronik - Instalasi',
       'Meubelair',
-      'Main Product + Lainnya',
+      'Main Product',
+      'Lainnya',
     ])
 
     const totalSub = PRODUCT_SPEC_REGISTRY.reduce(
       (sum, g) => sum + g.subcategories.length,
       0,
     )
-    expect(totalSub).toBe(106)
+    const main = PRODUCT_SPEC_REGISTRY.find((g) => g.name === 'Main Product')!
+    const lainnya = PRODUCT_SPEC_REGISTRY.find((g) => g.name === 'Lainnya')!
+    expect(lainnya.subcategories).toEqual(main.subcategories)
+    expect(totalSub - main.subcategories.length).toBe(106)
   })
 
   it('menjaga id sub-kategori unik di setiap grup dan mempertahankan Monitor PC', () => {

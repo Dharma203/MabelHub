@@ -1,6 +1,7 @@
 'use client'
 
 import { isLeaderRole } from "@/lib/roles";
+import { ImageIcon, ImagePlus } from 'lucide-react'
 import React, { useMemo, useState, useEffect, useRef } from 'react'
 
 import { useSession } from '@/components/session/SessionProvider'
@@ -25,12 +26,16 @@ import {
   NO_SUBCATEGORY,
   subcategoriesForMainProductGroup,
   type MainProductGroup,
+  catalogProductToItemFields,
+  penyediaForBendera,
   subcategoriesForGroup,
   type SubCategoryMapping,
   validateBrandPhotos,
   validateProductFields,
 } from '@/lib/eproc-product-fields'
 import { ProductPhotoThumb } from '@/components/ui/product-photo-thumb'
+import { CatalogCardPicker, type PickerProduct } from '@/components/e-procurement/catalog-card-picker'
+import { isPlaceholderPhoto } from '@/lib/katalog-photos'
 import { ThousandsInput } from '@/components/ui/thousands-input'
 import {
   preparePhoto,
@@ -161,6 +166,8 @@ export function EProcurementRequestForm({
   const [editing, setEditing] = useState(false)
   const [detailError, setDetailError] = useState('')
   const readOnly = !!detailId && !editing
+  // Leader/Admin Sales tidak mengelola harga tayang & link di detail quotation.
+  const hideTayang = !!detailId && ['LEADER_SALES', 'ADMIN_SALES'].includes(user?.role ?? '')
 
   // ✅ assignee options (team members or all users)
   const [assigneeOptions, setAssigneeOptions] = useState<TeamMember[]>([])
@@ -464,6 +471,59 @@ export function EProcurementRequestForm({
       },
     ])
   }
+
+  // Pilih Produk (katalog): produk yang sama ditambah qty-nya, bukan baris baru.
+  const [pickedItems, setPickedItems] = useState<Record<string, string>>({})
+  const canPickCatalog =
+    embedded && !detailId && ['SALES', 'LEADER_SALES'].includes(user?.role ?? '')
+  const pickCatalogProduct = (product: PickerProduct) => {
+    const rowId = pickedItems[product._id]
+    if (rowId && items.some((x) => x.id === rowId)) {
+      setItems((prev) =>
+        prev.map((x) => (x.id === rowId ? { ...x, qty: x.qty + 1 } : x)),
+      )
+      return
+    }
+    const fields = catalogProductToItemFields(product, categoryOptions, categoryMappings, bendera)
+    const id = String(Date.now() + Math.random().toString(36).slice(2, 7))
+    const row: ProductItem = {
+      id,
+      qty: 1,
+      paguPerItem: 0,
+      linkEcom: '',
+      ...fields,
+      kategori: fields.kategori as SpecialistCategory | '',
+    }
+    if (fields.kategori === MAIN_KEY)
+      setMainGroups((prev) => ({ ...prev, [id]: fields.mainGroup ?? mainProductGroupOf(fields.subKategori) }))
+    setPickedItems((prev) => ({ ...prev, [product._id]: id }))
+    void prefillBrandPhoto(product.fotoUtama, fields.merek)
+    setItems((prev) => {
+      const blank = prev.length === 1 && !prev[0].merek && !prev[0].kategori && !prev[0].spesifikasi && !prev[0].hargaTayang
+      return blank ? [row] : [...prev, row]
+    })
+  }
+  // Foto katalog jadi foto request ini (diunggah sebagai milik request); katalog tidak disentuh.
+  const prefillBrandPhoto = async (url: string | undefined, merek: string) => {
+    const brandKey = normalizeBrandKey(merek)
+    if (!brandKey || !url || isPlaceholderPhoto(url)) return
+    if (pendingPhotos[brandKey] || brandPhotos[brandKey]) return
+    try {
+      const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}proxy=1`)
+      if (!res.ok) return
+      const blob = await res.blob()
+      const photo = await preparePhoto(new File([blob], 'katalog', { type: blob.type }))
+      setPendingPhotos((prev) => (prev[brandKey] ? prev : { ...prev, [brandKey]: photo }))
+    } catch {
+      // Foto katalog gagal dimuat: foto bisa diunggah manual.
+    }
+  }
+  const pickedCounts = Object.fromEntries(
+    Object.entries(pickedItems).flatMap(([pid, rid]) => {
+      const row = items.find((x) => x.id === rid)
+      return row ? [[pid, row.qty]] : []
+    }),
+  )
 
   const removeItem = (id: string) => {
     setItems((prev) => prev.filter((x) => x.id !== id))
@@ -1601,6 +1661,17 @@ export function EProcurementRequestForm({
             </div>
           </section>
 
+          {canPickCatalog && (
+            <CatalogCardPicker
+              key={bendera}
+              penyedia={bendera ? penyediaForBendera(bendera) : ''}
+              onPick={pickCatalogProduct}
+              counts={pickedCounts}
+              categories={categoryOptions}
+              mappings={categoryMappings}
+            />
+          )}
+
           <section className='flex flex-col gap-6 md:flex-row md:items-center md:justify-between'>
             <div className='flex items-center gap-1.5'>
               <h2 className={embedded ? 'text-lg font-bold text-slate-800' : 'text-3xl my-6 font-semibold text-black'}>
@@ -1757,6 +1828,15 @@ export function EProcurementRequestForm({
                           ...(embedded && it.kategori !== MAIN_KEY
                             ? [{ value: NO_SUBCATEGORY, label: NO_SUBCATEGORY }]
                             : []),
+                          // Sub-kategori dari katalog yang di luar daftar Main/Lainnya tetap tampil.
+                          ...(embedded && it.kategori === MAIN_KEY && it.subKategori &&
+                            !subcategoriesForMainProductGroup(
+                              categoryMappings,
+                              it.kategori,
+                              mainGroups[it.id] ?? mainProductGroupOf(it.subKategori),
+                            ).includes(it.subKategori)
+                            ? [{ value: it.subKategori, label: it.subKategori }]
+                            : []),
                         ]}
                         className='mt-2 border-0 bg-white'
                         placeholder='Pilih Produk...'
@@ -1773,12 +1853,6 @@ export function EProcurementRequestForm({
                       <label className='text-sm font-semibold text-blue-600'>
                         FOTO{embedded ? ' (OPSIONAL)' : ''}
                       </label>
-                      <input
-                        type='file'
-                        accept='image/jpeg,image/png,image/webp'
-                        onChange={(e) => handleBrandPhoto(e, it.merek)}
-                        className='mt-2 block h-12 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1 file:font-semibold file:text-blue-700'
-                      />
                       {(() => {
                         const brand = normalizeBrandKey(it.merek)
                         const pending = pendingPhotos[brand]
@@ -1786,25 +1860,31 @@ export function EProcurementRequestForm({
                         const thumb =
                           pending?.thumbUrl ?? brandThumbs[brand] ?? full
                         return (
-                          <>
-                            <p className='mt-1 text-xs text-gray-500'>
-                              {pending
-                                ? `Foto merek "${it.merek}" akan diunggah saat request dikirim.`
-                                : full
-                                  ? `Foto merek "${it.merek}" tersimpan dan dipakai bersama produk bermerek sama.`
-                                  : 'Isi merek terlebih dahulu; satu foto akan dipakai bersama untuk merek yang sama. Foto diperkecil otomatis.'}
-                            </p>
-                            {full && (
-                              <div className='mt-2'>
-                                <ProductPhotoThumb
-                                  full={full}
-                                  thumb={thumb}
-                                  alt={`foto merek ${it.merek}`}
-                                  caption='Klik untuk memperbesar'
-                                />
+                          <div className='mt-2 flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-3'>
+                            {full ? (
+                              <ProductPhotoThumb
+                                full={full}
+                                thumb={thumb}
+                                alt={`foto merek ${it.merek}`}
+                              />
+                            ) : (
+                              <div className='grid size-24 shrink-0 place-items-center rounded-md border border-dashed border-gray-300 bg-gray-50 text-gray-400'>
+                                <ImageIcon className='size-8' strokeWidth={1.5} aria-hidden />
                               </div>
                             )}
-                          </>
+                            <div className='flex min-w-0 flex-col items-start gap-2'>
+                              <label className='inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-blue-50 px-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 focus-within:ring-2 focus-within:ring-blue-300 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50'>
+                                <ImagePlus className='size-4' aria-hidden />
+                                {full ? 'Ganti foto' : 'Unggah foto'}
+                                <input
+                                  type='file'
+                                  accept='image/jpeg,image/png,image/webp'
+                                  onChange={(e) => handleBrandPhoto(e, it.merek)}
+                                  className='sr-only'
+                                />
+                              </label>
+                            </div>
+                          </div>
                         )
                       })()}
                     </div>
@@ -1884,6 +1964,8 @@ export function EProcurementRequestForm({
                       />
                     </div>
 
+                    {!hideTayang && (
+                      <>
                     <div className='md:col-span-3'>
                       <label className='text-sm font-semibold text-blue-600'>
                         HARGA TAYANG{embedded ? ' (OPSIONAL)' : ''}
@@ -1923,6 +2005,8 @@ export function EProcurementRequestForm({
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
                     </div>
+                      </>
+                    )}
                   </div>
 
                   {embedded && (

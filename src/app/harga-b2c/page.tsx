@@ -10,6 +10,7 @@ import { Toast } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
 import { DataPagination } from "@/components/ui/data-pagination";
 import { EmptyState } from "@/components/ui/empty-state";
+import { CATALOG_MAIN_LABEL } from "@/lib/roles";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Input } from "@/components/ui/input";
 import { fmtDate } from "@/lib/format-date";
@@ -30,7 +31,7 @@ type Product = {
 };
 type Page = { data: Product[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } };
 
-const MAIN_PRODUCT = "Main Product + Lainnya";
+const MAIN_PRODUCT = CATALOG_MAIN_LABEL;
 const digits = (v: string) => v.replace(/[^0-9]/g, "");
 const thousands = (v: string) => (v ? Number(v).toLocaleString("id-ID") : "");
 

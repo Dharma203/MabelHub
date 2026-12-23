@@ -1,4 +1,6 @@
 import {
+  catalogProductToItemFields,
+  penyediaForBendera,
   subcategoriesForMainProductGroup,
   normalizeBrandKey,
   isSwastaKlpd,
@@ -116,5 +118,48 @@ describe("pemisahan Main Product dan Lainnya", () => {
       "pc aio (all in one)",
     ]);
     expect(subcategoriesForMainProductGroup(mappings, g, "LAINNYA")).toEqual(["BATTERY"]);
+  });
+});
+
+describe("catalogProductToItemFields", () => {
+  const mappings = [{ subKategori: "LAPTOP", group: "ELEKTRONIK_OFFICE" }];
+  const categories = ["ELEKTRONIK_OFFICE", "MEUBELAIR"];
+
+  it("mengisi baris dari produk katalog", () => {
+    expect(
+      catalogProductToItemFields(
+        { namaProduk: "Laptop X", kategori: "Elektronik - Office", subKategori: "laptop", merek: "HDe", spesifikasiProduk: "i5 16GB", hargaProduk: 9000000, linkMabel: "m", linkArdit: "a" },
+        categories,
+        mappings,
+        "Ardit",
+      ),
+    ).toEqual({ merek: "HDe", kategori: "ELEKTRONIK_OFFICE", subKategori: "LAPTOP", spesifikasi: "i5 16GB", hargaTayang: 9000000, linkInaproc: "a" });
+  });
+
+  it("mengosongkan kategori yang tidak dikenal, merek default, dan harga nol", () => {
+    expect(
+      catalogProductToItemFields({ namaProduk: "Kursi", kategori: "Umum", merek: "Tanpa Merek", hargaProduk: 0 }, categories, mappings),
+    ).toEqual({ merek: "", kategori: "", subKategori: "", spesifikasi: "Kursi", hargaTayang: "", linkInaproc: "" });
+  });
+});
+
+describe("penyediaForBendera", () => {
+  it("memetakan bendera ke kata kunci penyedia katalog", () => {
+    expect(penyediaForBendera("CV Ardit Solusi Nusantara")).toBe("ardit");
+    expect(penyediaForBendera("Mabel Solusi Mandiri")).toBe("mabel");
+    expect(penyediaForBendera(" Lainnya ")).toBe("Lainnya");
+  });
+});
+
+describe("kategori katalog Main Product / Lainnya", () => {
+  const mappings = [{ subKategori: "VIDEOTRON", group: "MAIN_PRODUCT_DAN_LAINNYA" }];
+  const categories = ["ELEKTRONIK_OFFICE", "MAIN_PRODUCT_DAN_LAINNYA"];
+
+  it("keduanya masuk kategori form yang sama (admin Main Product + Lainnya)", () => {
+    const main = catalogProductToItemFields({ namaProduk: "HDe LED", kategori: "Main Product", subKategori: "videotron" }, categories, mappings);
+    const lain = catalogProductToItemFields({ namaProduk: "Genset", kategori: "Lainnya" }, categories, mappings);
+    expect([main.kategori, lain.kategori]).toEqual(["MAIN_PRODUCT_DAN_LAINNYA", "MAIN_PRODUCT_DAN_LAINNYA"]);
+    expect([main.mainGroup, lain.mainGroup]).toEqual(["MAIN", "LAINNYA"]);
+    expect(main.subKategori).toBe("VIDEOTRON");
   });
 });

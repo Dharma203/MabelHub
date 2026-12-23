@@ -6,7 +6,7 @@ import { MAX_PAGE_SIZE, MAX_SEARCH_LENGTH, escapeRegex } from "@/lib/contract-qu
 import { rolesFor } from "@/lib/permissions";
 import { catalogPhotoUrl } from "@/lib/katalog-photos";
 import { QUOTATION_COMPANIES, type QuotationCompany, type QuotationItem, type QuotationLine } from "@/lib/quotation";
-import type { Role } from "@/lib/roles";
+import { catalogCategoryFor, type Role } from "@/lib/roles";
 
 export const PROPOSAL_ROLES: readonly Role[] = rolesFor("proposal.manage");
 
@@ -441,7 +441,7 @@ export function toCatalogProduct(item: ProposalItem, perusahaan: string, created
   return {
     namaProduk: item.nama,
     spesifikasiProduk: item.spesifikasi || item.nama,
-    kategori: item.kategori || "Umum",
+    kategori: catalogCategoryFor(item.kategori || "Umum", item.nama),
     subKategori: item.subKategori || "",
     merek: "Tanpa Merek",
     jenisProduk: "Barang",
