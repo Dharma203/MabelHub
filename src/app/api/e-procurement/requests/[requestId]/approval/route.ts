@@ -71,6 +71,19 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
       return NextResponse.json({ data: { terms: parsed.value.terms } });
     }
 
+    if (parsed.value.kind === "feeMargin") {
+      const { feeMargin } = parsed.value;
+      const now = new Date();
+      await col.updateOne({ requestId }, { $set: { feeMargin, updatedAt: now } });
+      await db.collection("eproc_history").insertOne({
+        requestId,
+        action: `Margin & fee diperbarui: margin ${feeMargin.margin === "" ? "-" : `${feeMargin.margin}%`}; fee dinas ${feeMargin.feeDinas === "" ? "-" : feeMargin.feeDinas}; fee sales ${feeMargin.feeSales === "" ? "-" : feeMargin.feeSales}`,
+        at: now,
+        by: auth.session.fullName,
+      });
+      return NextResponse.json({ data: { feeMargin } });
+    }
+
     if (parsed.value.kind === "offers") {
       const result = await updateOfferPrices(db, auth.session, requestId, parsed.value);
       if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });

@@ -22,7 +22,7 @@ export function SphDownloadButton({ requestId }: { requestId: string }) {
   return (
     <button type="button" className="sph-download" disabled={busy} onClick={() => void download()}>
       {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
-      {busy ? "Menyiapkan…" : "Download PDF SPH"}
+      {busy ? "Menyiapkan…" : "Download"}
     </button>
   );
 }

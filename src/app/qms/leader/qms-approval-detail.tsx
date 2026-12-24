@@ -8,7 +8,7 @@ import { useSession } from "@/components/session/SessionProvider";
 import { ProposalPreview } from "@/components/sales-proposal/proposal-preview";
 import { ProposalSummary } from "@/components/sales-proposal/proposal-summary";
 import { isLeaderSalesPortal } from "@/lib/roles";
-import { APPROVAL_ROLES, ITEM_APPROVAL_STATUSES, PROPOSAL_STATUS_BY_FINAL, QMS_FINAL_STATUSES, deriveFinalStatus } from "@/lib/approval-edit";
+import { APPROVAL_ROLES, ITEM_APPROVAL_STATUSES, PROPOSAL_STATUS_BY_FINAL, QMS_FINAL_STATUSES, deriveFinalStatus, type FeeMargin } from "@/lib/approval-edit";
 import {
   categoryLabel,
   categoryProgress,
@@ -32,6 +32,7 @@ import { pctTone } from "../qms-ui";
 import { LegacyEmbed } from "@/components/ui/legacy-embed";
 import { EmptyRow, Panel } from "@/components/ui/panel";
 import { Tabs } from "@/components/ui/tabs";
+import { ThousandsInput } from "@/components/ui/thousands-input";
 
 type Item = {
   id?: string;
@@ -80,6 +81,7 @@ type Detail = {
   brandPhotos?: Record<string, string>;
   brandThumbs?: Record<string, string>;
   termsSph?: string[];
+  feeMargin?: FeeMargin;
 };
 
 /** Tanggal status kategori; klaim lama belum mencatatnya: Done memakai barang Done terakhir, Drafting memakai awal pengerjaan. */
@@ -162,7 +164,66 @@ function ApprovalTab({
   );
 }
 
-/** `viewOnly`: hanya tab Overview dan Product Details, tanpa perubahan data (Leader Sales). */
+/** Margin (persen, boleh desimal), Fee Dinas, dan Fee Sales per request. */
+function MarginFeeTab({ detail, readOnly, onSaved, notify }: { detail: Detail; readOnly: boolean; onSaved: (v: FeeMargin) => void; notify: (m: string) => void }) {
+  const saved = detail.feeMargin;
+  const [form, setForm] = useState<FeeMargin>({ margin: saved?.margin ?? "", feeDinas: saved?.feeDinas ?? "", feeSales: saved?.feeSales ?? "" });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const dirty = form.margin !== (saved?.margin ?? "") || form.feeDinas !== (saved?.feeDinas ?? "") || form.feeSales !== (saved?.feeSales ?? "");
+  const setFee = (k: "feeDinas" | "feeSales") => (v: number | "") => setForm((f) => ({ ...f, [k]: v }));
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(detail.requestId)}/approval`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ feeMargin: form }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { data?: { feeMargin: FeeMargin }; error?: string };
+      if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan margin & fee");
+      onSaved(json.data.feeMargin);
+      notify("Margin & fee disimpan");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan margin & fee");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="panel-body">
+      <h3 className="form-section">Margin & Fee</h3>
+      <div className="form-grid">
+        <div className="field">
+          <label htmlFor="mf-margin">Margin (%)</label>
+          <input id="mf-margin" type={readOnly ? "text" : "number"} inputMode="decimal" min={0} max={100} step="any" disabled={saving || readOnly} value={form.margin} onChange={(e) => setForm((f) => ({ ...f, margin: e.target.value === "" ? "" : Number(e.target.value) }))} />
+        </div>
+        <div className="field">
+          <label htmlFor="mf-fee-dinas">Fee Dinas</label>
+          <ThousandsInput id="mf-fee-dinas" disabled={saving || readOnly} value={form.feeDinas} onValueChange={setFee("feeDinas")} />
+        </div>
+        <div className="field">
+          <label htmlFor="mf-fee-sales">Fee Sales</label>
+          <ThousandsInput id="mf-fee-sales" disabled={saving || readOnly} value={form.feeSales} onValueChange={setFee("feeSales")} />
+        </div>
+      </div>
+      {error && <div className="error-box" role="alert" style={{ marginTop: 16, marginBottom: 0 }}>{error}</div>}
+      {!readOnly && (
+        <div className="form-actions" style={{ padding: "20px 0 0", border: 0 }}>
+          <button type="button" className="primary-button" disabled={saving || !dirty} onClick={() => void save()}>
+            {saving ? "Menyimpan…" : "Simpan"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** `viewOnly`: hanya tab Overview, Product Details, dan Margin & Fee, tanpa perubahan data (Leader Sales). */
 export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { listHref: string; listLabel: string; viewOnly?: boolean }) {
   const { requestId: raw } = useParams<{ requestId: string }>();
   const requestId = decodeURIComponent(raw ?? "");
@@ -255,10 +316,10 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
 
   const proposalOnly = detail.source === SALES_PROPOSAL_SOURCE;
   const tabs = viewOnly
-    ? proposalOnly ? ["Overview", "SPH Mandiri"] : ["Overview", "Product Details"]
+    ? proposalOnly ? ["Overview", "SPH Mandiri", "Margin & Fee"] : ["Overview", "Product Details", "Margin & Fee"]
     : proposalOnly
-    ? ["Overview", "SPH Mandiri", "Approval", "Generate SPH"]
-    : ["Overview", "Product Details", "Generate SPH"];
+    ? ["Overview", "SPH Mandiri", "Approval", "Margin & Fee", "Generate SPH"]
+    : ["Overview", "Product Details", "Margin & Fee", "Generate SPH"];
   // SPH Mandiri murni: barang dan T&C surat penawaran berasal dari usulannya.
   const sphTerms = (proposalOnly ? detail.usulanSales?.terms : detail.termsSph) ?? defaultTerms();
   const sphRequest = proposalOnly && detail.usulanSales
@@ -591,6 +652,10 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
         <ApprovalTab detail={detail} onSaved={(statusAkhir) =>
             patch(() => ({ statusAkhir, ...(proposalOnly ? { statusUsulan: PROPOSAL_STATUS_BY_FINAL[statusAkhir] ?? null } : {}) }))
           } notify={notify} />
+      )}
+
+      {tab === "Margin & Fee" && (
+        <MarginFeeTab detail={detail} readOnly={viewOnly} onSaved={(feeMargin) => patch(() => ({ feeMargin }))} notify={notify} />
       )}
 
       {tab === "Generate SPH" && (
