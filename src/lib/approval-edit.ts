@@ -58,6 +58,7 @@ export type ApprovalEdit =
   | { kind: "item"; item: ItemEdit }
   | { kind: "offers"; offers: OfferEdit[]; settings: ProposalSettingsEdit; statuses: StockEdit[] }
   | { kind: "terms"; terms: string[] }
+  | { kind: "feeMargin"; feeMargin: FeeMargin }
   | { kind: "altShow"; id: string; index: number; show: boolean }
   | { kind: "final"; statusAkhir: string };
 
@@ -97,6 +98,9 @@ export const isFinalStatus = (value: string) =>
   (QMS_FINAL_STATUSES as readonly string[]).includes(value) ||
   ["rilis kontrak", "barang terkirim ke user", "terbit bast"].some((s) => value.toLowerCase().includes(s));
 
+/** Margin dalam persen (boleh desimal); fee dalam rupiah. Kosong = belum diisi. */
+export type FeeMargin = { margin: number | ""; feeDinas: number | ""; feeSales: number | "" };
+
 type Parsed = { ok: true; value: ApprovalEdit } | { ok: false; error: string };
 
 const record = (v: unknown): Record<string, unknown> =>
@@ -117,6 +121,22 @@ export function parseApprovalEdit(body: unknown): Parsed {
     const { id, index, show } = record(raw.altShow);
     if (!id || !Number.isInteger(index) || Number(index) < 0 || typeof show !== "boolean") return fail("Produk alternatif tidak dikenali");
     return { ok: true, value: { kind: "altShow", id: String(id), index: Number(index), show } };
+  }
+
+  if (raw.feeMargin !== undefined) {
+    const input = record(raw.feeMargin);
+    const read = (v: unknown, max: number): number | "" | null => {
+      if (v === "" || v == null) return "";
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 && n <= max ? n : null;
+    };
+    const margin = read(input.margin, 100);
+    const feeDinas = read(input.feeDinas, 1e12);
+    const feeSales = read(input.feeSales, 1e12);
+    if (margin === null) return fail("Margin harus berupa angka 0 sampai 100");
+    if (feeDinas === null) return fail("Fee Dinas harus berupa angka tidak negatif");
+    if (feeSales === null) return fail("Fee Sales harus berupa angka tidak negatif");
+    return { ok: true, value: { kind: "feeMargin", feeMargin: { margin, feeDinas, feeSales } } };
   }
 
   if (Array.isArray(raw.terms)) {

@@ -156,3 +156,18 @@ describe("deriveFinalStatus", () => {
     expect(deriveFinalStatus([done("Approve"), done("", "Cancel")])).toBe("RILIS SPH");
   });
 });
+
+describe("parseApprovalEdit feeMargin", () => {
+  it("menerima margin desimal dan mengosongkan isian kosong", () => {
+    expect(parseApprovalEdit({ feeMargin: { margin: "12.5", feeDinas: 1000, feeSales: "" } })).toEqual({
+      ok: true,
+      value: { kind: "feeMargin", feeMargin: { margin: 12.5, feeDinas: 1000, feeSales: "" } },
+    });
+  });
+
+  it("menolak margin di atas 100, fee negatif, dan bukan angka", () => {
+    expect(parseApprovalEdit({ feeMargin: { margin: 101 } }).ok).toBe(false);
+    expect(parseApprovalEdit({ feeMargin: { feeDinas: -1 } }).ok).toBe(false);
+    expect(parseApprovalEdit({ feeMargin: { feeSales: "abc" } }).ok).toBe(false);
+  });
+});
