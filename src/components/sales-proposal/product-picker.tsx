@@ -312,7 +312,7 @@ export function ManualProductForm({
   );
 
   return (
-    <div className={qms ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]" : "grid gap-4 sm:grid-cols-2"}>
+    <div className={qms ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]" : "grid grid-cols-1 gap-4 sm:grid-cols-2"}>
       <div className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
         <DrawerFormRow label="Merek / Nama Produk" htmlFor="manual-nama" required>
           <Input

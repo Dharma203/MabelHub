@@ -425,7 +425,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
       {error && !cartOpen ? <ErrorNotice message={error} /> : null}
 
       <FormSection title="1. Nomor Surat & Request (Opsional)">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormRow label="No. Surat (Manual)" htmlFor="proposal-no-surat">
             <Input
               id="proposal-no-surat"
@@ -472,7 +472,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
       </FormSection>
 
       <FormSection title={qms ? "2. Sales, Bendera, Segmen & Pemohon" : "2. Sales, Perusahaan, Segmen & Pemohon"}>
-        <div className={qms ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-4 sm:grid-cols-2"}>
+        <div className={qms ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" : "grid grid-cols-1 gap-4 sm:grid-cols-2"}>
           <FormRow label="Nama Sales" htmlFor="proposal-sales">
             <SelectField
               id="proposal-sales"
@@ -549,7 +549,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
         // Sales memakai mode otomatis dari segmen; role lain masih bisa mengubahnya.
         me?.role !== "SALES" ? (
           <FormSection title="3. Mode Harga">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FormRow label="Mode Harga" htmlFor="proposal-mode">
             <SelectField
               id="proposal-mode"
@@ -564,7 +564,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
         ) : null
       ) : (
       <FormSection title="3. Pengaturan Tampilan & Harga">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <FormRow label="Mode Harga" htmlFor="proposal-mode">
             <SelectField
               id="proposal-mode"
@@ -717,7 +717,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
                     <span>Total Penawaran</span>
                     <span className="tabular-nums">{formatRupiah(total)}</span>
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormRow label="Lokasi Gambar" htmlFor="proposal-lokasi-gambar">
                       <SelectField
                         id="proposal-lokasi-gambar"
@@ -744,7 +744,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
                     </FormRow>
                   </div>
                   {qms ? (
-                    <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                       <YesNoField id="proposal-tkdn" label="Tampilkan TKDN+BMP" value={draft.showTkdn} onChange={(showTkdn) => set({ showTkdn })} />
                       <YesNoField id="proposal-link" label="Tampilkan Link Produk" value={draft.showLink} onChange={(showLink) => set({ showLink })} />
                       <YesNoField id="proposal-tayang" label="Tampilkan Harga Tayang" value={draft.showHargaTayang} onChange={(showHargaTayang) => set({ showHargaTayang })} />

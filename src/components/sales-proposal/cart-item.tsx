@@ -49,7 +49,8 @@ const INDENT_OPTIONS = [
 const COLUMN = "grid min-w-0 grid-cols-6 content-start gap-x-3 gap-y-4 p-4";
 
 function Cell({ className, children }: { className: string; children: React.ReactNode }) {
-  return <div className={cn("min-w-0", className)}>{children}</div>;
+  // Di ponsel tiap isian selebar penuh.
+  return <div className={cn("min-w-0", className, "max-sm:col-span-6")}>{children}</div>;
 }
 
 /** Urutan isian mengikuti keranjang aplikasi lama: identitas produk di kiri, transaksi di kanan. */
@@ -121,7 +122,7 @@ export function CartItem({
         </Button>
       </header>
 
-      <div className="grid md:grid-cols-2 md:divide-x md:divide-border">
+      <div className="grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-border">
         <div className={COLUMN}>
           <Cell className="col-span-6">
             <DrawerFormRow label="Nama Produk" htmlFor={id("nama")} required>

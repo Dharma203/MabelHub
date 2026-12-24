@@ -484,7 +484,7 @@ export function EProcurementRequestForm({
   // Pilih Produk (katalog): produk yang sama ditambah qty-nya, bukan baris baru.
   const [pickedItems, setPickedItems] = useState<Record<string, string>>({})
   const canPickCatalog =
-    embedded && !detailId && ['SALES', 'LEADER_SALES'].includes(user?.role ?? '')
+    embedded && !detailId && ['SALES', 'LEADER_SALES', 'ADMIN_SALES'].includes(user?.role ?? '')
   // Harga katalog mengikuti segmen sales pemilik request (dipetakan di Mapping Segmen Sales).
   const ownerId = (canPickAssignee && assignedToUserId) || user?.userId || ''
   const [ownerSegments, setOwnerSegments] = useState<SalesSegment[]>([])

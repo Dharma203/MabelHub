@@ -292,8 +292,8 @@ body:has(.qms){
 .qms .legacy-embed th{white-space:nowrap}
 
 /* Modal Login As */
-.qms .modal-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(8,26,51,.5)}
-.qms .modal{width:100%;max-width:520px;max-height:86vh;display:flex;flex-direction:column;border-radius:12px;background:#fff;box-shadow:0 20px 50px rgba(8,26,51,.25)}
+.qms .modal-overlay{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:16px;background:rgba(8,26,51,.5)}
+.qms .modal{min-width:0;width:100%;max-width:520px;max-height:86vh;display:flex;flex-direction:column;border-radius:12px;background:#fff;box-shadow:0 20px 50px rgba(8,26,51,.25)}
 .qms .modal.wide{max-width:1000px}
 .qms .modal.wide:has(.field-pair){max-width:1160px}
 .qms .modal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--slate-100)}
@@ -717,3 +717,14 @@ body:has(.qms){
   .qms .sph-preview-bar .secondary-button{justify-content:center}
   .qms .sph-preview iframe{height:460px}
 }
+/* Keranjang di layar sempit: isi tidak boleh melebarkan modal. */
+.qms .cart-body{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (max-width:720px){
+  .qms .modal-overlay{padding:8px}
+  .qms .modal{max-height:92vh;max-height:92dvh}
+}
+/* Teks panjang (mis. pilihan No. Request) dipotong, bukan melebarkan kolom dan halaman. */
+.qms .field{grid-template-columns:minmax(0,1fr);min-width:0}
+.qms .field>*{min-width:0}
+.qms .field button[aria-haspopup="true"],.qms .field button[role=combobox]{max-width:100%;overflow:hidden}
+.qms .field button[aria-haspopup="true"] span,.qms .field button[role=combobox] span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
