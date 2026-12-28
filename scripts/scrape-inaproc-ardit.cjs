@@ -51,7 +51,9 @@ const CATEGORY_LABELS = {
   ELEKTRONIK_INSTALASI: "Elektronik - Instalasi",
   MAIN_PRODUCT_DAN_LAINNYA: "Main Product + Lainnya",
 };
-function categoryLabel(key) {
+/** Katalog memecah "Main Product + Lainnya": nama memuat HDe = Main Product, selebihnya Lainnya (lihat catalogCategoryFor di src/lib/roles.ts). */
+function categoryLabel(key, productName = "") {
+  if (key === "MAIN_PRODUCT_DAN_LAINNYA") return /\bhde\b/i.test(productName) ? "Main Product" : "Lainnya";
   if (CATEGORY_LABELS[key]) return CATEGORY_LABELS[key];
   return String(key)
     .split("_")
@@ -190,7 +192,7 @@ function buildRow(item, detail, mapping) {
 
   return {
     namaProduk: clean(item.name),
-    kategori: mapping ? categoryLabel(mapping.group) : "",
+    kategori: mapping ? categoryLabel(mapping.group, item.name) : "",
     subKategori: mapping ? mapping.subKategori : "",
     merek: info("Merek") || clean(detail?.brand?.brandName || item.brand?.brandName),
     sku: info("Tipe"),
@@ -307,7 +309,7 @@ async function main() {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Template Produk");
 
-  const checkRows = [["Kategori inaproc (masuk Main Product + Lainnya / Others)", "Jumlah produk", "Contoh produk"]];
+  const checkRows = [["Kategori inaproc (masuk Lainnya / Others)", "Jumlah produk", "Contoh produk"]];
   [...unmatched.entries()]
     .sort((a, b) => b[1].count - a[1].count)
     .forEach(([name, u]) => checkRows.push([name || "(kosong)", u.count, u.contoh.join(" ; ")]));
@@ -320,7 +322,7 @@ async function main() {
 
   const others = rows.filter((r) => r.subKategori === "Others").length;
   console.log(`\nSelesai: ${rows.length} produk -> ${out}`);
-  console.log(`Masuk sub kategori existing: ${rows.length - others}, Others (Main Product + Lainnya): ${others}`);
+  console.log(`Masuk sub kategori existing: ${rows.length - others}, Others (Lainnya): ${others}`);
   // audit: sebaran per sub kategori + asal kategori inaproc (untuk review manual)
   const audit = {};
   for (const r of rows) {
