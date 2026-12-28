@@ -18,12 +18,13 @@ const NUMBER_FIELDS = {
 /** Angka Harga Vendor yang boleh dikosongkan lagi (mis. margin dikosongkan saat harga jual diisi manual). */
 const CLEARABLE_FIELDS = {
   biayaInstalasi: { label: "Biaya instalasi" },
+  pajakInstalasi: { label: "Pajak instalasi" },
   ongkir: { label: "Ongkir" },
   hargaJualSatuan: { label: "Harga jual satuan" },
   marginPct: { label: "Margin", pct: true },
-  feeDinasPct: { label: "Fee Dinas", pct: true },
-  feeSalesPct: { label: "Fee Sales", pct: true },
-  feeLeaderSalesPct: { label: "Fee Leader Sales", pct: true },
+  feeDinasPct: { label: "Insentif 1", pct: true },
+  feeSalesPct: { label: "Insentif 2", pct: true },
+  feeLeaderSalesPct: { label: "Insentif 3", pct: true },
 } as const;
 type ClearableField = keyof typeof CLEARABLE_FIELDS;
 
@@ -52,6 +53,8 @@ const TEXT_FIELDS = {
   feedbackLeader: { label: "Feedback", max: 2000 },
   sudahTermasukPajak: { label: "Sudah termasuk pajak", max: 60, options: ["", ...TAX_OPTIONS] },
   sudahTermasukInstalasi: { label: "Sudah termasuk instalasi", max: 10, options: ["", "Sudah", "Belum"] },
+  sudahTermasukPajakInstalasi: { label: "Instalasi sudah termasuk pajak", max: 10, options: ["", "Sudah", "Belum"] },
+  linkPembelian: { label: "Link Pembelian", max: 2000, url: true },
 } as const;
 
 export type TextField = keyof typeof TEXT_FIELDS;
@@ -68,7 +71,7 @@ export type OfferEdit = { id: string; harga: number };
 export type ProposalSettingsEdit = Partial<{ modeHarga: PriceMode; showTkdn: boolean; showLink: boolean; showHargaTayang: boolean }>;
 export type StockEdit = { id: string; statusStok: StockStatus; indentHari: number | "" };
 
-/** Margin dan fee satu barang (persen dari nilai terima); "" = kosong. Margin terisi menggantikan harga jual satuan manual; harga jual satuan manual menggantikan margin. */
+/** Margin dan fee satu barang (persen dari HPP + ongkir); "" = kosong. Margin terisi menggantikan harga jual satuan manual; harga jual satuan manual menggantikan margin. */
 export type FeeEdit = { id: string; marginPct: number | ""; feeDinasPct: number | ""; feeSalesPct: number | ""; feeLeaderSalesPct: number | ""; hargaJualSatuan: number | ""; hargaJualTermasukPpn: boolean };
 
 export type ApprovalEdit =
@@ -154,7 +157,7 @@ export function parseApprovalEdit(body: unknown): Parsed {
       const row = { marginPct: read(e.margin), feeDinasPct: read(e.feeDinasPct), feeSalesPct: read(e.feeSalesPct), feeLeaderSalesPct: read(e.feeLeaderSalesPct) };
       const hargaJualSatuan = e.hargaJualSatuan === "" || e.hargaJualSatuan == null ? "" : Number(e.hargaJualSatuan);
       if (hargaJualSatuan !== "" && (!Number.isFinite(hargaJualSatuan) || hargaJualSatuan < 0)) return fail("Harga Jual Satuan harus berupa angka 0 atau lebih");
-      for (const [k, label] of [["feeDinasPct", "Fee Dinas"], ["feeSalesPct", "Fee Sales"], ["feeLeaderSalesPct", "Fee Leader Sales"], ["marginPct", "Margin"]] as const) {
+      for (const [k, label] of [["feeDinasPct", "Insentif 1"], ["feeSalesPct", "Insentif 2"], ["feeLeaderSalesPct", "Insentif 3"], ["marginPct", "Margin"]] as const) {
         if (row[k] === null) return fail(`${label} harus berupa persentase 0 sampai kurang dari 100`);
       }
       items.push({ id: String(e.id), ...(row as Pick<FeeEdit, "marginPct" | "feeDinasPct" | "feeSalesPct" | "feeLeaderSalesPct">), hargaJualSatuan, hargaJualTermasukPpn: e.hargaJualTermasukPpn === true });

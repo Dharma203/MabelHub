@@ -12,7 +12,7 @@ const COLUMNS = [["Kategori", 14], ["Sub Kategori", 15], ["Merk", 15], ["Qty", 7
 
 /** Rekap satu Form Quotation, tampil di bawah barisnya tanpa membuka form. */
 export function RequestRecap({ row }: { row: RequestRow }) {
-  const { feeSales } = computeFeeMargin((row.items ?? []) as CostItem[]);
+  const { feeDinas, feeSales } = computeFeeMargin((row.items ?? []) as CostItem[]);
   const info = [
     ["KLPD", row.klpd],
     ["Segmen / Satuan Kerja", row.segmen],
@@ -20,7 +20,8 @@ export function RequestRecap({ row }: { row: RequestRow }) {
     ["Deadline", row.deadlineUsulan ? fmtDate(row.deadlineUsulan) : ""],
     ["Status Akhir", row.statusAkhir],
     ["Catatan", row.catatan],
-    ["Fee Sales", feeSales ? formatRupiah(feeSales) : ""],
+    ["Insentif 1", feeDinas ? formatRupiah(feeDinas) : ""],
+    ["Insentif 2", feeSales ? formatRupiah(feeSales) : ""],
   ] as const;
   return (
     <div style={{ whiteSpace: "normal" }}>

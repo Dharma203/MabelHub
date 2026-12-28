@@ -93,7 +93,7 @@ describe("qms-tasks", () => {
     expect(submitError([done], {})).toMatch(/Perusahaan.*Harga Tayang \(Admin Spesialisasi\).*Vendor/);
     // Data Sales boleh kosong; yang wajib hanya bagian Admin Spesialisasi.
     expect(submitError([done], { a: { ...full, spesifikasi: "", hargaTayang: "", linkInaproc: "", linkEcom: "" } })).toBeNull();
-    expect(submitError([done], { a: { ...full, linkEcomAdmin: "" } })).toMatch(/Link E-Commerce \(Admin Spesialisasi\)/);
+    expect(submitError([done], { a: { ...full, linkEcomAdmin: "" } })).toBeNull();
     expect(submitError([done], { a: full })).toBeNull();
     expect(submitError([done], { a: { ...full, spesifikasiAdmin: "" } })).toMatch(/Spesifikasi \(Admin Spesialisasi\)/);
     expect(submitError([done], { a: { ...full, hargaTayangAdmin: "" } })).toMatch(/Harga Tayang \(Admin Spesialisasi\)/);
@@ -135,7 +135,7 @@ describe("qms-tasks", () => {
     };
     expect(doneError({ ...done, produkAlternatif: [] })).toBeNull();
     expect(doneError({ ...done, produkAlternatif: [full] })).toBeNull();
-    expect(doneError({ ...done, produkAlternatif: [{ ...full, linkEcom: "" }] })).toMatch(/Link E-Commerce Produk Alternatif 1/);
+    expect(doneError({ ...done, produkAlternatif: [{ ...full, linkEcom: "" }] })).toBeNull();
     // Pagu adalah data Sales: tidak pernah wajib untuk Done.
     expect(doneError({ ...done, produkAlternatif: [{ ...full, paguPerItem: 0 }] })).toBeNull();
     expect(doneError({ ...done, produkAlternatif: [{ ...full, vendorAlternatif: [{}] }] })).toMatch(/Vendor Alternatif 1 Produk Alternatif 1/);
@@ -286,5 +286,13 @@ describe("actualTotal", () => {
 describe("cleanAltProducts: ongkir, margin, fee", () => {
   it("menyimpan angka dan mengosongkan nilai tak valid", () => {
     expect(cleanAltProducts([{ ongkir: "5000", marginPct: 10, feeDinasPct: "x", feeSalesPct: "" }])[0]).toMatchObject({ ongkir: 5000, marginPct: 10, feeDinasPct: "", feeSalesPct: "" });
+  });
+});
+
+describe("pajak instalasi", () => {
+  const base = { realisasiPengajuan: 2, hargaPenawaran: 1000, sudahTermasukPajak: "Sudah", sudahTermasukInstalasi: "Belum", biayaInstalasi: 100 };
+  it("ditambahkan ke HPP hanya bila instalasi belum termasuk pajak", () => {
+    expect(actualTotal({ ...base, sudahTermasukPajakInstalasi: "Belum", pajakInstalasi: 11 }, true)).toBe(2222);
+    expect(actualTotal({ ...base, sudahTermasukPajakInstalasi: "Sudah", pajakInstalasi: 11 }, true)).toBe(2200);
   });
 });

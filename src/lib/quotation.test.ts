@@ -144,8 +144,8 @@ describe("alternativeLines", () => {
 describe("harga surat = Total Harga Jual", () => {
   it("memakai margin, ongkir, dan fee barang, bukan harga vendor", () => {
     const [group] = groupQuotationItems([{ merek: "X", perusahaanAdminItem: "PT Mabel", statusBarangAdmin: "Done", qty: 2, realisasiPengajuan: 2, hargaPenawaran: 1000, ongkir: 100, marginPct: 10 }]);
-    // biaya 2100; nilai terima 2100 / 0,9; deal = nilai terima / 0,985 (PPh)
-    const total = Math.round(2100 / 0.9 / 0.985);
+    // biaya 2100 + margin 10% dari biaya; PPN dan PPh belum dihitung
+    const total = 2310;
     expect(group.lines[0]).toMatchObject({ qty: 2, price: Math.round(total / 2), subtotal: total });
     expect(group.total).toBe(total);
   });
