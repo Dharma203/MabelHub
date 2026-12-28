@@ -111,7 +111,7 @@ describe("vendor alternatif di edit approval", () => {
   it("dirapikan, dan tidak ada di hasil bila tidak dikirim", () => {
     expect(parse({}).vendorAlternatif).toBeUndefined();
     expect(parse({ vendorAlternatif: [{ vendor: " V2 ", hargaPenawaran: "9", realisasiPengajuan: "" }] }).vendorAlternatif).toEqual([
-      { vendor: "V2", hargaPenawaran: 9, realisasiPengajuan: "", sudahTermasukPajak: "", ongkir: "", marginPct: "", feeDinasPct: "", feeSalesPct: "", feeLeaderSalesPct: "", hargaJualSatuan: "" },
+      { vendor: "V2", hargaPenawaran: 9, realisasiPengajuan: "", sudahTermasukPajak: "", linkPembelian: "", ongkir: "", marginPct: "", feeDinasPct: "", feeSalesPct: "", feeLeaderSalesPct: "", hargaJualSatuan: "" },
     ]);
   });
 

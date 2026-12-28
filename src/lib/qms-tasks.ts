@@ -7,6 +7,7 @@ export type AltVendor = {
   hargaPenawaran?: number | string;
   realisasiPengajuan?: number | string;
   sudahTermasukPajak?: string;
+  linkPembelian?: string;
   ongkir?: number | string;
   marginPct?: number | string;
   feeDinasPct?: number | string;
@@ -32,6 +33,10 @@ export type AltProduct = {
   /** Hanya bila barang induknya Elektronik Instalasi. */
   sudahTermasukInstalasi?: string;
   biayaInstalasi?: number | string;
+  sudahTermasukPajakInstalasi?: string;
+  /** Pajak instalasi (Rp per unit); persennya diturunkan dari biaya instalasi. */
+  pajakInstalasi?: number | string;
+  linkPembelian?: string;
   ongkir?: number | string;
   marginPct?: number | string;
   feeDinasPct?: number | string;
@@ -78,6 +83,9 @@ export function cleanAltProducts(raw: unknown): AltProduct[] {
     sudahTermasukPajak: taxOption(a?.sudahTermasukPajak),
     sudahTermasukInstalasi: yesNo(a?.sudahTermasukInstalasi),
     biayaInstalasi: amount(a?.biayaInstalasi),
+    sudahTermasukPajakInstalasi: yesNo(a?.sudahTermasukPajakInstalasi),
+    pajakInstalasi: amount(a?.pajakInstalasi),
+    linkPembelian: text(a?.linkPembelian, 2000),
     ongkir: amount(a?.ongkir),
     marginPct: amount(a?.marginPct),
     feeDinasPct: amount(a?.feeDinasPct),
@@ -100,6 +108,7 @@ export function cleanAltVendors(raw: unknown): AltVendor[] {
     hargaPenawaran: amount(a?.hargaPenawaran),
     realisasiPengajuan: amount(a?.realisasiPengajuan),
     sudahTermasukPajak: taxOption(a?.sudahTermasukPajak),
+    linkPembelian: String(a?.linkPembelian ?? "").trim().slice(0, 2000),
     ongkir: amount(a?.ongkir),
     marginPct: amount(a?.marginPct),
     feeDinasPct: amount(a?.feeDinasPct),
@@ -131,7 +140,7 @@ export type QmsRequestItem = {
   hargaPenawaran?: number | string;
   /** "Sudah" / "Belum": harga penawaran sudah termasuk pajak. Bila Belum, nominal dan persentase pajak wajib terisi. */
   sudahTermasukPajak?: string;
-  /** Ongkir (Rp) dan persentase dari nilai terima, diisi Admin Spesialis; Leader dapat mengubah persentasenya di tab Margin & Fee. */
+  /** Ongkir (Rp) dan persentase dari HPP + ongkir, diisi Admin Spesialis; Leader dapat mengubah persentasenya di tab Margin & Fee. */
   ongkir?: number | string;
   marginPct?: number | string;
   feeDinasPct?: number | string;
@@ -142,6 +151,10 @@ export type QmsRequestItem = {
   /** Hanya kategori Elektronik Instalasi: "Sudah" / "Belum" termasuk biaya instalasi; bila Belum, biayaInstalasi (Rp) wajib. */
   sudahTermasukInstalasi?: string;
   biayaInstalasi?: number | string;
+  sudahTermasukPajakInstalasi?: string;
+  /** Pajak instalasi (Rp per unit); persennya diturunkan dari biaya instalasi. */
+  pajakInstalasi?: number | string;
+  linkPembelian?: string;
   statusBarangAdmin?: string;
   statusApprovalItem?: string;
   tayangInaprocAdmin?: string;
@@ -448,6 +461,9 @@ export type ItemEdit = Partial<
     | "sudahTermasukPajak"
     | "sudahTermasukInstalasi"
     | "biayaInstalasi"
+    | "sudahTermasukPajakInstalasi"
+    | "pajakInstalasi"
+    | "linkPembelian"
     | "ongkir"
     | "marginPct"
     | "feeDinasPct"
@@ -493,6 +509,8 @@ type ActualInput = {
   hargaPenawaran?: unknown;
   sudahTermasukPajak?: unknown;
   sudahTermasukInstalasi?: unknown;
+  sudahTermasukPajakInstalasi?: unknown;
+  pajakInstalasi?: unknown;
   biayaInstalasi?: unknown;
 };
 
@@ -507,7 +525,7 @@ export function actualTotal(x: ActualInput, instalasi = false): number | "" {
   const unit =
     num(x.hargaPenawaran) +
     (taxOption(x.sudahTermasukPajak) === TAX_ADD ? (num(x.hargaPenawaran) * PPN_PCT) / 100 : 0) +
-    (instalasi && x.sudahTermasukInstalasi === "Belum" ? num(x.biayaInstalasi) : 0);
+    (instalasi && x.sudahTermasukInstalasi === "Belum" ? num(x.biayaInstalasi) + (x.sudahTermasukPajakInstalasi === "Belum" ? num(x.pajakInstalasi) : 0) : 0);
   return num(x.realisasiPengajuan) * unit;
 }
 
@@ -526,7 +544,6 @@ export function doneError(it: Partial<QmsRequestItem>, fullRealisasi = false): s
     blank(it.spesifikasiAdmin) && "Spesifikasi (Admin Spesialisasi)",
     !(num(it.hargaTayangAdmin) > 0) && "Harga Tayang (Admin Spesialisasi)",
     blank(it.linkInaprocAdmin) && "Link Inaproc (Admin Spesialisasi)",
-    blank(it.linkEcomAdmin) && "Link E-Commerce (Admin Spesialisasi)",
     blank(it.tayangInaprocAdmin) && "Sudah Tayang di Inaproc",
     blank(it.vendorAdminItem) && "Vendor / Supplier",
     !(num(it.hargaPenawaran) > 0) && "Harga Penawaran",
@@ -544,7 +561,6 @@ export function doneError(it: Partial<QmsRequestItem>, fullRealisasi = false): s
         blank(p.spesifikasi) && `Spesifikasi Produk Alternatif ${n}`,
         !(num(p.hargaTayang) > 0) && `Harga Tayang Produk Alternatif ${n}`,
         blank(p.linkInaproc) && `Link Inaproc Produk Alternatif ${n}`,
-        blank(p.linkEcom) && `Link E-Commerce Produk Alternatif ${n}`,
         blank(p.tayangInaprocAdmin) && `Sudah Tayang Produk Alternatif ${n}`,
         blank(p.vendorAdminItem) && `Vendor Produk Alternatif ${n}`,
         !(num(p.hargaPenawaran) > 0) && `Harga Penawaran Produk Alternatif ${n}`,
