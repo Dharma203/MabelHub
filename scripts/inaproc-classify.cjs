@@ -4,7 +4,10 @@
  * Kategori inaproc seperti "... Lainnya" berisi produk campuran, jadi nama produk didahulukan.
  * Aturan pertama yang cocok menang; target `null` = paksa Others (bukan sub kategori yang ada).
  */
-const G = "GENSET (GENERATOR SET)";
+const G = "GENSET SILENT";
+
+/** Merek Main Product pada nama produk. Samakan dengan MAIN_PRODUCT_NAME di src/lib/roles.ts. */
+const MAIN_PRODUCT_NAME = /\b(hde|mabo|mobo)\b/i;
 
 /** [regex pada nama produk (huruf kecil), sub kategori | null] */
 const NAME_RULES = [
@@ -36,6 +39,7 @@ const NAME_RULES = [
 
   // ── listrik & daya
   [/genset|generator/, G],
+  [/\btravo\b|\btrafo\b|transformator/, "TRANSFORMER"],
   [/panel ats/, "PANEL ATS (AUTOMATIC TRANSFER SWITCH)"],
   [/stabilizer/, "STABILIZER"],
   [/\bups\b/, "UPS (UNINTERRUPTIBLE POWER SUPPLY)"],
@@ -43,11 +47,11 @@ const NAME_RULES = [
   [/panel box|electrical panel|cubicel|panel listrik/, "ELECTRICAL PANEL"],
 
   // ── audio / video
-  [/sound system/, "SOUND SYSTEM"],
+  [/sound system|audio system|audio paging|portable amplifier|baretone max15/, "SOUND SYSTEM"],
   [/speaker portable|portable speaker|professional speaker|\bpas ?pro|srs-xv|turbovoice/, "SPEAKER PORTABLE"],
   [/\bspeaker\b/, "SPEAKER"],
   [/\bmic\b|microphone|mikrofon|ecm-w2|wireless mic/, "MICROPHONE"],
-  [/webcam|conferencecam|conference camera|kamera konferensi|video conference|tracking camera|camera and speakerphone|\baver\b|tenveo|obsbot/, "WEBCAM"],
+  [/webcam|jete group|conferencecam|conference camera|kamera konferensi|video conference|tracking camera|camera and speakerphone|\baver\b|tenveo|obsbot/, "WEBCAM"],
   [/videotron/, "VIDEOTRON"],
   [/video ?wall/, "VIDEOWALL"],
   [/interactive|\bifp\b|smart ?board|\bops\b/, "INTERACTIVE FLAT PANEL"],
@@ -70,7 +74,8 @@ const NAME_RULES = [
 
   // ── komputer & periferal
   [/\baio\b|all.in.one/, "PC AIO (ALL IN ONE)"],
-  [/laptop|notebook|macbook/, "LAPTOP/NOTEBOOK"],
+  [/laptop|notebook|macbook|expertbook/, "LAPTOP/NOTEBOOK"],
+  [/pc rakit|veriton x\b/, "DESKTOP PC"],
   [/xp.?pen|wacom|graphic tablet|pen display/, "GRAPHIC TABLET"],
     [/keyboard/, "KEYBOARD"],
   [/\bmouse\b/, "MOUSE"],
@@ -90,16 +95,18 @@ const NAME_RULES = [
 
   // ── meubelair
   [/akrilik|jemuran|tenda|pagar|gorden|karpet/, null],
+  [/dumb?bell/, null],
+  [/ranjang|tempat tidur/, "TEMPAT TIDUR"],
   [/partisi/, "PARTISI KANTOR"],
+  [/meja rapat/, "MEJA RAPAT"], // sebelum KURSI: paket meja rapat + kursi tetap meja rapat
   [/sofa/, "SOFA"],
   [/meja lipat/, "MEJA LIPAT"],
   [/lemari arsip|filing cabinet/, "LEMARI ARSIP"],
   [/rak buku/, "RAK BUKU"],
-  [/meja kursi siswa|student set|student desk|meja (belajar|siswa|sekolah)/, "MEJA BELAJAR"],
-  [/kursi.*(kantor|mesh)|kursi (kerja|direktur|manager)/, "KURSI KANTOR"],
+  [/meja kursi siswa|student set|student desk|meja (belajar|siswa|sekolah)|meja msm 648/, "MEJA BELAJAR"],
+  [/kursi.*(kantor|mesh)|kursi (kerja|direktur|manager)|donati kursi manggo/, "KURSI KANTOR"],
   [/kursi/, "KURSI"],
   [/meja (kerja|kantor)/, "MEJA KANTOR"],
-  [/meja rapat/, "MEJA RAPAT"],
   [/\bmeja\b/, "MEJA"],
   [/lemari|loker/, "LEMARI"],
   [/rak (terbuka|besi|pustaka|susun|arsip)/, "RAK"],
@@ -119,12 +126,10 @@ function classify(name, inaprocCategory, alias, toKey) {
   return { sub: null, by: "fallback" };
 }
 
-/** "GENSET (GENERATOR SET)" sudah tidak aktif di category_mappings; pecah ke GENSET SILENT / GENSET OPEN. */
+/** Genset dipecah ke GENSET SILENT / GENSET OPEN; yang tipenya tidak disebut masuk GENSET SILENT. */
 function refine(sub, n) {
   if (sub !== G) return sub;
-  if (/silent|super silent|\bsst\b|-g?st\b|\bgst-/.test(n)) return "GENSET SILENT";
-  if (/\bopen\b/.test(n)) return "GENSET OPEN";
-  return null;
+  return /\bopen\b/.test(n) && !/silent/.test(n) ? "GENSET OPEN" : G;
 }
 
-module.exports = { classify, NAME_RULES };
+module.exports = { classify, NAME_RULES, MAIN_PRODUCT_NAME };

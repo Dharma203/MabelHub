@@ -95,10 +95,13 @@ export function categoryKeyOfCatalogLabel(label: string): "MAIN_PRODUCT_DAN_LAIN
     : undefined;
 }
 
-/** Kategori katalog lama "Main Product + Lainnya" dipecah: nama produk memuat HDe = Main Product, selebihnya Lainnya. */
+/** Merek Main Product pada nama produk. Samakan dengan MAIN_PRODUCT_NAME di scripts/inaproc-classify.cjs. */
+const MAIN_PRODUCT_NAME = /\b(hde|mabo|mobo)\b/i;
+
+/** Kategori katalog lama "Main Product + Lainnya" dipecah: nama produk memuat HDe/Mabo/Mobo = Main Product, selebihnya Lainnya. */
 export function catalogCategoryFor(kategori: string, namaProduk: string): string {
   if (kategori.trim().toLowerCase() !== CATEGORY_LABELS.MAIN_PRODUCT_DAN_LAINNYA.toLowerCase()) return kategori;
-  return /\bhde\b/i.test(namaProduk) ? CATALOG_MAIN_LABEL : CATALOG_LAINNYA_LABEL;
+  return MAIN_PRODUCT_NAME.test(namaProduk) ? CATALOG_MAIN_LABEL : CATALOG_LAINNYA_LABEL;
 }
 
 /** Label tampilan; kategori tambahan diturunkan dari kuncinya (ALAT_TULIS -> Alat Tulis). */
