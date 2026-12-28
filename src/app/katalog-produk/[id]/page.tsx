@@ -97,6 +97,8 @@ durasiPreOrder?: number;
 statusDraf?: boolean;
 
 hargaProduk: number;
+hargaPartner?: number;
+hargaB2C?: number;
 hargaModal?: number;
 labaKotor?: number;
 labaBersih?: number;
@@ -940,6 +942,12 @@ Stok {product.jumlahStok?.toLocaleString("id-ID") || 0} {product.satuanProduk ||
 : "Bebas / Tidak Dikenakan PPN"}
 
 </div>
+
+<dl className="mt-2 space-y-0.5 text-[11px] text-slate-600">
+  <div className="flex justify-between gap-3"><dt>SRP (B2G)</dt><dd className="font-semibold">{formatRupiah(product.hargaProduk)}</dd></div>
+  <div className="flex justify-between gap-3"><dt>Harga Partner (B2B)</dt><dd className="font-semibold">{product.hargaPartner ? formatRupiah(product.hargaPartner) : "Belum diisi"}</dd></div>
+  <div className="flex justify-between gap-3"><dt>Harga B2C</dt><dd className="font-semibold">{product.hargaB2C ? formatRupiah(product.hargaB2C) : "Belum diisi"}</dd></div>
+</dl>
 
 {canManage && (() => {
   const modal = product.hargaModal ?? 0;

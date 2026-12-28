@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { assertRole } from "@/lib/auth-server";
+import { rolesFor } from "@/lib/permissions";
 import { MAX_BRAND_PHOTO_BYTES } from "@/lib/eproc-product-fields";
 import { newPhotoKeys, signUpload } from "@/lib/eproc-photos";
 import { detectImageType } from "@/lib/image-bytes";
@@ -14,14 +15,7 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 /** Unggah satu foto merek beserta thumbnail-nya (sudah dikompres di browser). */
 export async function POST(req: Request) {
   // Sama dengan role yang boleh membuat request.
-  const auth = assertRole(req, [
-    "SALES",
-    "LEADER_SALES", "LEADER_SPECIALIST",
-    "SUPERADMIN",
-    "ADMIN",
-    "ADMIN_SPECIALIST",
-    "ADMIN_SALES",
-  ]);
+  const auth = assertRole(req, rolesFor("request.create"));
   if (!auth.ok) return fail(auth.error, auth.status);
 
   const limit = MAX_BRAND_PHOTO_BYTES + MAX_THUMB_BYTES;

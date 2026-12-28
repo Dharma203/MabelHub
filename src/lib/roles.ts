@@ -37,6 +37,11 @@ export function isLeaderRole(role: unknown): role is (typeof LEADER_ROLES)[numbe
   return role === 'LEADER_SALES' || role === 'LEADER_SPECIALIST'
 }
 
+/** Isi portal QMS Leader Sales juga dipakai Admin Sales (menu, dashboard, halaman, dan tampilan detail). */
+export function isLeaderSalesPortal(role: unknown): boolean {
+  return role === 'LEADER_SALES' || role === 'ADMIN_SALES'
+}
+
 /** Superadmin dan Leader Sales boleh membuka semua halaman; yang menulis tetap dibatasi di server. */
 export function hasSuperView(role: unknown): boolean {
   return role === 'SUPERADMIN' || role === 'LEADER_SALES'
@@ -77,6 +82,27 @@ export const CATEGORY_LABELS: Record<BuiltinCategory, string> = {
   ELEKTRONIK_INSTALASI: "Elektronik - Instalasi",
   MAIN_PRODUCT_DAN_LAINNYA: "Main Product + Lainnya",
 };
+
+/** Kategori katalog hasil pemecahan "Main Product + Lainnya"; keduanya tetap satu kategori (kunci) di form dan admin. */
+export const CATALOG_MAIN_LABEL = "Main Product";
+export const CATALOG_LAINNYA_LABEL = "Lainnya";
+
+/** Kunci kategori form untuk label katalog Main Product / Lainnya; selain itu undefined. */
+export function categoryKeyOfCatalogLabel(label: string): "MAIN_PRODUCT_DAN_LAINNYA" | undefined {
+  const l = label.trim().toLowerCase();
+  return [CATALOG_MAIN_LABEL, CATALOG_LAINNYA_LABEL, CATEGORY_LABELS.MAIN_PRODUCT_DAN_LAINNYA].some((x) => x.toLowerCase() === l)
+    ? "MAIN_PRODUCT_DAN_LAINNYA"
+    : undefined;
+}
+
+/** Merek Main Product pada nama produk. Samakan dengan MAIN_PRODUCT_NAME di scripts/inaproc-classify.cjs. */
+const MAIN_PRODUCT_NAME = /\b(hde|mabo|mobo)\b/i;
+
+/** Kategori katalog lama "Main Product + Lainnya" dipecah: nama produk memuat HDe/Mabo/Mobo = Main Product, selebihnya Lainnya. */
+export function catalogCategoryFor(kategori: string, namaProduk: string): string {
+  if (kategori.trim().toLowerCase() !== CATEGORY_LABELS.MAIN_PRODUCT_DAN_LAINNYA.toLowerCase()) return kategori;
+  return MAIN_PRODUCT_NAME.test(namaProduk) ? CATALOG_MAIN_LABEL : CATALOG_LAINNYA_LABEL;
+}
 
 /** Label tampilan; kategori tambahan diturunkan dari kuncinya (ALAT_TULIS -> Alat Tulis). */
 export function categoryLabel(key: string): string {

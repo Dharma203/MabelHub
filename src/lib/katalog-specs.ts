@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, type BuiltinCategory } from "@/lib/roles";
+import { CATALOG_LAINNYA_LABEL, CATALOG_MAIN_LABEL, CATEGORY_LABELS, type BuiltinCategory } from "@/lib/roles";
 import seedMappings from "../../scripts/category-mappings.seed.json";
 
 // ─── 25 KBLI Toko MabelHub ───────────────────────────────────────────────────
@@ -327,13 +327,19 @@ export function buildRegistryFromMappings(
     });
   }
 
-  return GROUP_ORDER.filter((group) => buckets[group].length > 0).map((group) => ({
-    id: GROUP_ID[group],
-    name: CATEGORY_LABELS[group],
-    subcategories: buckets[group].sort((a, b) =>
+  return GROUP_ORDER.filter((group) => buckets[group].length > 0).flatMap((group) => {
+    const subcategories = buckets[group].sort((a, b) =>
       a.name.localeCompare(b.name, "id", { sensitivity: "base" }),
-    ),
-  }));
+    );
+    // Di katalog, Main Product dan Lainnya dua kategori dengan sub-kategori yang sama.
+    if (group === "MAIN_PRODUCT_DAN_LAINNYA") {
+      return [
+        { id: GROUP_ID[group], name: CATALOG_MAIN_LABEL, subcategories },
+        { id: "lainnya", name: CATALOG_LAINNYA_LABEL, subcategories },
+      ];
+    }
+    return [{ id: GROUP_ID[group], name: CATEGORY_LABELS[group], subcategories }];
+  });
 }
 
 export const PRODUCT_SPEC_REGISTRY: MainCategoryConfig[] = buildRegistryFromMappings(

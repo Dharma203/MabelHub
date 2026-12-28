@@ -1,4 +1,5 @@
 import { ledBy } from "@/lib/team-leader";
+import { can } from "@/lib/permissions";
 import { isLeaderRole } from "@/lib/roles";
 import type { Db } from "mongodb";
 import { withKategori } from "./category-mapping";
@@ -13,8 +14,6 @@ type RequestAccess = {
   items?: Array<{ subKategori?: string }>;
 };
 
-/** Role yang melihat semua request. */
-const SEE_ALL = ["SUPERADMIN", "ADMIN", "ADMIN_SALES"];
 
 /** Pemilik yang request-nya boleh dilihat: Leader = diri + tim, selain itu diri sendiri. */
 async function ownerIds(db: Db, session: Session): Promise<string[]> {
@@ -32,7 +31,7 @@ export async function ownerFilter(
   db: Db,
   session: Session,
 ): Promise<Record<string, unknown> | null> {
-  if (SEE_ALL.includes(session.role) || session.role === "ADMIN_SPECIALIST") return null;
+  if (can("request.seeAll", session.role) || session.role === "ADMIN_SPECIALIST") return null;
   const ids = await ownerIds(db, session);
   return {
     $or: [
@@ -49,7 +48,7 @@ export async function canViewRequest(
   /** Minimal berisi items, createdBy, assignedTo, claims, statusUsulan, tanggalSubmit. */
   doc: object,
 ): Promise<boolean> {
-  if (SEE_ALL.includes(session.role)) return true;
+  if (can("request.seeAll", session.role)) return true;
   const { createdBy, assignedTo, items } = doc as RequestAccess;
   const owners = [createdBy?.userId, assignedTo?.userId];
 

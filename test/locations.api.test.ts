@@ -32,8 +32,8 @@ const call = () => GET(new Request("http://localhost/api/locations"));
 it("mengembalikan lokasi aktif urut kode dengan label nama, provinsi", async () => {
   const { data } = await (await call()).json();
   expect(data.map((l: { label: string }) => l.label)).toEqual([
-    "KABUPATEN BANDUNG, PROVINSI JAWA BARAT",
-    "KOTA BANDUNG, PROVINSI JAWA BARAT",
+    "KABUPATEN BANDUNG, Provinsi JAWA BARAT",
+    "KOTA BANDUNG, Provinsi JAWA BARAT",
   ]);
 });
 

@@ -45,22 +45,22 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-blue-100 dark:bg-[#0d1117] transition-colors duration-200">
-      <div className="flex w-225 rounded-3xl bg-white dark:bg-[#161b22] p-10 shadow-lg border-l-8 border-blue-500 dark:border-blue-600">
-        <div className="flex w-1/2 flex-col items-center justify-center">
+    <div className="flex min-h-screen items-center justify-center p-4 sm:p-6 bg-blue-100 dark:bg-[#0d1117] transition-colors duration-200">
+      <div className="flex w-full max-w-225 flex-col gap-6 rounded-3xl bg-white dark:bg-[#161b22] p-6 shadow-lg sm:p-8 md:flex-row md:gap-0 md:p-10 border-l-8 border-blue-500 dark:border-blue-600">
+        <div className="flex flex-col items-center justify-center md:w-1/2">
           <Image
             src="/logo.png"
             alt="MabelHub Logo"
             width={200}
             height={160}
-            className="mt-7"
+            className="h-auto w-28 shrink-0 sm:w-36 md:mt-7 md:w-[200px]"
             priority
           />
           <h1 className="text-2xl font-semibold text-black dark:text-white">MabelHub</h1>
         </div>
 
-        <div className="flex w-1/2 flex-col justify-center px-10">
-          <h2 className="mb-8 text-center text-3xl font-semibold dark:text-white">LOGIN</h2>
+        <div className="flex flex-col justify-center md:w-1/2 md:px-10">
+          <h2 className="mb-6 text-center text-2xl font-semibold md:mb-8 md:text-3xl dark:text-white">LOGIN</h2>
 
           <div className="mb-5">
             <label className="mb-2 block text-sm dark:text-slate-300">Username</label>

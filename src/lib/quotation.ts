@@ -2,6 +2,7 @@
  * Surat Penawaran Harga dari request e-procurement: satu surat per penyedia.
  * Murni (tanpa I/O) agar dipakai API, halaman, dan penyusun PDF.
  */
+import { computeFeeMargin, type CostItem } from "@/lib/fee-margin";
 
 export type Signer = { name: string; title: string };
 
@@ -68,7 +69,23 @@ export const QUOTATION_TERMS: readonly string[] = [
   "Harga dan ketersediaan stok dapat berubah sewaktu-waktu",
 ];
 
-export type QuotationItem = {
+/** Produk pengganti yang dipilih Leader untuk tampil di surat (lihat `alternativeLines`). */
+export type QuotationAlt = CostItem & {
+  merek?: string;
+  spesifikasi?: string;
+  qty?: number | string;
+  hargaTayang?: number | string;
+  linkInaproc?: string;
+  tayangInaprocAdmin?: string;
+  vendorAdminItem?: string;
+  hargaPenawaran?: number | string;
+  realisasiPengajuan?: number | string;
+  tampilkanSph?: boolean;
+};
+
+export type QuotationItem = CostItem & {
+  id?: string;
+  produkAlternatif?: QuotationAlt[];
   merek?: string;
   subKategori?: string;
   spesifikasi?: string;
@@ -110,6 +127,12 @@ export type QuotationGroup = {
   incomplete: string[];
 };
 
+/** Harga di surat = Total Harga Jual dari Product Details/Margin & Fee (HPP, ongkir, margin, fee, pajak); satuan = total / jumlah. */
+export function sellingPrice(item: CostItem, qty: number): { total: number; price: number } {
+  const total = computeFeeMargin([{ ...item, realisasiPengajuan: qty }]).hargaJual;
+  return { total, price: qty > 0 ? Math.round(total / qty) : 0 };
+}
+
 export function findQuotationCompany(name: string): QuotationCompany | null {
   const text = name.toLowerCase();
   return QUOTATION_COMPANIES.find((c) => text.includes(c.key)) ?? null;
@@ -134,7 +157,7 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
     const name = String(item.merek || item.subKategori || "Barang tanpa nama").trim();
     const realisasi = item.realisasiPengajuan;
     const qty = Number(realisasi === "" || realisasi == null ? item.qty : realisasi) || 0;
-    const price = Number(item.hargaPenawaran) || 0;
+    const { total, price } = sellingPrice(item, qty);
     if (qty <= 0 || price <= 0) {
       group.incomplete.push(name);
       continue;
@@ -149,15 +172,45 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
       spec: String(item.spesifikasi ?? "").trim(),
       qty,
       price,
-      subtotal: qty * price,
+      subtotal: total,
       ...(link ? { link } : {}),
       ...(listPrice > 0 ? { listPrice } : {}),
       ...item.extra,
     });
-    group.total += qty * price;
+    group.total += total;
   }
 
   return Array.from(groups.values());
+}
+
+const lineQty = (qty: unknown, realisasi: unknown) => Number(realisasi === "" || realisasi == null ? qty : realisasi) || 0;
+
+/** Produk alternatif bertanda "Tampilkan di SPH" milik penyedia grup ini (ikut penyedia barang utamanya); yang belum lengkap harga/jumlahnya dilewati. */
+export function alternativeLines(items: readonly QuotationItem[], group: QuotationGroup): QuotationLine[] {
+  const lines: QuotationLine[] = [];
+  for (const item of items) {
+    for (const alt of item.produkAlternatif ?? []) {
+      if (alt.tampilkanSph !== true) continue;
+      const provider = String(item.perusahaanAdminItem ?? "").trim();
+      if (!provider || (findQuotationCompany(provider)?.key ?? provider.toLowerCase()) !== group.key) continue;
+      const qty = lineQty(alt.qty, alt.realisasiPengajuan);
+      const { total, price } = sellingPrice({ ...alt, kategori: alt.kategori ?? item.kategori }, qty);
+      if (qty <= 0 || price <= 0) continue;
+      const tayang = String(alt.tayangInaprocAdmin ?? "").trim().toLowerCase() === "ya";
+      const link = tayang ? String(alt.linkInaproc ?? "").trim() : "";
+      const listPrice = tayang ? Number(alt.hargaTayang) || 0 : 0;
+      lines.push({
+        name: String(alt.merek || item.subKategori || "Produk alternatif").trim(),
+        spec: String(alt.spesifikasi ?? "").trim(),
+        qty,
+        price,
+        subtotal: total,
+        ...(link ? { link } : {}),
+        ...(listPrice > 0 ? { listPrice } : {}),
+      });
+    }
+  }
+  return lines;
 }
 
 export function isIssuable(group: QuotationGroup): group is QuotationGroup & { company: QuotationCompany } {

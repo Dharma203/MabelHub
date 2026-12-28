@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, useCallback, Suspense } from "react";
+import { useEffect, useState, useCallback, Suspense } from "react";
 
 import Link from "next/link";
 
@@ -16,10 +16,6 @@ import {
 
   Plus,
 
-  ArrowLeft,
-
-  ChevronDown,
-
   ChevronRight,
 
   ChevronLeft,
@@ -28,15 +24,7 @@ import {
 
   Building2,
 
-  CheckCircle2,
-
-  Tag,
-
-  ShieldCheck,
-
   Package,
-
-  Layers,
 
   RotateCcw,
 

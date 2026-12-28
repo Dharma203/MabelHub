@@ -22,11 +22,17 @@ describe("approvalBucket", () => {
     expect(approvalBucket({ categoryStatuses: { A: "Done", B: "Drafting", C: "Masuk" } })).toBe("partial");
   });
 
-  it("partial: ada barang Partial walau belum ada kategori Done", () => {
-    expect(approvalBucket({ categoryStatuses: { A: "Drafting" }, items: [{ statusBarangAdmin: "Partial" }] })).toBe("partial");
+  it("partial: satu kategori berisi 3 barang, baru 1 yang Done", () => {
+    const items = [{ statusBarangAdmin: "Done" }, { statusBarangAdmin: "Progress" }, { statusBarangAdmin: "Todo" }];
+    expect(approvalBucket({ categoryStatuses: { A: "Drafting" }, items })).toBe("partial");
+  });
+
+  it("barang Cancel tidak membuat partial, dan belum ada yang Done bukan partial", () => {
+    expect(approvalBucket({ categoryStatuses: { A: "Done" }, items: [{ statusBarangAdmin: "Done" }, { statusBarangAdmin: "Cancel" }] })).toBe("menunggu");
+    expect(approvalBucket({ categoryStatuses: { A: "Drafting" }, items: [{ statusBarangAdmin: "Progress" }, { statusBarangAdmin: "Todo" }] })).toBeNull();
   });
 
   it("selesai: RILIS SPH mengalahkan yang lain", () => {
-    expect(approvalBucket({ categoryStatuses: done, statusAkhir: "RILIS SPH", items: [{ statusBarangAdmin: "Partial" }] })).toBe("selesai");
+    expect(approvalBucket({ categoryStatuses: done, statusAkhir: "RILIS SPH", items: [{ statusBarangAdmin: "Done" }, { statusBarangAdmin: "Todo" }] })).toBe("selesai");
   });
 });

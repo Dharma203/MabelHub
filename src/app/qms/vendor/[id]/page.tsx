@@ -129,16 +129,16 @@ export default function VendorDetailPage() {
                 <EmptyRow text="Belum ada riwayat perubahan." />
               ) : (
                 <div className="table-wrap" tabIndex={0} aria-label="Riwayat perubahan vendor">
-                  <table>
+                  <table className="stack">
                     <thead><tr>{["Versi", "Aksi", "Perubahan", "Oleh", "Waktu"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
                     <tbody>
                       {history?.map((v) => (
                         <tr key={v.version} className="clickable" tabIndex={0} onClick={() => setViewing(v)} onKeyDown={(e) => e.key === "Enter" && setViewing(v)}>
-                          <td>v{v.version}</td>
-                          <td><ToneBadge tone={ACTION[v.action].tone}>{ACTION[v.action].label}</ToneBadge></td>
-                          <td>{v.changed.length ? v.changed.map((k) => SUPPLIER_FIELD_LABELS[k]).join(", ") : "-"}</td>
-                          <td>{v.by?.name ?? "-"}</td>
-                          <td>{fmtDateTime(v.at)}</td>
+                          <td data-label="Versi" data-primary="">v{v.version}</td>
+                          <td data-label="Aksi"><ToneBadge tone={ACTION[v.action].tone}>{ACTION[v.action].label}</ToneBadge></td>
+                          <td data-label="Perubahan">{v.changed.length ? v.changed.map((k) => SUPPLIER_FIELD_LABELS[k]).join(", ") : "-"}</td>
+                          <td data-label="Oleh">{v.by?.name ?? "-"}</td>
+                          <td data-label="Waktu">{fmtDateTime(v.at)}</td>
                         </tr>
                       ))}
                     </tbody>

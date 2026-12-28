@@ -13,6 +13,8 @@ type PhotoDoc = {
   requestId: string;
   brandPhotos?: Record<string, string>;
   brandPhotoKeys?: Record<string, PhotoKeys>;
+  /** Foto produk yang diunggah Admin Spesialisasi; terpisah dari foto Sales. */
+  adminPhotoKeys?: Record<string, PhotoKeys>;
 };
 
 const KEY_PATTERN =
@@ -48,10 +50,11 @@ export function isOwnUpload(value: unknown, userId: string): value is UploadedPh
 }
 
 /** Alamat aplikasi yang cek login lalu mengarahkan ke signed URL. */
-export function photoUrl(requestId: string, brand: string, keys: PhotoKeys, size: "full" | "thumb") {
+export function photoUrl(requestId: string, brand: string, keys: PhotoKeys, size: "full" | "thumb", scope?: "admin") {
   // `v` berubah saat foto diganti, supaya browser tidak memakai redirect lama.
   const version = keys.fotoKey.slice(keys.fotoKey.lastIndexOf("/") + 1).split(".")[0];
   const query = new URLSearchParams({ brand, size, v: version });
+  if (scope) query.set("scope", scope);
   return `/api/e-procurement/requests/${encodeURIComponent(requestId)}/photo?${query}`;
 }
 
@@ -64,6 +67,17 @@ export function photoView(doc: PhotoDoc) {
     brandThumbs[brand] = photoUrl(doc.requestId, brand, keys, "thumb");
   }
   return { brandPhotos, brandThumbs };
+}
+
+/** Foto per merek yang diunggah Admin Spesialisasi. */
+export function adminPhotoView(doc: Pick<PhotoDoc, "requestId" | "adminPhotoKeys">) {
+  const adminPhotos: Record<string, string> = {};
+  const adminThumbs: Record<string, string> = {};
+  for (const [brand, keys] of Object.entries(doc.adminPhotoKeys ?? {})) {
+    adminPhotos[brand] = photoUrl(doc.requestId, brand, keys, "full", "admin");
+    adminThumbs[brand] = photoUrl(doc.requestId, brand, keys, "thumb", "admin");
+  }
+  return { adminPhotos, adminThumbs };
 }
 
 /** Seperti photoView, hanya untuk merek barang yang terlihat oleh penampil. */

@@ -56,7 +56,7 @@ for (const name of ["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID",
 
 import { POST as upload } from "../src/app/api/uploads/e-procurement/route";
 import { GET as photo } from "../src/app/api/e-procurement/requests/[requestId]/photo/route";
-import { GET as brandPhotos } from "../src/app/api/e-procurement/requests/[requestId]/brand-photos/route";
+import { GET as brandPhotos, PUT as putBrandPhoto } from "../src/app/api/e-procurement/requests/[requestId]/brand-photos/route";
 import { PUT as revise } from "../src/app/api/e-procurement/requests/[requestId]/route";
 import { GET as list, POST as create } from "../src/app/api/e-procurement/requests/route";
 
@@ -223,6 +223,30 @@ describe("request dan penyajian foto", () => {
     expect(res.status).toBe(200);
     expect(sent("delete").map((i) => i.Key)).toEqual([uploaded.fotoKey, uploaded.thumbKey]);
     expect(fake.data.eproc_requests.at(-1).brandPhotoKeys.daikin.fotoKey).toBe(next.fotoKey);
+  });
+});
+
+describe("foto Admin Spesialisasi", () => {
+  it("disimpan terpisah dari foto Sales dan tidak muncul di daftar", async () => {
+    const sales = await doUpload();
+    const res = await create(body({ brandPhotoUploads: { daikin: sales } }));
+    const { data } = await res.json();
+
+    mockSession = { userId: "root", role: "SUPERADMIN", fullName: "Root", username: "root" };
+    const admin = await doUpload();
+    const put = await putBrandPhoto(
+      new Request("http://localhost/x", { method: "PUT", body: JSON.stringify({ brand: "daikin", upload: admin, scope: "admin" }) }),
+      ctx(data.requestId),
+    );
+    expect(put.status).toBe(200);
+    const json = await put.json();
+    expect(json.adminThumbs.daikin).toContain("scope=admin");
+    expect(json.brandThumbs.daikin).not.toContain("scope=admin");
+
+    const saved = fake.data.eproc_requests.at(-1);
+    expect(saved.brandPhotoKeys.daikin.fotoKey).toBe(sales.fotoKey);
+    expect(saved.adminPhotoKeys.daikin.fotoKey).toBe(admin.fotoKey);
+    expect(JSON.stringify(await (await list(get("?mode=all"))).json())).not.toMatch(/adminPhoto/);
   });
 });
 

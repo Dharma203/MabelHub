@@ -2,6 +2,7 @@
 
 import React, { useId } from "react";
 import Select, { Props as SelectProps } from "react-select";
+import CreatableSelect from "react-select/creatable";
 
 export interface SearchableSelectProps extends Omit<
   SelectProps<any, false>,
@@ -13,6 +14,8 @@ export interface SearchableSelectProps extends Omit<
   placeholder?: string;
   className?: string;
   isClearable?: boolean;
+  /** Izinkan mengetik nilai baru yang tidak ada di daftar. */
+  allowCreate?: boolean;
 }
 
 export default function SearchableSelect({
@@ -22,16 +25,21 @@ export default function SearchableSelect({
   placeholder = "Pilih...",
   className = "",
   isClearable = false,
+  allowCreate = false,
   ...rest
 }: SearchableSelectProps) {
   // Finding the object that matches the current string value
-  const selectedOption = options.find((o) => o.value === value) || null;
+  const selectedOption =
+    options.find((o) => o.value === value) ||
+    (allowCreate && value ? { value, label: value } : null);
+  const Component = (allowCreate ? CreatableSelect : Select) as typeof Select;
   const reactId = useId();
 
   return (
-    <Select
+    <Component
       instanceId={rest.instanceId || reactId}
       className={`text-sm ${className}`}
+      classNamePrefix="ss"
       options={options}
       value={selectedOption}
       onChange={(selected: any) => {
@@ -42,6 +50,9 @@ export default function SearchableSelect({
       placeholder={placeholder}
       isClearable={isClearable}
       isSearchable
+      {...(allowCreate
+        ? { formatCreateLabel: (input: string) => `Tambah "${input}"` }
+        : {})}
       menuPortalTarget={typeof document !== "undefined" ? document.body : null}
       menuPosition="fixed"
       styles={{
@@ -52,8 +63,8 @@ export default function SearchableSelect({
           padding: 0,
           borderColor: state.isFocused ? "#bfdbfe" : "#e5e7eb", // blue-200 : gray-200
           boxShadow: state.isFocused ? "0 0 0 2px #bfdbfe" : "none", // ring-2 ring-blue-200
-          backgroundColor: state.isDisabled ? "#f8fafc" : base.backgroundColor,
-          cursor: state.isDisabled ? "not-allowed" : "default",
+          backgroundColor: state.isDisabled ? "#f8fafc" : "#fff",
+          cursor: "default",
           opacity: state.isDisabled ? 0.75 : 1,
           "&:hover": {
             borderColor: state.isFocused ? "#bfdbfe" : "#d1d5db",

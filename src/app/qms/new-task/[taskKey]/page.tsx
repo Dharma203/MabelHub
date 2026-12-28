@@ -23,7 +23,7 @@ import { supplierKategoriFor } from "@/lib/supplier";
 import { ProductDetailsTable } from "../../product-details-table";
 import { VendorModal } from "../../vendor-modal";
 import { useBrandPhotos } from "../../use-brand-photos";
-import { PageState, StatusPill } from "../../qms-ui";
+import { ApprovalBadge, PageState, StatusPill } from "../../qms-ui";
 
 const TABS = ["Overview", "Product Details", "Task History"] as const;
 type Tab = (typeof TABS)[number];
@@ -55,13 +55,15 @@ export default function TaskDetailPage() {
   // Vendor untuk perusahaan yang sudah tersimpan harus tersedia saat tab dibuka.
   useEffect(() => {
     if (tab !== "Product Details") return;
-    for (const it of task?.items ?? []) if (it.perusahaanAdminItem) void loadVendors(it.perusahaanAdminItem);
+    for (const it of task?.items ?? []) {
+      if (it.perusahaanAdminItem) void loadVendors(it.perusahaanAdminItem);
+    }
   }, [tab, task, loadVendors]);
   const rid = task?.requestNumber;
   const base = rid ? `/api/e-procurement/requests/${encodeURIComponent(rid)}` : "";
   const dirty = Object.keys(edits).length > 0;
 
-  const { photos, photoBusy, pick, input: photoInput } = useBrandPhotos(base, tab === "Product Details", notify);
+  const { photos, adminPhotos, photoBusy, pick, pickAdmin, input: photoInput } = useBrandPhotos(base, tab === "Product Details", notify);
   const autoOpened = useRef<string | null>(null);
 
   // Task Masuk yang dibuka lewat tautan langsung ikut diklaim: langsung Drafting.
@@ -182,8 +184,9 @@ export default function TaskDetailPage() {
                 ["Sisa Waktu", remainingLabel(task.deadline, nowMs)],
                 ["Product Category", task.categoryLabel],
                 ["PIC", task.pic],
+                ["Status Approval", <ApprovalBadge key="a" items={task.items} />],
                 ["Catatan Sales", task.notes || "-"],
-              ].map(([k, v]) => <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              ].map(([k, v]) => <div className="kv" key={String(k)}><dt>{k}</dt><dd>{v}</dd></div>)}
             </dl>
           </div>
         )}
@@ -191,16 +194,41 @@ export default function TaskDetailPage() {
         {tab === "Product Details" && (
           <ProductDetailsTable
             items={task.items}
+            salesBendera={task.request.bendera}
             openItem={openItem}
             onToggle={(id) => setOpenItem(openItem === id ? null : id)}
             locked={open}
             busy={busy}
             value={(id, field, fallback) => value(id, field as keyof ItemEdit, fallback as ItemEdit[keyof ItemEdit])}
             setField={(id, patch) => setField(id, patch as ItemEdit)}
-            canEdit={(f) => f !== "paguPerItem"}
+            getAlts={(id, it) => edits[id]?.vendorAlternatif ?? it.vendorAlternatif ?? []}
+            setAlts={(id, alts) => setField(id, { vendorAlternatif: alts })}
+            getProducts={(id, it) => edits[id]?.produkAlternatif ?? it.produkAlternatif ?? []}
+            setProducts={(id, products) => setField(id, { produkAlternatif: products })}
+            onSaveProducts={async (id, products) => {
+              const ok = await act(
+                `${base}/admin-response`,
+                { method: "PUT", body: buildAdminResponseBody(task, { [id]: { produkAlternatif: products } }) },
+                "Produk alternatif tersimpan",
+              );
+              // Draf produk alternatif sudah tersimpan; sisa edit barang tetap menunggu tombol Simpan.
+              if (ok) {
+                setEdits((e) => {
+                  const { produkAlternatif: _saved, ...rest } = e[id] ?? {};
+                  void _saved;
+                  const next = { ...e };
+                  if (Object.keys(rest).length) next[id] = rest;
+                  else delete next[id];
+                  return next;
+                });
+              }
+              return ok;
+            }}
+            canEdit={(f) => f !== "paguPerItem" && f !== "feedbackLeader"}
+            showApprovalStatus
             onStatus={(id, st) => {
               const it = task.items.find((x) => (x.id ?? "") === id);
-              const err = st === "Done" && it ? doneError({ ...it, ...edits[id] }) : null;
+              const err = st === "Done" && it ? doneError({ ...it, ...edits[id] }, true) : null;
               if (err) {
                 setOpenItem(id);
                 return notify(err, "error");
@@ -213,6 +241,8 @@ export default function TaskDetailPage() {
             photos={photos}
             photoBusy={photoBusy}
             onPickPhoto={pick}
+            adminPhotos={adminPhotos}
+            onPickAdminPhoto={pickAdmin}
             onAddVendor={(id, company, itemCategory) => setVendorFor({ id, company, kategori: supplierKategoriFor(itemCategory) })}
           />
         )}
@@ -272,7 +302,7 @@ export default function TaskDetailPage() {
           {task.status === "Hold" && (
             <button className="secondary-button" type="button" disabled={busy} onClick={() => void post("Drafting", "Task dilanjutkan")}>Resume</button>
           )}
-          {task.status === "Drafting" && (
+          {(task.status === "Drafting" || task.status === "Proses") && (
             <>
               <button className="secondary-button" type="button" disabled={busy} onClick={() => setPending({ reason: "", description: "" })}>Hold Task</button>
               <button className="primary-button" type="button" disabled={busy} onClick={onSubmit}>Submit</button>

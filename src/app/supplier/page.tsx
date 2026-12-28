@@ -27,7 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFilterState } from "@/hooks/use-filter-state";
 import { fmtDateTime } from "@/lib/format-date";
 import { isRecord } from "@/lib/json";
-import { SUPPLIER_KATEGORI, type SupplierFields, type SupplierSortKey } from "@/lib/supplier";
+import { SUPPLIER_KATEGORI, SUPPLIER_SUMBER, type SupplierFields, type SupplierSortKey } from "@/lib/supplier";
 import { downloadSupplierTemplate, parseSupplierExcelFile } from "@/lib/supplier-excel";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +39,7 @@ type SupplierRow = {
   name: string;
   tahun: string;
   sumber: string | null;
+  link_sumber: string | null;
   kategori: string | null;
   pic_name: string | null;
   no_telepon: string | null;
@@ -106,6 +107,7 @@ function supplierRow(value: unknown): SupplierRow | null {
     name: text(value.name),
     tahun: text(value.tahun),
     sumber: optionalText(value.sumber),
+    link_sumber: optionalText(value.link_sumber),
     kategori: optionalText(value.kategori),
     pic_name: optionalText(value.pic_name),
     no_telepon: optionalText(value.no_telepon),
@@ -191,6 +193,7 @@ type FormState = {
   name: string;
   tahun: string;
   sumber: string;
+  link_sumber: string;
   kategori: string;
   pic_name: string;
   no_telepon: string;
@@ -205,6 +208,7 @@ function toFormState(row: SupplierRow | null): FormState {
     name: row?.name ?? "",
     tahun: row?.tahun ?? "",
     sumber: row?.sumber ?? "",
+    link_sumber: row?.link_sumber ?? "",
     kategori: row?.kategori ?? "",
     pic_name: row?.pic_name ?? "",
     no_telepon: row?.no_telepon ?? "",
@@ -220,6 +224,7 @@ function toPayload(form: FormState): SupplierFields {
     name: form.name.trim(),
     tahun: form.tahun.trim(),
     sumber: form.sumber.trim() || null,
+    link_sumber: form.link_sumber.trim() || null,
     kategori: form.kategori || null,
     pic_name: form.pic_name.trim() || null,
     no_telepon: form.no_telepon.trim() || null,
@@ -454,7 +459,7 @@ export default function SupplierPage() {
     },
     {
       id: "sumber",
-      title: "Sumber",
+      title: "Sumber Vendor",
       width: 120,
       sortKey: "sumber",
       hideOnMobile: true,
@@ -787,7 +792,8 @@ function SupplierDetailDrawer({
             <DrawerRow label="Vendor">{row.name}</DrawerRow>
             <DrawerRow label="Perusahaan">{row.perusahaan}</DrawerRow>
             <DrawerRow label="Tahun">{row.tahun}</DrawerRow>
-            <DrawerRow label="Sumber">{row.sumber}</DrawerRow>
+            <DrawerRow label="Sumber Vendor">{row.sumber}</DrawerRow>
+            <DrawerRow label="Link Sumber">{row.link_sumber}</DrawerRow>
             <DrawerRow label="Kategori">{row.kategori}</DrawerRow>
             <DrawerRow label="Status TOP">
               {row.is_top ? (
@@ -947,8 +953,24 @@ function SupplierFormDrawer({
             <DrawerFormRow label="Tahun" htmlFor="supplier-tahun" required error={fieldErrors.tahun}>
               <Input {...bind("tahun")} placeholder="2025" inputMode="numeric" />
             </DrawerFormRow>
-            <DrawerFormRow label="Sumber" htmlFor="supplier-sumber">
-              <Input {...bind("sumber")} placeholder="Website, referensi..." />
+            <DrawerFormRow label="Sumber Vendor" htmlFor="supplier-sumber">
+              <Select value={form.sumber || "none"} onValueChange={(v) => setField("sumber", v === "none" ? "" : v)}>
+                <SelectTrigger id="supplier-sumber" className="w-full">
+                  <SelectValue placeholder="Pilih sumber" />
+                </SelectTrigger>
+                <SelectContent className="z-[70]">
+                  <SelectItem value="none">Belum dipilih</SelectItem>
+                  {(form.sumber && !(SUPPLIER_SUMBER as readonly string[]).includes(form.sumber) ? [form.sumber] : []).map((value) => (
+                    <SelectItem key={value} value={value}>{value}</SelectItem>
+                  ))}
+                  {SUPPLIER_SUMBER.map((value) => (
+                    <SelectItem key={value} value={value}>{value}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </DrawerFormRow>
+            <DrawerFormRow label="Link Sumber" htmlFor="supplier-link_sumber">
+              <Input {...bind("link_sumber")} placeholder="https://..." type="url" />
             </DrawerFormRow>
             <DrawerFormRow label="Kategori" htmlFor="supplier-kategori">
               <Select value={form.kategori || "none"} onValueChange={(v) => setField("kategori", v === "none" ? "" : v)}>

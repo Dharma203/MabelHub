@@ -4,6 +4,7 @@ import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
 import { parseCatalogPhotoInputs } from "@/lib/katalog-photos";
 import { resolveCatalogPhotos } from "@/lib/katalog-photo-store";
+import { priceChangeEntry } from "@/lib/price-history";
 
 export async function GET(
   _req: Request,
@@ -93,6 +94,10 @@ export async function PUT(
     delete updateData.fotoLainnya;
     delete updateData.fotoKeys;
     delete updateData.fotos;
+    // Harga B2C hanya lewat /api/mpms/harga-b2c (role terbatas).
+    delete updateData.hargaB2C;
+    delete updateData.hargaB2CUpdatedAt;
+    delete updateData.hargaB2CUpdatedBy;
     if (body.fotos !== undefined) {
       const inputs = parseCatalogPhotoInputs(body.fotos);
       if (!inputs.ok) return NextResponse.json({ error: inputs.error }, { status: 400 });
@@ -183,7 +188,25 @@ export async function PUT(
       delete updateData.catatanPerubahanStok;
     }
 
-    const result = await col.updateOne({ _id: new ObjectId(id) }, { $set: updateData });
+    // Riwayat Harga Tayang/Partner: hanya dicatat saat nilainya benar-benar berubah.
+    const now = new Date();
+    const priceEntry = priceChangeEntry(
+      { hargaProduk: currentProduct.hargaProduk, hargaPartner: currentProduct.hargaPartner },
+      {
+        hargaProduk: updateData.hargaProduk ?? currentProduct.hargaProduk,
+        hargaPartner: updateData.hargaPartner ?? currentProduct.hargaPartner,
+      },
+      auth.session.fullName || auth.session.username || "Admin",
+      now,
+    );
+    if (priceEntry) updateData.hargaUpdatedAt = now.toISOString();
+
+    const result = await col.updateOne(
+      { _id: new ObjectId(id) },
+      priceEntry
+        ? { $set: updateData, $push: { riwayatHarga: { $each: [priceEntry], $position: 0 } } as never }
+        : { $set: updateData },
+    );
 
     if (result.matchedCount === 0) {
       return NextResponse.json(

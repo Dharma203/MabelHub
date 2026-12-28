@@ -1,4 +1,10 @@
-import { categoryLabel, SPECIALIST_CATEGORIES } from "@/lib/roles";
+import {
+  CATALOG_LAINNYA_LABEL,
+  CATALOG_MAIN_LABEL,
+  categoryKeyOfCatalogLabel,
+  categoryLabel,
+  SPECIALIST_CATEGORIES,
+} from "@/lib/roles";
 
 export const MAX_BRAND_PHOTO_BYTES = 2 * 1024 * 1024;
 export const MAX_TOTAL_BRAND_PHOTO_BYTES = 4 * 1024 * 1024;
@@ -13,6 +19,28 @@ export type SubCategoryMapping = {
   subKategori: string;
   group: string;
 };
+
+/** Pilihan sub-kategori terakhir bila tidak ada yang cocok. */
+export const NO_SUBCATEGORY = "No Options";
+
+/** Sub-kategori "Main Product"; sisanya di kategori yang sama masuk "Lainnya". Hanya tampilan form sales. */
+const MAIN_PRODUCT_SUBCATEGORIES = [
+  "VIDEOTRON",
+  "SMART CLASSROOM",
+  "GENSET SILENT",
+  "GENSET OPEN",
+  "INTERACTIVE FLAT PANEL",
+  "PC AIO (ALL IN ONE)",
+];
+
+export type MainProductGroup = "MAIN" | "LAINNYA";
+
+export function mainProductGroupOf(subKategori: string): MainProductGroup {
+  const key = subKategori.trim().toLowerCase();
+  return MAIN_PRODUCT_SUBCATEGORIES.some((name) => name.toLowerCase() === key)
+    ? "MAIN"
+    : "LAINNYA";
+}
 
 export const isSwastaKlpd = (klpd: string) => /\bswasta\b/i.test(klpd);
 
@@ -48,6 +76,16 @@ export function subcategoriesForGroup(
   return mappings
     .filter((mapping) => mapping.group === group)
     .map((mapping) => mapping.subKategori);
+}
+
+export function subcategoriesForMainProductGroup(
+  mappings: readonly SubCategoryMapping[],
+  group: string,
+  part: MainProductGroup,
+) {
+  return subcategoriesForGroup(mappings, group).filter(
+    (name) => mainProductGroupOf(name) === part,
+  );
 }
 
 export function validateProductFields(
@@ -177,4 +215,53 @@ export function parseQuotationRows(rows: readonly unknown[][], categories: reado
       };
     })
     .filter((item) => item.merek || item.subKategori || item.spesifikasi);
+}
+
+type CatalogProductInfo = {
+  namaProduk?: string;
+  kategori?: string;
+  subKategori?: string;
+  merek?: string;
+  spesifikasiProduk?: string;
+  hargaProduk?: number;
+  linkArdit?: string;
+  linkMabel?: string;
+};
+
+/** Isian baris Daftar Produk dari produk katalog; yang tidak cocok dengan pilihan form dikosongkan. */
+export function catalogProductToItemFields(
+  product: CatalogProductInfo,
+  categories: readonly string[],
+  mappings: readonly SubCategoryMapping[],
+  bendera = "",
+) {
+  const label = (product.kategori ?? "").trim().toLowerCase();
+  const kategori =
+    categoryKeyOfCatalogLabel(label) ??
+    categories.find((c) => categoryLabel(c).toLowerCase() === label) ??
+    "";
+  const mainGroup: MainProductGroup | undefined =
+    label === CATALOG_MAIN_LABEL.toLowerCase() ? "MAIN" : label === CATALOG_LAINNYA_LABEL.toLowerCase() ? "LAINNYA" : undefined;
+  const sub = (product.subKategori ?? "").trim().toLowerCase();
+  const subKategori =
+    subcategoriesForGroup(mappings, kategori).find((s) => s.trim().toLowerCase() === sub) ?? "";
+  const merek = (product.merek ?? "").trim();
+  return {
+    merek: merek === "Tanpa Merek" ? "" : merek,
+    kategori,
+    mainGroup,
+    subKategori,
+    spesifikasi: (product.spesifikasiProduk || product.namaProduk || "").trim(),
+    hargaTayang: product.hargaProduk && product.hargaProduk > 0 ? product.hargaProduk : "",
+    // Bendera Ardit memakai link Ardit, selain itu link Mabel; yang kosong diisi link satunya.
+    linkInaproc: (/ardit/i.test(bendera)
+      ? product.linkArdit || product.linkMabel
+      : product.linkMabel || product.linkArdit) ?? "",
+  } as const;
+}
+
+/** Kata kunci penyedia katalog untuk satu bendera (Ardit / Mabel); bendera lain dipakai apa adanya. */
+export function penyediaForBendera(bendera: string) {
+  const name = bendera.trim();
+  return /ardit/i.test(name) ? "ardit" : /mabel/i.test(name) ? "mabel" : name;
 }

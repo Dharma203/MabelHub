@@ -1,8 +1,10 @@
 "use client";
 
+import { NoPhoto } from "@/components/ui/no-photo";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { useIsMobile } from "@/hooks/use-is-mobile";
 import { catalogThumbUrl, isPlaceholderPhoto } from "@/lib/katalog-photos";
 import { PRODUCT_SPEC_REGISTRY } from "@/lib/katalog-specs";
 import { idr } from "@/lib/qms-tasks";
@@ -21,9 +23,19 @@ type Product = {
   fotoUtama?: string;
   tkdnBmp?: number;
   namaPenyedia?: string;
+  hargaUpdatedAt?: string;
+  createdAt?: string;
 };
 
-const PAGE_SIZE = 20;
+// Kelipatan jumlah kolom grid (2, 3, 4, 6) supaya baris terakhir selain halaman terakhir selalu penuh.
+const PAGE_SIZE = 24;
+/** 3 baris × 2 kartu. */
+const MOBILE_PAGE_SIZE = 6;
+
+const dateId = (iso?: string) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-";
+};
 
 export default function CatalogPage() {
   const [q, setQ] = useState("");
@@ -35,6 +47,13 @@ export default function CatalogPage() {
   const [rows, setRows] = useState<Product[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const pageSize = useIsMobile() ? MOBILE_PAGE_SIZE : PAGE_SIZE;
+  // Ukuran halaman berubah (mis. layar diputar): kembali ke halaman 1.
+  const [pagedSize, setPagedSize] = useState(pageSize);
+  if (pagedSize !== pageSize) {
+    setPagedSize(pageSize);
+    setPage(1);
+  }
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -53,7 +72,7 @@ export default function CatalogPage() {
       setLoading(true);
       setError("");
       try {
-        const params = new URLSearchParams({ status: "all", limit: String(PAGE_SIZE), page: String(page), search: term, sort });
+        const params = new URLSearchParams({ status: "all", limit: String(pageSize), page: String(page), search: term, sort });
         if (kategori) params.set("kategori", kategori);
         if (merek) params.set("merek", merek);
         const res = await fetch(`/api/katalog-produk?${params}`, { cache: "no-store", credentials: "include", signal: controller.signal });
@@ -71,7 +90,7 @@ export default function CatalogPage() {
       }
     })();
     return () => controller.abort();
-  }, [term, page, kategori, merek, sort]);
+  }, [term, page, kategori, merek, sort, pageSize]);
 
   const pick = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => {
     set(e.target.value);
@@ -122,13 +141,14 @@ export default function CatalogPage() {
               <Link key={p._id} href={`/qms/catalog/${p._id}`} className="product-card">
                 <div className="product-card-img">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {img ? <img src={img} alt={p.namaProduk ?? "Produk"} loading="lazy" /> : <span>Tanpa foto</span>}
+                  {img ? <img src={img} alt={p.namaProduk ?? "Produk"} loading="lazy" /> : <NoPhoto />}
                   {p.statusDraf && <span className="badge todo product-card-flag">Draft</span>}
                 </div>
                 <div className="product-card-body">
                   <small>{p.kategori ?? "-"}{p.merek && p.merek !== "Tanpa Merek" ? ` · ${p.merek}` : ""}</small>
                   <strong>{p.namaProduk ?? "-"}</strong>
                   <span className="product-card-price">{idr(p.hargaProduk)}</span>
+                  <small>Harga diperbarui {dateId(p.hargaUpdatedAt ?? p.createdAt)}</small>
                   {p.namaPenyedia && <small>{p.namaPenyedia}</small>}
                 </div>
               </Link>

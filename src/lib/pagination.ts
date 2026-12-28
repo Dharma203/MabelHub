@@ -23,3 +23,22 @@ export function pageRange(page: number, pageSize: number, total: number) {
   const from = (Math.max(1, page) - 1) * pageSize + 1;
   return { from, to: Math.min(from + pageSize - 1, total) };
 }
+
+export type PageItem = number | "gap";
+
+/**
+ * Nomor halaman untuk pagination: selalu halaman pertama & terakhir, halaman aktif ± 1,
+ * dan "gap" (…) untuk sisanya. Contoh 10 halaman: 1 2 … 10 · 1 … 5 6 7 … 10 · 1 … 9 10.
+ */
+export function pageItems(page: number, totalPages: number): PageItem[] {
+  const wanted = new Set([1, totalPages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= totalPages));
+  const sorted = [...wanted].sort((a, b) => a - b);
+  const items: PageItem[] = [];
+  sorted.forEach((n, i) => {
+    const prev = sorted[i - 1];
+    if (prev !== undefined && n - prev === 2) items.push(prev + 1);
+    else if (prev !== undefined && n - prev > 2) items.push("gap");
+    items.push(n);
+  });
+  return items;
+}

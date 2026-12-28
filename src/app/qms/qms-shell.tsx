@@ -8,7 +8,7 @@ import { PortalScope } from "@/components/layout/portal-scope";
 import { useSession } from "@/components/session/SessionProvider";
 import { isLeaderRole } from "@/lib/roles";
 import { canAccessQmsPath, portalOf } from "@/lib/qms-access";
-import { countByStatus } from "@/lib/qms-tasks";
+import { countByStatus, isNewTask, isPendingTask, isRevisionTask } from "@/lib/qms-tasks";
 
 import { useQms } from "./qms-context";
 import { PortalChoices } from "../portal/portal-choices";
@@ -43,6 +43,13 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const role = user?.role;
   const menu = useMemo(() => getQmsMenu(role), [role]);
   const allowed = !sessionLoading && !!user && canAccessQmsPath(role, pathname);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   // Halaman di luar jatah role dialihkan ke dashboard, bukan 404.
   useEffect(() => {
@@ -82,7 +89,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
 
   const badges = useMemo(() => {
     const c = countByStatus(tasks);
-    return { inbox: c.Masuk, pending: c.Hold, notif: unread };
+    return { inbox: c.Masuk, pending: tasks.filter(isPendingTask).length, notif: unread, newTask: tasks.filter(isNewTask).length, revision: tasks.filter(isRevisionTask).length };
   }, [tasks, unread]);
 
   const dateLabel = new Intl.DateTimeFormat("id-ID", {
@@ -92,7 +99,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const name = user?.fullName ?? "Pengguna";
 
   return (
-    <PortalScope>
+    <PortalScope className="qms-compact">
       <div className="app-shell">
         <aside className="sidebar" id="sidebar" style={open ? { transform: "translateX(0)" } : undefined}>
           <div className="brand">
@@ -173,7 +180,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </aside>
-        {open && <div className="sidebar-overlay" style={{ display: "block", position: "fixed", inset: 0, zIndex: 20, background: "rgba(8,26,51,.45)" }} onClick={() => setOpen(false)} />}
+        <div className={`sidebar-overlay${open ? " show" : ""}`} onClick={() => setOpen(false)} aria-hidden="true" />
 
         <main className="main-content">
           <header className="topbar">

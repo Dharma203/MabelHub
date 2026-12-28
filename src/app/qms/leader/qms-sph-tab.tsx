@@ -7,6 +7,7 @@ import { normalizeBrandKey } from "@/lib/eproc-product-fields";
 import { formatRupiah } from "@/lib/format-rupiah";
 import { loadPdfImage } from "@/lib/load-pdf-image";
 import {
+  alternativeLines,
   groupQuotationItems,
   isIssuable,
   quotationFileName,
@@ -14,6 +15,8 @@ import {
   signerFor,
   type QuotationGroup,
   type QuotationItem,
+  type QuotationLine,
+  sellingPrice,
 } from "@/lib/quotation";
 import type { LetterLine } from "@/lib/quotation-pdf";
 import { defaultTerms } from "@/lib/sales-proposal";
@@ -42,6 +45,14 @@ type Columns = 1 | 2 | 3;
 /** `issued` false = pratinjau: nomor surat belum diterbitkan dan email belum dikirim. */
 type Letter = { url: string; blob: Blob; fileName: string; number: string; signed: boolean; issued: boolean };
 type Issued = { key: string; number: string; issuedAt: string };
+
+const altPrice = (item: { kategori?: string }, alt: { qty?: number | string; realisasiPengajuan?: number | string }) => {
+  const qty = Number(alt.realisasiPengajuan) || Number(alt.qty) || 0;
+  const { price } = sellingPrice({ ...alt, kategori: item.kategori }, qty);
+  return price > 0 ? formatRupiah(price) : "-";
+};
+
+const lineQtyLabel = (qty: unknown, realisasi: unknown) => String(realisasi === "" || realisasi == null ? (qty ?? "-") : realisasi) || "-";
 
 /** Foto di storage lewat penyaji aplikasi memakai proxy agar PDF tidak terkena CORS; data lama dipakai apa adanya. */
 const pdfPhotoUrl = (url: string) => (url.startsWith("/api/e-procurement/requests/") ? `${url}&proxy=1` : url);
@@ -76,15 +87,17 @@ async function buildLetter(
   ]);
   if (!kop) throw new Error(`Kop surat ${company.name} tidak ditemukan`);
 
-  const lines: LetterLine[] = await Promise.all(
-    group.lines.map(async (line) => {
-      const key = normalizeBrandKey(line.name);
-      const source = request.brandPhotos?.[key];
-      if (!source || opts.skipPhotos.has(key)) return line;
-      const image = await loadPdfImage(pdfPhotoUrl(source)).catch(() => null);
-      return image ? { ...line, images: [{ ...image, caption: line.name }] } : line;
-    }),
-  );
+  const withImages = (list: QuotationLine[]): Promise<LetterLine[]> =>
+    Promise.all(
+      list.map(async (line) => {
+        const key = normalizeBrandKey(line.name);
+        const source = request.brandPhotos?.[key];
+        if (!source || opts.skipPhotos.has(key)) return line;
+        const image = await loadPdfImage(pdfPhotoUrl(source)).catch(() => null);
+        return image ? { ...line, images: [{ ...image, caption: line.name }] } : line;
+      }),
+    );
+  const [lines, alternatives] = await Promise.all([withImages(group.lines), withImages(alternativeLines(request.items ?? [], group))]);
 
   const fileName = quotationFileName(request.pemohon ?? "", request.requestId, undefined);
   const pdf = buildQuotationPdf({
@@ -97,6 +110,7 @@ async function buildLetter(
     lokasi: request.lokasi ?? "",
     signer: signerFor(company, sales.name, sales.role),
     lines,
+    alternativeLines: alternatives,
     terms: request.termsSph ?? defaultTerms(),
     total: group.total,
     kop,
@@ -212,7 +226,7 @@ function ProviderCard({
 }
 
 /** Tab Generate SPH: surat penawaran per penyedia dari barang Done, dengan pengaturan gambar seperti Usulan Sales. */
-export function SphTab({ request, notify, onTermsSaved }: { request: SphRequest; notify: (m: string, tone?: "success" | "error") => void; onTermsSaved: (terms: string[]) => void }) {
+export function SphTab({ request, notify, onTermsSaved, onAltShown }: { request: SphRequest; notify: (m: string, tone?: "success" | "error") => void; onTermsSaved: (terms: string[]) => void; onAltShown?: (id: string, index: number, show: boolean) => void }) {
   const groups = useMemo(() => groupQuotationItems(request.items ?? []), [request.items]);
   const [placement, setPlacement] = useState<Placement>("lampiran");
   const [columns, setColumns] = useState<Columns>(1);
@@ -223,6 +237,37 @@ export function SphTab({ request, notify, onTermsSaved }: { request: SphRequest;
   const urls = useRef<string[]>([]);
   const savedTerms = request.termsSph ?? defaultTerms();
   const [terms, setTerms] = useState<string[]>(savedTerms);
+  const [altBusy, setAltBusy] = useState("");
+
+  const alternatives = useMemo(
+    () =>
+      (request.items ?? []).flatMap((item) =>
+        (item.produkAlternatif ?? []).map((alt, index) => ({ item, alt, index, key: `${item.id ?? ""}:${index}` })),
+      ),
+    [request.items],
+  );
+
+  /** Pilihan "Tampilkan di SPH" langsung tersimpan; tidak perlu tombol simpan. */
+  async function toggleAlt(id: string | undefined, index: number, show: boolean) {
+    if (!id) return;
+    const key = `${id}:${index}`;
+    setAltBusy(key);
+    try {
+      const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(request.requestId)}/approval`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ altShow: { id, index, show } }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Gagal menyimpan pilihan");
+      onAltShown?.(id, index, show);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Gagal menyimpan pilihan", "error");
+    } finally {
+      setAltBusy("");
+    }
+  }
 
   useEffect(() => {
     const held = urls.current;
@@ -322,8 +367,47 @@ export function SphTab({ request, notify, onTermsSaved }: { request: SphRequest;
         <h3 className="form-section">Term &amp; Condition</h3>
         <p className="section-note">Tertulis di surat penawaran dan tersimpan otomatis saat Preview atau Generate SPH.</p>
         <LegacyEmbed>
-          <TermsPicker value={terms} onChange={setTerms} />
+          <TermsPicker value={terms} onChange={setTerms} columns={3} />
         </LegacyEmbed>
+      </div>
+
+      <div className="panel-body section-divider">
+        <h3 className="form-section">Produk Alternatif</h3>
+        {alternatives.length === 0 ? (
+          <p className="section-note" style={{ margin: 0 }}>Belum ada produk alternatif di request ini.</p>
+        ) : (
+          <>
+            <p className="section-note">Centang produk yang ingin ditampilkan di surat penawaran. Tersimpan otomatis.</p>
+            <div className="table-wrap" tabIndex={0}>
+              <table className="stack">
+                <thead>
+                  <tr>{["No.", "Merek", "Barang Utama", "Qty", "Harga Jual Satuan", "Vendor", "Tampilkan di SPH"].map((h) => <th key={h}>{h}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {alternatives.map(({ item, alt, index, key }, i) => (
+                    <tr key={key}>
+                      <td data-label="No.">{i + 1}</td>
+                      <td data-label="Merek" data-primary="">{alt.merek || "-"}</td>
+                      <td data-label="Barang Utama">{item.merek || item.subKategori || "-"}</td>
+                      <td data-label="Qty">{lineQtyLabel(alt.qty, alt.realisasiPengajuan)}</td>
+                      <td data-label="Harga Jual Satuan">{altPrice(item, alt)}</td>
+                      <td data-label="Vendor">{alt.vendorAdminItem || "-"}</td>
+                      <td data-label="Tampilkan di SPH">
+                        <input
+                          type="checkbox"
+                          aria-label={`Tampilkan produk alternatif ${alt.merek || i + 1} di SPH`}
+                          checked={alt.tampilkanSph === true}
+                          disabled={altBusy !== "" || !item.id}
+                          onChange={(e) => void toggleAlt(item.id, index, e.target.checked)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="panel-body section-divider">
@@ -375,7 +459,7 @@ export function SphTab({ request, notify, onTermsSaved }: { request: SphRequest;
         )}
       </div>
 
-      <div className="section-divider">
+      <div className="sph-providers">
         {groups.map((g) => (
           <ProviderCard
             key={g.key}

@@ -104,6 +104,26 @@ export default function KelolaKatalogPage() {
   const [deleteModalProduct, setDeleteModalProduct] = useState<ProductItem | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+
+  // Pilihan draf untuk publikasi massal; gugur sendiri saat filter atau tab berubah.
+  const filterKey = JSON.stringify([statusTab, search, categoryFilter, brandFilter, minHarga, maxHarga, minTkdn]);
+  const [selection, setSelection] = useState<{ key: string; ids: string[]; all: boolean }>({ key: "", ids: [], all: false });
+  const selectAll = selection.key === filterKey && selection.all;
+  const selectedIds = selection.key === filterKey ? selection.ids : [];
+  const selectedCount = selectAll ? totalItems : selectedIds.length;
+  const pageDraftIds = products.filter((p) => p.statusDraf).map((p) => p._id);
+  const pageAllSelected = pageDraftIds.length > 0 && (selectAll || pageDraftIds.every((id) => selectedIds.includes(id)));
+  const selectIds = (ids: string[]) => setSelection({ key: filterKey, ids, all: false });
+  const toggleOne = (id: string) =>
+    selectIds(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]);
+  const togglePage = () =>
+    selectIds(
+      pageAllSelected
+        ? selectedIds.filter((id) => !pageDraftIds.includes(id))
+        : [...new Set([...selectedIds, ...pageDraftIds])],
+    );
 
   // Access check
   const isAllowed = user && (user.role === "SUPERADMIN" || user.role === "ADMIN");
@@ -188,6 +208,45 @@ export default function KelolaKatalogPage() {
       showToast("error", err.message || `Gagal memperbarui status`);
     } finally {
       setActionLoadingId(null);
+    }
+  };
+
+  // Publikasi massal: produk terpilih, atau semua draf yang cocok dengan filter
+  const handleBulkPublish = async () => {
+    try {
+      setIsPublishing(true);
+      const res = await fetch("/api/katalog-produk/bulk-publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          selectAll
+            ? {
+                all: true,
+                filters: {
+                  search,
+                  kategori: categoryFilter === "all" ? "" : categoryFilter,
+                  merek: brandFilter === "all" ? "" : brandFilter,
+                  minHarga,
+                  maxHarga,
+                  minTkdn,
+                },
+              }
+            : { ids: selectedIds },
+        ),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Gagal memublikasikan produk");
+
+      showToast("success", `${data.count} produk berhasil dipublikasikan ke Katalog!`);
+      selectIds([]);
+      if (page === 1) fetchProducts();
+      else setPage(1);
+    } catch (err) {
+      console.error(err);
+      showToast("error", err instanceof Error ? err.message : "Gagal memublikasikan produk");
+    } finally {
+      setIsPublishing(false);
+      setPublishModalOpen(false);
     }
   };
 
@@ -881,10 +940,54 @@ export default function KelolaKatalogPage() {
 
       {/* ── Table Container ── */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        {selectedCount > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-blue-50 border-b border-blue-200 text-sm">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-bold text-blue-900">{selectedCount} draf dipilih</span>
+              {statusTab === "draft" && !selectAll && totalItems > selectedCount && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setSelection({ key: filterKey, ids: [], all: true })}
+                  className="font-bold text-blue-700 hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  Pilih semua {totalItems} draf{search.trim() || activeFiltersCount > 0 ? " sesuai filter" : ""}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => selectIds([])}
+                className="font-semibold text-slate-600 hover:underline cursor-pointer"
+              >
+                Batalkan pilihan
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={loading || isPublishing}
+              onClick={() => setPublishModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Globe className="w-4 h-4" />
+              <span>Publikasikan</span>
+            </button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-sm">
+                <th className="py-3.5 pl-4 w-10 text-center">
+                  <input
+                    type="checkbox"
+                    checked={pageAllSelected}
+                    disabled={loading || pageDraftIds.length === 0}
+                    onChange={togglePage}
+                    aria-label="Pilih semua draf di halaman ini"
+                    title={pageDraftIds.length === 0 ? "Tidak ada draf di halaman ini" : "Pilih semua draf di halaman ini"}
+                    className="w-4 h-4 accent-blue-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                  />
+                </th>
                 <th className="py-3.5 px-4 w-12 text-center">No</th>
                 <th className="py-3.5 px-4 min-w-[280px]">Produk & SKU</th>
                 <th className="py-3.5 px-4 min-w-[120px]">Status</th>
@@ -898,7 +1001,7 @@ export default function KelolaKatalogPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-16 text-center text-slate-400">
+                  <td colSpan={9} className="py-16 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2.5">
                       <RotateCw className="w-6 h-6 animate-spin text-blue-600" />
                       <span className="font-semibold text-sm text-slate-500">
@@ -909,7 +1012,7 @@ export default function KelolaKatalogPage() {
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-16 text-center text-slate-500">
+                  <td colSpan={9} className="py-16 text-center text-slate-500">
                     <div className="flex flex-col items-center justify-center gap-2.5 max-w-sm mx-auto">
                       <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center">
                         <Package className="w-7 h-7 text-slate-400 stroke-[1.5]" />
@@ -957,6 +1060,21 @@ export default function KelolaKatalogPage() {
                         isDraft ? "bg-amber-50/30" : ""
                       }`}
                     >
+                      {/* Pilih (khusus draf) */}
+                      <td className="py-3.5 pl-4 text-center">
+                        {isDraft && (
+                          <input
+                            type="checkbox"
+                            checked={selectAll || selectedIds.includes(item._id)}
+                            onChange={() =>
+                              selectAll ? selectIds(pageDraftIds.filter((id) => id !== item._id)) : toggleOne(item._id)
+                            }
+                            aria-label={`Pilih ${item.namaProduk}`}
+                            className="w-4 h-4 accent-blue-600 cursor-pointer"
+                          />
+                        )}
+                      </td>
+
                       {/* No */}
                       <td className="py-3.5 px-4 text-center font-semibold text-slate-400">
                         {(page - 1) * limit + index + 1}
@@ -1267,6 +1385,46 @@ export default function KelolaKatalogPage() {
           </div>
         )}
       </div>
+
+      {/* ── Modal Konfirmasi Publikasi Massal ── */}
+      {publishModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="publish-modal-title"
+            className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden"
+          >
+            <div className="px-6 py-5 space-y-2">
+              <h3 id="publish-modal-title" className="text-base font-black text-slate-900">
+                Publikasikan {selectedCount} produk?
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Status produk berubah dari Draf ke Aktif dan langsung tampil di katalog.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-slate-100 bg-slate-50/70">
+              <button
+                type="button"
+                disabled={isPublishing}
+                onClick={() => setPublishModalOpen(false)}
+                className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-sm font-bold text-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isPublishing}
+                onClick={handleBulkPublish}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isPublishing && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{isPublishing ? "Memublikasikan..." : "Publikasikan"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Modal Konfirmasi Hapus ── */}
       {deleteModalProduct && (

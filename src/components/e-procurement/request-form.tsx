@@ -1,6 +1,8 @@
 'use client'
 
 import { isLeaderRole } from "@/lib/roles";
+import { ImageIcon, ImagePlus } from 'lucide-react'
+import Link from 'next/link'
 import React, { useMemo, useState, useEffect, useRef } from 'react'
 
 import { useSession } from '@/components/session/SessionProvider'
@@ -9,6 +11,7 @@ import SearchableSelect from '@/components/ui/SearchableSelect'
 import { Toast } from '@/components/Toast'
 import { Textarea } from '@/components/ui/textarea'
 import {
+  CATALOG_MAIN_LABEL,
   categoryLabel,
   SPECIALIST_CATEGORIES,
   type SpecialistCategory,
@@ -21,12 +24,29 @@ import {
   MAX_BRAND_PHOTO_BYTES,
   normalizeBrandKey,
   requestorFieldsForKlpd,
+  mainProductGroupOf,
+  NO_SUBCATEGORY,
+  subcategoriesForMainProductGroup,
+  type MainProductGroup,
+  catalogProductToItemFields,
+  penyediaForBendera,
   subcategoriesForGroup,
   type SubCategoryMapping,
   validateBrandPhotos,
   validateProductFields,
 } from '@/lib/eproc-product-fields'
 import { ProductPhotoThumb } from '@/components/ui/product-photo-thumb'
+import { CatalogCardPicker, type PickerProduct } from '@/components/e-procurement/catalog-card-picker'
+import { isPlaceholderPhoto } from '@/lib/katalog-photos'
+import { catalogPrice, toCatalogInfo } from '@/lib/sales-proposal'
+import {
+  activeSalesSegment,
+  priceLabelForSalesSegment,
+  priceModeForSalesSegment,
+  segmentForKlpd,
+  type SalesSegment,
+} from '@/lib/sales-segment'
+import { ThousandsInput } from '@/components/ui/thousands-input'
 import {
   preparePhoto,
   uploadPhoto,
@@ -69,16 +89,6 @@ type ProductItem = {
   hargaTayang: number | ''
   linkInaproc: string
   linkEcom: string
-}
-
-/** Angka dengan pemisah ribuan (1.500.000); kosong tetap kosong. */
-function formatThousands(value: number | ''): string {
-  return value === '' ? '' : Number(value).toLocaleString('id-ID')
-}
-
-function parseThousands(text: string): number | '' {
-  const digits = text.replace(/\D/g, '')
-  return digits === '' ? '' : Number(digits)
 }
 
 function cn(...s: Array<string | false | null | undefined>) {
@@ -152,6 +162,7 @@ export function EProcurementRequestForm({
   embedded = false,
   startEditing = false,
   renderActions,
+  backHref,
 }: {
   detailId?: string
   onSaved?: () => void
@@ -161,11 +172,15 @@ export function EProcurementRequestForm({
   startEditing?: boolean
   /** Tombol tambahan di kepala halaman detail. */
   renderActions?: (statusAkhir: string) => React.ReactNode
+  /** Tombol Kembali di kanan judul, sebaris dengan aksi lain. */
+  backHref?: string
 }) {
   const { user, loading: sessionLoading } = useSession()
   const [editing, setEditing] = useState(false)
   const [detailError, setDetailError] = useState('')
   const readOnly = !!detailId && !editing
+  // Leader/Admin Sales tidak mengelola harga tayang & link di detail quotation.
+  const hideTayang = !!detailId && ['LEADER_SALES', 'ADMIN_SALES'].includes(user?.role ?? '')
 
   // ✅ assignee options (team members or all users)
   const [assigneeOptions, setAssigneeOptions] = useState<TeamMember[]>([])
@@ -226,6 +241,8 @@ export function EProcurementRequestForm({
 
   // Parameter API
   const [paramLokasi, setParamLokasi] = useState<string[]>([])
+  // Request lama tersimpan huruf kapital; tampilkan sebagai nama berformat dari daftar lokasi.
+  const lokasiValue = paramLokasi.find((l) => l.toLowerCase() === (lokasi[0] ?? '').toLowerCase()) ?? lokasi[0] ?? ''
   const [paramBendera, setParamBendera] = useState<string[]>([])
   const [categoryMappings, setCategoryMappings] = useState<
     SubCategoryMapping[]
@@ -237,8 +254,16 @@ export function EProcurementRequestForm({
       .then((json) => {
         const d = json?.data
         if (d) {
-          setParamLokasi(d.kota_kabupaten || [])
           setParamBendera(d.perusahaan || [])
+        }
+      })
+      .catch(() => {})
+    // Lokasi dari API yang sama dengan SPH Mandiri (nama sudah berformat benar), bukan parameter huruf kapital.
+    fetch('/api/locations')
+      .then((res) => res.json())
+      .then((json) => {
+        if (Array.isArray(json?.data)) {
+          setParamLokasi(json.data.map((l: { label: string }) => l.label))
         }
       })
       .catch(() => {})
@@ -282,6 +307,10 @@ export function EProcurementRequestForm({
   useEffect(() => {
     if (startEditing && detailId && canRevise) setEditing(true)
   }, [startEditing, detailId, canRevise])
+
+  // Pilihan "Main Product"/"Lainnya" hanya tampilan; yang tersimpan tetap satu kategori.
+  const [mainGroups, setMainGroups] = useState<Record<string, MainProductGroup>>({})
+  const MAIN_KEY = 'MAIN_PRODUCT_DAN_LAINNYA'
 
   // ===== Products state =====
   const [items, setItems] = useState<ProductItem[]>([
@@ -455,6 +484,85 @@ export function EProcurementRequestForm({
       },
     ])
   }
+
+  // Pilih Produk (katalog): produk yang sama ditambah qty-nya, bukan baris baru.
+  const [pickedItems, setPickedItems] = useState<Record<string, string>>({})
+  const canPickCatalog =
+    embedded && !detailId && ['SALES', 'LEADER_SALES', 'ADMIN_SALES'].includes(user?.role ?? '')
+  // Harga katalog mengikuti segmen sales pemilik request (dipetakan di Mapping Segmen Sales).
+  const ownerId = (canPickAssignee && assignedToUserId) || user?.userId || ''
+  const [ownerSegments, setOwnerSegments] = useState<SalesSegment[]>([])
+  useEffect(() => {
+    if (!canPickCatalog || !ownerId) return
+    let cancelled = false
+    fetch(`/api/sales-segment?userId=${encodeURIComponent(ownerId)}`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((json) => {
+        if (!cancelled) setOwnerSegments(Array.isArray(json?.roleSegmen) ? json.roleSegmen : [])
+      })
+      .catch(() => {
+        if (!cancelled) setOwnerSegments([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [canPickCatalog, ownerId])
+  const salesSegment = activeSalesSegment(ownerSegments, segmentForKlpd(klpd) ?? '')
+  const priceMode = salesSegment ? priceModeForSalesSegment(salesSegment) : 'srp'
+  const priceLabel = salesSegment ? priceLabelForSalesSegment(salesSegment) : ''
+  const priceOf = (product: PickerProduct) => catalogPrice(toCatalogInfo(product), priceMode)
+
+  const pickCatalogProduct = (product: PickerProduct) => {
+    const rowId = pickedItems[product._id]
+    if (rowId && items.some((x) => x.id === rowId)) {
+      setItems((prev) =>
+        prev.map((x) => (x.id === rowId ? { ...x, qty: x.qty + 1 } : x)),
+      )
+      return
+    }
+    const fields = {
+      ...catalogProductToItemFields(product, categoryOptions, categoryMappings, bendera),
+      hargaTayang: priceOf(product) || ('' as const),
+    }
+    const id = String(Date.now() + Math.random().toString(36).slice(2, 7))
+    const row: ProductItem = {
+      id,
+      qty: 1,
+      paguPerItem: 0,
+      linkEcom: '',
+      ...fields,
+      kategori: fields.kategori as SpecialistCategory | '',
+    }
+    if (fields.kategori === MAIN_KEY)
+      setMainGroups((prev) => ({ ...prev, [id]: fields.mainGroup ?? mainProductGroupOf(fields.subKategori) }))
+    setPickedItems((prev) => ({ ...prev, [product._id]: id }))
+    void prefillBrandPhoto(product.fotoUtama, fields.merek)
+    setItems((prev) => {
+      const blank = prev.length === 1 && !prev[0].merek && !prev[0].kategori && !prev[0].spesifikasi && !prev[0].hargaTayang
+      return blank ? [row] : [...prev, row]
+    })
+  }
+  // Foto katalog jadi foto request ini (diunggah sebagai milik request); katalog tidak disentuh.
+  const prefillBrandPhoto = async (url: string | undefined, merek: string) => {
+    const brandKey = normalizeBrandKey(merek)
+    if (!brandKey || !url || isPlaceholderPhoto(url)) return
+    if (pendingPhotos[brandKey] || brandPhotos[brandKey]) return
+    try {
+      const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}proxy=1`)
+      if (!res.ok) return
+      const blob = await res.blob()
+      const photo = await preparePhoto(new File([blob], 'katalog', { type: blob.type }))
+      setPendingPhotos((prev) => (prev[brandKey] ? prev : { ...prev, [brandKey]: photo }))
+    } catch {
+      // Foto katalog gagal dimuat: foto bisa diunggah manual.
+    }
+  }
+  const pickedCounts = Object.fromEntries(
+    Object.entries(pickedItems).flatMap(([pid, rid]) => {
+      const row = items.find((x) => x.id === rid)
+      return row ? [[pid, row.qty]] : []
+    }),
+  )
 
   const removeItem = (id: string) => {
     setItems((prev) => prev.filter((x) => x.id !== id))
@@ -825,7 +933,8 @@ export function EProcurementRequestForm({
           data.header?.deadline ??
           '',
       )
-      setLokasi(data.header?.lokasi ?? data.lokasi ?? '')
+      const savedLokasi = data.header?.lokasi ?? data.lokasi ?? ''
+      setLokasi(savedLokasi ? [savedLokasi] : [])
       setCatatanHeader(data.header?.catatanHeader ?? data.catatan ?? '')
       setBendera(data.header?.bendera ?? data.bendera ?? '')
 
@@ -1090,10 +1199,15 @@ export function EProcurementRequestForm({
                   : 'Ajukan Request dan Kelola Permintaan Pengadaan.'}
               </div>
             </div>
-            {detailId && (
-              <div className='flex gap-3'>
-                {renderActions?.(statusAkhir)}
-                {editing ? (
+            {(detailId || backHref) && (
+              <div className='flex items-center gap-3'>
+                {detailId && renderActions?.(statusAkhir)}
+                {backHref && (
+                  <Link href={backHref} className='inline-flex h-10 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50'>
+                    Kembali
+                  </Link>
+                )}
+                {!detailId ? null : editing ? (
                   <button
                     type='button'
                     onClick={() => {
@@ -1138,7 +1252,7 @@ export function EProcurementRequestForm({
             <h2 className='mb-5 text-lg font-bold text-slate-800'>
               Informasi Request
             </h2>
-            <div className='grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3'>
+            <div className={cn('grid grid-cols-1 gap-5 md:grid-cols-2', embedded ? 'md:grid-cols-4' : 'xl:grid-cols-3')}>
               <div>
                 <label className='text-sm font-semibold text-blue-600'>
                   REQUESTOR
@@ -1531,13 +1645,14 @@ export function EProcurementRequestForm({
                   <Req on={embedded} />
                 </label>
                 <SearchableSelect
-                  value={lokasi[0] || ''}
+                  value={lokasiValue}
                   onChange={(val: string) => setLokasi([val])}
                   options={[
                     { value: '', label: '-- Pilih Lokasi --' },
-                    ...paramLokasi.map((l) => ({ value: l, label: l })),
+                    // Lokasi lama yang tidak ada di daftar tetap tampil sebagai pilihan saat request diedit.
+                    ...(lokasiValue && !paramLokasi.includes(lokasiValue) ? [lokasiValue] : []).concat(paramLokasi).map((l) => ({ value: l, label: l })),
                   ]}
-                  className='mt-1 border-0 bg-white'
+                  className='mt-2 border-0 bg-white'
                   placeholder='Pilih Lokasi...'
                 />
               </div>
@@ -1556,29 +1671,68 @@ export function EProcurementRequestForm({
                   onChange={setBendera}
                   options={paramBendera.map((b) => ({ value: b, label: b }))}
                   isClearable
-                  className='mt-1 border-0 bg-white'
+                  className='mt-2 border-0 bg-white'
                   placeholder='Pilih Bendera...'
                 />
               </div>
 
-              <div className='md:col-span-2 xl:col-span-3'>
+              <div className={embedded ? undefined : 'md:col-span-2 xl:col-span-3'}>
                 <label
                   htmlFor='catatan-header'
                   className='text-sm font-semibold text-blue-600'
                 >
                   CATATAN HEADER
                 </label>
-                <Textarea
-                  id='catatan-header'
-                  value={catatanHeader}
-                  onChange={(e) => setCatatanHeader(e.target.value)}
-                  rows={2}
-                  placeholder='Tulis catatan untuk request ini...'
-                  className='mt-2 min-h-14 resize-y rounded-xl border-gray-200 px-4'
-                />
+                {embedded ? (
+                  <input
+                    id='catatan-header'
+                    value={catatanHeader}
+                    onChange={(e) => setCatatanHeader(e.target.value)}
+                    placeholder='Tulis catatan untuk request ini...'
+                    className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                  />
+                ) : (
+                  <Textarea
+                    id='catatan-header'
+                    value={catatanHeader}
+                    onChange={(e) => setCatatanHeader(e.target.value)}
+                    rows={2}
+                    placeholder='Tulis catatan untuk request ini...'
+                    className='mt-2 min-h-14 resize-y rounded-xl border-gray-200 px-4'
+                  />
+                )}
               </div>
             </div>
           </section>
+
+          {canPickCatalog &&
+            (() => {
+              const shared = {
+                penyedia: bendera ? penyediaForBendera(bendera) : '',
+                onPick: pickCatalogProduct,
+                counts: pickedCounts,
+                categories: categoryOptions,
+                mappings: categoryMappings,
+                priceOf,
+              }
+              const suffix = priceLabel ? ` (${priceLabel})` : ''
+              return (
+                <>
+                  <CatalogCardPicker
+                    key={`main-${bendera}`}
+                    title={`Pilih Main Product${suffix}`}
+                    fixedKategori={CATALOG_MAIN_LABEL}
+                    {...shared}
+                  />
+                  <CatalogCardPicker
+                    key={`other-${bendera}`}
+                    title={`Pilih Produk Lainnya${suffix}`}
+                    excludeKategori={CATALOG_MAIN_LABEL}
+                    {...shared}
+                  />
+                </>
+              )
+            })()}
 
           <section className='flex flex-col gap-6 md:flex-row md:items-center md:justify-between'>
             <div className='flex items-center gap-1.5'>
@@ -1613,7 +1767,7 @@ export function EProcurementRequestForm({
           <section className='space-y-6'>
             {items.map((it, idx) => {
               const merekField = (
-                    <div className='md:col-span-4'>
+                    <div className={embedded ? 'md:col-span-3' : 'md:col-span-4'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         {embedded ? 'MERK' : 'MEREK PRODUK'}
                         <Req on={embedded} />
@@ -1628,8 +1782,9 @@ export function EProcurementRequestForm({
                           options={[...new Set([...brands, it.merek])]
                             .filter(Boolean)
                             .map((brand) => ({ value: brand, label: brand }))}
+                          allowCreate
                           className='mt-2 border-0 bg-white'
-                          placeholder='Pilih merek...'
+                          placeholder='Pilih atau ketik merek...'
                           aria-label='Merek produk'
                         />
                       ) : (
@@ -1645,18 +1800,24 @@ export function EProcurementRequestForm({
                     </div>
               )
               const kategoriField = (
-                    <div className='md:col-span-4'>
+                    <div className={embedded ? 'md:col-span-3' : 'md:col-span-4'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         KATEGORI
                         <Req on={embedded} />
                       </label>
                       <select
                         required
-                        value={it.kategori}
+                        value={
+                          embedded && it.kategori === MAIN_KEY
+                            ? `${MAIN_KEY}|${mainGroups[it.id] ?? mainProductGroupOf(it.subKategori)}`
+                            : it.kategori
+                        }
                         onChange={(e) => {
-                          const kategori = e.target.value as
-                            | SpecialistCategory
-                            | ''
+                          const [kategori, part] = e.target.value.split('|') as [
+                            SpecialistCategory | '',
+                            MainProductGroup | undefined,
+                          ]
+                          if (part) setMainGroups((prev) => ({ ...prev, [it.id]: part }))
                           setItems((prev) =>
                             prev.map((item) =>
                               item.id === it.id
@@ -1668,34 +1829,41 @@ export function EProcurementRequestForm({
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       >
                         <option value=''>-- Pilih Kategori --</option>
-                        {categoryOptions.map((category) => (
-                          <option key={category} value={category}>
-                            {categoryLabel(category)}
-                          </option>
-                        ))}
+                        {categoryOptions.flatMap((category) =>
+                          embedded && category === MAIN_KEY
+                            ? [
+                                <option key={`${category}|MAIN`} value={`${category}|MAIN`}>Main Product</option>,
+                                <option key={`${category}|LAINNYA`} value={`${category}|LAINNYA`}>Lainnya</option>,
+                              ]
+                            : [
+                                <option key={category} value={category}>
+                                  {categoryLabel(category)}
+                                </option>,
+                              ],
+                        )}
                       </select>
                     </div>
               )
               const qtyField = (
-                    <div className='md:col-span-4'>
+                    <div className={embedded ? 'md:col-span-3' : 'md:col-span-4'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         QTY
                       </label>
                       <input
                         type='number'
-                        min={0}
+                        min={embedded ? 1 : 0}
                         required
                         value={it.qty}
                         onChange={(e) => {
                           const val = Number(e.target.value)
-                          updateItem(it.id, 'qty', val < 0 ? 0 : val)
+                          updateItem(it.id, 'qty', val < (embedded ? 1 : 0) ? (embedded ? 1 : 0) : val)
                         }}
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
                     </div>
               )
               const subField = (
-                    <div className={embedded ? 'md:col-span-4' : 'md:col-span-8'}>
+                    <div className={embedded ? 'md:col-span-3' : 'md:col-span-8'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         SUB-KATEGORI
                         <Req on={embedded} />
@@ -1708,13 +1876,29 @@ export function EProcurementRequestForm({
                         }
                         options={[
                           { value: '', label: '-- Pilih Produk --' },
-                          ...subcategoriesForGroup(
-                            categoryMappings,
-                            it.kategori,
+                          ...(embedded && it.kategori === MAIN_KEY
+                            ? subcategoriesForMainProductGroup(
+                                categoryMappings,
+                                it.kategori,
+                                mainGroups[it.id] ?? mainProductGroupOf(it.subKategori),
+                              )
+                            : subcategoriesForGroup(categoryMappings, it.kategori)
                           ).map((subKategori) => ({
                             value: subKategori,
                             label: subKategori,
                           })),
+                          ...(embedded && it.kategori !== MAIN_KEY
+                            ? [{ value: NO_SUBCATEGORY, label: NO_SUBCATEGORY }]
+                            : []),
+                          // Sub-kategori dari katalog yang di luar daftar Main/Lainnya tetap tampil.
+                          ...(embedded && it.kategori === MAIN_KEY && it.subKategori &&
+                            !subcategoriesForMainProductGroup(
+                              categoryMappings,
+                              it.kategori,
+                              mainGroups[it.id] ?? mainProductGroupOf(it.subKategori),
+                            ).includes(it.subKategori)
+                            ? [{ value: it.subKategori, label: it.subKategori }]
+                            : []),
                         ]}
                         className='mt-2 border-0 bg-white'
                         placeholder='Pilih Produk...'
@@ -1727,16 +1911,10 @@ export function EProcurementRequestForm({
                     </div>
               )
               const fotoField = (
-                    <div className='md:col-span-4'>
+                    <div className={embedded ? '' : 'md:col-span-4'}>
                       <label className='text-sm font-semibold text-blue-600'>
                         FOTO{embedded ? ' (OPSIONAL)' : ''}
                       </label>
-                      <input
-                        type='file'
-                        accept='image/jpeg,image/png,image/webp'
-                        onChange={(e) => handleBrandPhoto(e, it.merek)}
-                        className='mt-2 block h-12 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1 file:font-semibold file:text-blue-700'
-                      />
                       {(() => {
                         const brand = normalizeBrandKey(it.merek)
                         const pending = pendingPhotos[brand]
@@ -1744,25 +1922,31 @@ export function EProcurementRequestForm({
                         const thumb =
                           pending?.thumbUrl ?? brandThumbs[brand] ?? full
                         return (
-                          <>
-                            <p className='mt-1 text-xs text-gray-500'>
-                              {pending
-                                ? `Foto merek "${it.merek}" akan diunggah saat request dikirim.`
-                                : full
-                                  ? `Foto merek "${it.merek}" tersimpan dan dipakai bersama produk bermerek sama.`
-                                  : 'Isi merek terlebih dahulu; satu foto akan dipakai bersama untuk merek yang sama. Foto diperkecil otomatis.'}
-                            </p>
-                            {full && (
-                              <div className='mt-2'>
-                                <ProductPhotoThumb
-                                  full={full}
-                                  thumb={thumb}
-                                  alt={`foto merek ${it.merek}`}
-                                  caption='Klik untuk memperbesar'
-                                />
+                          <div className='mt-2 flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-3'>
+                            {full ? (
+                              <ProductPhotoThumb
+                                full={full}
+                                thumb={thumb}
+                                alt={`foto merek ${it.merek}`}
+                              />
+                            ) : (
+                              <div className='grid size-24 shrink-0 place-items-center rounded-md border border-dashed border-gray-300 bg-gray-50 text-gray-400'>
+                                <ImageIcon className='size-8' strokeWidth={1.5} aria-hidden />
                               </div>
                             )}
-                          </>
+                            <div className='flex min-w-0 flex-col items-start gap-2'>
+                              <label className='inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-blue-50 px-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 focus-within:ring-2 focus-within:ring-blue-300 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50'>
+                                <ImagePlus className='size-4' aria-hidden />
+                                {full ? 'Ganti foto' : 'Unggah foto'}
+                                <input
+                                  type='file'
+                                  accept='image/jpeg,image/png,image/webp'
+                                  onChange={(e) => handleBrandPhoto(e, it.merek)}
+                                  className='sr-only'
+                                />
+                              </label>
+                            </div>
+                          </div>
                         )
                       })()}
                     </div>
@@ -1815,8 +1999,6 @@ export function EProcurementRequestForm({
                         {subField}
                         {merekField}
                         {qtyField}
-                        <div className='md:col-span-12 [&>div]:mt-0'>{spekField}</div>
-                        {fotoField}
                       </>
                     ) : (
                       <>
@@ -1836,28 +2018,25 @@ export function EProcurementRequestForm({
                       <label className='text-sm font-semibold text-blue-600'>
                         PAGU PER ITEM
                       </label>
-                      <input
+                      <ThousandsInput
                         required
-                        inputMode='numeric'
-                        value={formatThousands(it.paguPerItem)}
-                        onChange={(e) =>
-                          updateItem(it.id, 'paguPerItem', parseThousands(e.target.value))
-                        }
+                        value={it.paguPerItem}
+                        onValueChange={(v) => updateItem(it.id, 'paguPerItem', v)}
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
                     </div>
 
+                    {!hideTayang && (
+                      <>
                     <div className='md:col-span-3'>
                       <label className='text-sm font-semibold text-blue-600'>
-                        HARGA TAYANG{embedded ? ' (OPSIONAL)' : ''}
+                        {(embedded && priceLabel ? priceLabel : 'Harga Tayang').toUpperCase()}
+                        {embedded ? ' (OPSIONAL)' : ''}
                       </label>
-                      <input
+                      <ThousandsInput
                         required={!embedded}
-                        inputMode='numeric'
-                        value={formatThousands(it.hargaTayang)}
-                        onChange={(e) =>
-                          updateItem(it.id, 'hargaTayang', parseThousands(e.target.value))
-                        }
+                        value={it.hargaTayang}
+                        onValueChange={(v) => updateItem(it.id, 'hargaTayang', v)}
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
                     </div>
@@ -1889,7 +2068,16 @@ export function EProcurementRequestForm({
                         className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
                       />
                     </div>
+                      </>
+                    )}
                   </div>
+
+                  {embedded && (
+                    <div className='mt-6 grid grid-cols-1 gap-5 md:grid-cols-4'>
+                      <div className='md:col-span-3 [&>div]:mt-0'>{spekField}</div>
+                      <div>{fotoField}</div>
+                    </div>
+                  )}
                 </div>
               </div>
               )

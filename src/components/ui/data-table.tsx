@@ -3,13 +3,15 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useState } from "react";
 
+import { pageItems } from "@/lib/pagination";
+
 import { EmptyRow } from "./panel";
 
 export const PAGE_SIZES = [10, 25, 50];
 
 /** Pagination sisi klien; halaman kembali ke 1 saat daftar berganti. */
-export function usePagination<T>(rows: T[], initialSize = 10) {
-  const [page, setPage] = useState(1);
+export function usePagination<T>(rows: T[], initialSize = 10, initialPage = 1) {
+  const [page, setPage] = useState(initialPage);
   const [pageSize, setPageSize] = useState(initialSize);
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(page, totalPages);
@@ -39,8 +41,6 @@ export function Pager({
   if (total === 0) return null;
   const from = pageSize ? (page - 1) * pageSize + 1 : null;
   const to = pageSize ? Math.min(total, page * pageSize) : null;
-  const nums: number[] = [];
-  for (let i = Math.max(1, page - 2); i <= Math.min(totalPages, page + 2); i++) nums.push(i);
   return (
     <div className="table-footer">
       <span>
@@ -56,9 +56,13 @@ export function Pager({
       </span>
       <div className="pagination">
         <button type="button" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
-        {nums.map((n) => (
-          <button key={n} type="button" className={n === page ? "active" : ""} aria-current={n === page ? "page" : undefined} onClick={() => setPage(n)}>{n}</button>
-        ))}
+        {pageItems(page, totalPages).map((n, i) =>
+          n === "gap" ? (
+            <span key={`gap-${i}`} className="page-gap" aria-hidden="true">…</span>
+          ) : (
+            <button key={n} type="button" className={n === page ? "page-num active" : "page-num"} aria-label={`Halaman ${n}`} aria-current={n === page ? "page" : undefined} onClick={() => setPage(n)}>{n}</button>
+          ),
+        )}
         <button type="button" aria-label="Halaman berikutnya" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>›</button>
       </div>
     </div>
@@ -78,6 +82,9 @@ export function DataTable<T>({
   onRowClick,
   rowHref,
   expand,
+  initialExpanded,
+  foot,
+  noPager,
 }: {
   rows: T[];
   head: string[];
@@ -89,48 +96,56 @@ export function DataTable<T>({
   rowHref?: (r: T) => string;
   /** Isi detail di bawah baris; bila diisi, tiap baris mendapat tombol buka/tutup. */
   expand?: (r: T) => React.ReactNode;
+  /** Kunci baris yang langsung terbuka saat tabel tampil (halamannya ikut dipilih). */
+  initialExpanded?: string;
+  /** Baris terakhir (mis. total), satu isi per kolom `head`; dihitung pemanggil dari semua baris. */
+  foot?: React.ReactNode[];
+  /** Tampilkan semua baris tanpa pagination. */
+  noPager?: boolean;
 }) {
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(expand && initialExpanded ? initialExpanded : null);
   const router = useRouter();
-  const pg = usePagination(rows);
+  const startIndex = initialExpanded ? rows.findIndex((r) => rowKey(r) === initialExpanded) : -1;
+  const pg = usePagination(rows, 10, startIndex >= 0 ? Math.floor(startIndex / 10) + 1 : 1);
   const toggle = (r: T) => setExpanded((k) => (k === rowKey(r) ? null : rowKey(r)));
   const open = onRowClick ?? (rowHref ? (r: T) => router.push(rowHref(r)) : expand ? toggle : undefined);
   if (rows.length === 0) return <EmptyRow text={empty} />;
-  const offset = (pg.page - 1) * pg.pageSize;
+  const offset = noPager ? 0 : (pg.page - 1) * pg.pageSize;
   return (
     <>
       <div className="table-wrap" tabIndex={0} aria-label="Tabel data, geser untuk melihat kolom lain">
-        <table>
-          <thead><tr>{expand && <th><span className="sr-only">Detail</span></th>}{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <table className={expand ? "stack expandable" : "stack"}>
+          <thead><tr>{expand && <th className="expand-col"><span className="sr-only">Detail</span></th>}{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
-            {pg.slice.map((r, i) => (
+            {(noPager ? rows : pg.slice).map((r, i) => (
               <Fragment key={rowKey(r)}>
               <tr
-                className={open ? "clickable" : undefined}
+                className={[open ? "clickable" : "", expand && expanded === rowKey(r) ? "row-open" : ""].filter(Boolean).join(" ") || undefined}
                 tabIndex={open ? 0 : undefined}
                 onClick={open ? (e) => !isInteractive(e.target) && open(r) : undefined}
                 onKeyDown={open ? (e) => e.key === "Enter" && e.target === e.currentTarget && open(r) : undefined}
               >
                 {expand && (
-                  <td>
+                  <td className="expand-col" data-label="">
                     <button type="button" className="icon-button" aria-expanded={expanded === rowKey(r)} aria-label={expanded === rowKey(r) ? "Tutup detail" : "Lihat detail"} onClick={() => toggle(r)}>
                       <span aria-hidden="true">{expanded === rowKey(r) ? "▾" : "▸"}</span>
                     </button>
                   </td>
                 )}
-                {row(r, offset + i).map((c, j) => <td key={j}>{c}</td>)}
+                {row(r, offset + i).map((c, j) => <td key={j} data-label={head[j]} data-primary={j === 0 ? "" : undefined}>{c}</td>)}
               </tr>
               {expand && expanded === rowKey(r) && (
-                <tr>
+                <tr className="row-detail">
                   <td colSpan={head.length + 1}>{expand(r)}</td>
                 </tr>
               )}
               </Fragment>
             ))}
           </tbody>
+          {foot && <tfoot><tr>{expand && <th className="expand-col" />}{foot.map((c, j) => <th key={j} scope={j === 0 ? "row" : undefined}>{c}</th>)}</tr></tfoot>}
         </table>
       </div>
-      <Pager {...pg} />
+      {!noPager && <Pager {...pg} />}
     </>
   );
 }

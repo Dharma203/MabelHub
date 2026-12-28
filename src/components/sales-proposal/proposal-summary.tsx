@@ -17,6 +17,7 @@ import { formatRupiah } from "@/lib/format-rupiah";
 import { QUOTATION_COMPANIES } from "@/lib/quotation";
 import {
   PRICE_MODES,
+  parsePriceMode,
   STOCK_STATUSES,
   attachmentThumbUrl,
   proposalTotal,
@@ -185,7 +186,7 @@ export function ProposalSummary({
               aria-label="Mode harga"
               value={settings.modeHarga}
               disabled={saving}
-              onChange={(v) => setSettings((st) => ({ ...st, modeHarga: (v === "partner" ? "partner" : "srp") satisfies PriceMode }))}
+              onChange={(v) => setSettings((st) => ({ ...st, modeHarga: parsePriceMode(v) satisfies PriceMode }))}
               options={PRICE_MODES}
             />
           ) : (

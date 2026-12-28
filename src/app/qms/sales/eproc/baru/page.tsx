@@ -7,7 +7,7 @@ import { LegacyEmbed } from "@/components/ui/legacy-embed";
 export default function QmsEProcBaruPage() {
   return (
     <LegacyEmbed>
-      <EProcurementRequestForm embedded />
+      <EProcurementRequestForm embedded backHref="/qms/sales/eproc" />
     </LegacyEmbed>
   );
 }

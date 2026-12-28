@@ -19,6 +19,7 @@ const LIST_PROJECTION = {
   name: 1,
   tahun: 1,
   sumber: 1,
+  link_sumber: 1,
   kategori: 1,
   pic_name: 1,
   no_telepon: 1,

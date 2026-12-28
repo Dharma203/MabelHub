@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AsyncState } from "@/components/ui/async-state";
 import { DataTable } from "@/components/ui/data-table";
+import { ClipText } from "@/components/ui/clip-text";
 import { EmptyRow, Panel } from "@/components/ui/panel";
 import { SearchBox } from "@/components/ui/search-box";
 import { StatGrid } from "@/components/ui/stat-grid";
@@ -16,8 +17,9 @@ import { formatRupiah } from "@/lib/format-rupiah";
 import { summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
 import { proposalTotal, type SalesProposal } from "@/lib/sales-proposal";
 
-import { ItemDoneBar, PartialItemMark } from "./qms-ui";
+import { ItemDoneBar, STATUS_ICON } from "./qms-ui";
 import { RequestRecap } from "./request-recap";
+import { SphDownloadButton } from "./sph-download-button";
 
 
 export type RequestRow = {
@@ -30,6 +32,8 @@ export type RequestRow = {
   deadlineUsulan?: string | null;
   statusUsulan?: string | null;
   statusAkhir?: string | null;
+  /** Nomor surat SPH sudah terbit (eproc_quotations). */
+  sphGenerated?: boolean;
   categoryStatuses?: Record<string, string>;
   items?: {
     id?: string;
@@ -128,6 +132,7 @@ export function LoadState({ state, children }: { state: Loaded<unknown>; childre
 const PILL: Record<string, BadgeTone> = {
   Masuk: "todo",
   Drafting: "progress",
+  Proses: "processing",
   Hold: "pending",
   Done: "completed",
   Cancel: "cancelled",
@@ -139,6 +144,22 @@ export function RequestStatusPill({ status }: { status?: string | null }) {
   return <ToneBadge tone={PILL[label] ?? "todo"}>{label}</ToneBadge>;
 }
 
+const FINAL_TONE: Record<string, BadgeTone> = {
+  "RILIS SPH": "completed",
+  "PARTIAL SPH": "progress",
+  REVISI: "progress",
+  HOLD: "pending",
+  CANCEL: "cancelled",
+};
+
+/** Status Akhir request (otomatis dari approval barang) sebagai lencana; "-" bila belum ada. */
+export function FinalStatusPill({ status }: { status?: string | null }) {
+  const label = String(status ?? "").trim();
+  return label ? <ToneBadge tone={FINAL_TONE[label] ?? "todo"}>{label}</ToneBadge> : <>-</>;
+}
+
+const canDownloadSph = (r: RequestRow) => !!r.sphGenerated && ["RILIS SPH", "PARTIAL SPH"].includes(String(r.statusAkhir));
+
 const qtyOf = (row: RequestRow) =>
   (row.items ?? []).reduce((sum, it) => sum + (Number(it.qty) || 0), 0);
 
@@ -146,6 +167,11 @@ const itemCountOf = (row: RequestRow) =>
   row.items?.length ? row.items.length : (row.usulanSales?.items.length ?? 0);
 
 const norm = (v: string | undefined | null) => (v ?? "").toLowerCase();
+
+/** Nomor request yang harus langsung terbuka (?open=...), mis. dari notifikasi. Dibaca di klien setelah data siap. */
+function openParam(): string {
+  return typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("open") ?? "");
+}
 
 /** Daftar request/usulan dengan pencarian; baris membuka halaman detail di portal yang sama. */
 export function RequestListPanel({
@@ -156,11 +182,13 @@ export function RequestListPanel({
   empty,
   actions,
   approvalColumns,
+  approvalStatusColumn,
   viewHref,
   editHref,
   filter,
   hideStatus,
   expandable,
+  sphDownload,
 }: {
   tipe: "request" | "usulan";
   kicker: string;
@@ -169,8 +197,10 @@ export function RequestListPanel({
   detailBase?: string;
   empty: string;
   actions?: React.ReactNode;
-  /** Halaman approval request: "Status Usulan", "Status Akhir", dan "Partial Item". */
+  /** Halaman approval request: "Status Usulan" dan "Status Akhir". */
   approvalColumns?: boolean;
+  /** Kolom "Status Approval" (hasil approval Leader, dari status akhir) di kanan Status. */
+  approvalStatusColumn?: boolean;
   /** Tujuan klik baris/nomor request; bawaannya `${detailBase}/${id}`. */
   viewHref?: (r: RequestRow) => string;
   /** Menambah kolom Actions berisi tombol Edit; null = request tidak bisa diedit. */
@@ -180,6 +210,8 @@ export function RequestListPanel({
   hideStatus?: boolean;
   /** Baris membuka rekap data di tempat; halaman detail/revisi lewat ikon edit. */
   expandable?: boolean;
+  /** Kolom "SPH" berisi tombol unduh PDF untuk request yang SPH-nya sudah digenerate. */
+  sphDownload?: boolean;
 }) {
   const state = useRequestRows(tipe);
   const hrefOf = viewHref ?? (detailBase ? (r: RequestRow) => `${detailBase}/${encodeURIComponent(r.requestId)}` : undefined);
@@ -204,24 +236,26 @@ export function RequestListPanel({
           rowKey={(r) => r.requestId}
           rowHref={expandable ? undefined : hrefOf}
           expand={expandable ? (r) => <RequestRecap row={r} /> : undefined}
+          initialExpanded={expandable ? openParam() : undefined}
           empty={empty}
-          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), ...(approvalColumns ? ["Partial Item"] : []), "Tanggal Masuk", ...(hideStatus ? [] : [approvalColumns ? "Status Usulan" : "Status"]), ...(approvalColumns ? ["Status Akhir"] : []), ...(editHref ? ["Actions"] : []), ...(expandable ? ["Aksi"] : [])]}
+          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), "Tanggal Masuk", ...(hideStatus ? [] : [approvalColumns ? "Status Usulan" : "Status"]), ...(approvalColumns ? ["Status Akhir"] : []), ...(approvalStatusColumn ? ["Status Approval"] : []), ...(sphDownload ? ["SPH"] : []), ...(editHref ? ["Actions"] : []), ...(expandable ? ["Aksi"] : [])]}
           row={(r) => [
             hrefOf && !expandable ? (
               <Link key="id" className="mono" href={hrefOf(r)}>{r.requestId}</Link>
             ) : (
               <span key="id" className="mono">{r.requestId}</span>
             ),
-            r.requestor || "-",
-            r.pemohon || "-",
-            r.lokasi || "-",
+            <ClipText key="rq">{r.requestor}</ClipText>,
+            <ClipText key="pm">{r.pemohon}</ClipText>,
+            <ClipText key="lk">{r.lokasi}</ClipText>,
             itemCountOf(r),
             qtyOf(r) || "-",
             ...(tipe === "request" ? [<ItemDoneBar key="done" items={r.items ?? []} />] : []),
-            ...(approvalColumns ? [<PartialItemMark key="partial" items={r.items ?? []} />] : []),
             fmtDate(r.tanggalSubmit ?? null),
             ...(hideStatus ? [] : [<RequestStatusPill key="st" status={r.statusUsulan} />]),
-            ...(approvalColumns ? [r.statusAkhir || "-"] : []),
+            ...(approvalColumns ? [<FinalStatusPill key="fa" status={r.statusAkhir} />] : []),
+            ...(approvalStatusColumn ? [<FinalStatusPill key="ap" status={r.statusAkhir} />] : []),
+            ...(sphDownload ? [canDownloadSph(r) ? <SphDownloadButton key="sph" requestId={r.requestId} /> : "-"] : []),
             ...(editHref ? [<EditAction key="edit" href={editHref(r)} />] : []),
             ...(expandable && detailBase
               ? [
@@ -255,13 +289,14 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
         <DataTable
           rows={rows}
           rowKey={(r) => r.requestId}
-          rowHref={(r) => `/qms/sales/usulan/${encodeURIComponent(r.requestId)}`}
+          expand={(r) => <ProposalRecap proposal={r.proposal} requestId={r.requestId} />}
+          initialExpanded={openParam()}
           empty="Belum ada SPH Mandiri."
           head={["No. Request", "No. Surat", "Pemohon", "Sales", "Produk", "Total", "Diubah"]}
           row={(r) => [
             <Link key="id" className="mono" href={`/qms/sales/usulan/${encodeURIComponent(r.requestId)}`}>{r.requestId}</Link>,
             r.proposal.noSurat || "-",
-            r.proposal.pemohon || "-",
+            <ClipText key="pm">{r.proposal.pemohon}</ClipText>,
             r.proposal.sales?.fullName || "-",
             r.proposal.items.length,
             formatRupiah(proposalTotal(r.proposal.items)),
@@ -273,9 +308,33 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
   );
 }
 
+function ProposalRecap({ proposal, requestId }: { proposal: SalesProposal; requestId: string }) {
+  return (
+    <div style={{ whiteSpace: "normal" }}>
+      <table className="recap-table stack" style={{ marginTop: 4 }}>
+        <thead><tr>{["Produk", "Qty", "Harga", "Subtotal"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>
+          {proposal.items.map((it, i) => (
+            <tr key={it.id ?? i}>
+              <td data-label="Produk" data-primary="">{it.nama || "-"}</td>
+              <td data-label="Qty">{it.qty}</td>
+              <td data-label="Harga">{formatRupiah(it.harga)}</td>
+              <td data-label="Subtotal">{formatRupiah(it.harga * it.qty)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p style={{ margin: "12px 0 0" }}>
+        <Link className="text-button" href={`/qms/sales/usulan/${encodeURIComponent(requestId)}`}>Buka detail SPH Mandiri →</Link>
+      </p>
+    </div>
+  );
+}
+
 const STAT_TILES = [
   { key: "Masuk", hint: "Belum diproses admin", tone: "amber" },
   { key: "Drafting", hint: "Sedang dikerjakan", tone: "indigo" },
+  { key: "Proses", hint: "Sebagian barang selesai", tone: "violet" },
   { key: "Hold", hint: "Menunggu informasi", tone: "slate" },
   { key: "Done", hint: "Selesai", tone: "green" },
   { key: "Cancel", hint: "Dibatalkan", tone: "red" },
@@ -289,58 +348,8 @@ export function StatusTiles({ summary, label }: { summary: StatusSummary; label:
       label={`Ringkasan ${label}`}
       items={[
         { label: "Total", value: summary.total, hint: label, tone: "navy", icon: TOTAL_ICON },
-        ...STAT_TILES.map((t) => ({ label: t.key, value: summary[t.key], hint: t.hint, tone: t.tone })),
+        ...STAT_TILES.map((t) => ({ label: t.key, value: summary[t.key], hint: t.hint, tone: t.tone, icon: STATUS_ICON[t.key] })),
       ]}
     />
-  );
-}
-
-/** Dashboard ringkas: kartu status + daftar terbaru dari hasil `useRequestRows`. */
-export function PortalDashboard({
-  tipe,
-  label,
-  listTitle,
-  listHref,
-  detailBase,
-  extra,
-}: {
-  tipe: "request" | "usulan";
-  label: string;
-  listTitle: string;
-  listHref: string;
-  detailBase?: string;
-  extra?: React.ReactNode;
-}) {
-  const state = useRequestRows(tipe);
-  const summary = useMemo(() => summarizeByStatus(state.rows), [state.rows]);
-  const latest = state.rows.slice(0, 6);
-
-  return (
-    <LoadState state={state}>
-      <StatusTiles summary={summary} label={label} />
-      <div className="content-grid">
-        <Panel kicker="Terbaru" title={listTitle} actions={<Link className="text-button" href={listHref}>Lihat semua</Link>}>
-          {latest.length === 0 ? (
-            <EmptyRow text="Belum ada data." />
-          ) : (
-            latest.map((r) => (
-              <div className="list-row" key={r.requestId}>
-                <span className="list-dot" />
-                <div>
-                  {detailBase ? (
-                    <Link href={`${detailBase}/${encodeURIComponent(r.requestId)}`}><strong>{r.requestId}</strong></Link>
-                  ) : (
-                    <strong>{r.requestId}</strong>
-                  )}
-                  <p>{r.pemohon || r.requestor || "-"} · {r.lokasi || "-"}</p>
-                </div>
-                <RequestStatusPill status={r.statusUsulan} />
-              </div>
-            ))
-          )}
-        </Panel>
-        {extra}
-      </div>
-    </LoadState>
   );
 }

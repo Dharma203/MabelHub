@@ -1,19 +1,22 @@
-import { EPROC_STATUSES, normalizeStatus, type EProcStatus } from '@/lib/e-procurement-status'
+import { normalizeStatus, type EProcStatus } from '@/lib/e-procurement-status'
 
 /** Bentuk minimal baris daftar request untuk ringkasan portal sales/leader. */
 export type PortalRow = { statusUsulan?: string | null }
 
-export type StatusSummary = { total: number } & Record<EProcStatus, number>
+/** "Proses" (sebagian barang sudah dikerjakan admin) dihitung terpisah dari Drafting. */
+export type SummaryStatus = EProcStatus | 'Proses'
+export const SUMMARY_STATUSES: readonly SummaryStatus[] = ['Masuk', 'Drafting', 'Proses', 'Hold', 'Done', 'Cancel']
 
-/** Hitung baris per status (status kosong = Masuk; nilai lama seperti "Proses" ikut Drafting). */
+export type StatusSummary = { total: number } & Record<SummaryStatus, number>
+
+/** Hitung baris per status (status kosong = Masuk). */
 export function summarizeByStatus(rows: readonly PortalRow[]): StatusSummary {
   const summary = { total: rows.length } as StatusSummary
-  for (const status of EPROC_STATUSES) summary[status] = 0
+  for (const status of SUMMARY_STATUSES) summary[status] = 0
   for (const row of rows) {
-    const raw = normalizeStatus(row.statusUsulan)
-    const key = raw === 'Proses' ? 'Drafting' : raw
-    if ((EPROC_STATUSES as readonly string[]).includes(key)) {
-      summary[key as EProcStatus] += 1
+    const key = normalizeStatus(row.statusUsulan)
+    if ((SUMMARY_STATUSES as readonly string[]).includes(key)) {
+      summary[key as SummaryStatus] += 1
     }
   }
   return summary
@@ -36,23 +39,70 @@ export function overdueCount(rows: readonly DeadlineRow[], nowMs: number): numbe
   }).length
 }
 
-/** Jumlah SPH per bulan (WIB) untuk `months` bulan terakhir, termasuk bulan berjalan. */
-export function sphPerMonth(dates: ReadonlyArray<string | Date | null | undefined>, now: Date, months = 12) {
+/** Request yang belum Done/Cancel, diurut dari deadline terdekat (yang sudah lewat paling atas). */
+export function upcomingDeadlines<T extends DeadlineRow>(rows: readonly T[], limit = 5): T[] {
+  const dueOf = (row: T) => (row.deadlineUsulan ? new Date(row.deadlineUsulan).getTime() : NaN)
+  return rows
+    .filter((row) => {
+      const status = normalizeStatus(row.statusUsulan)
+      return status !== 'Done' && status !== 'Cancel' && Number.isFinite(dueOf(row))
+    })
+    .sort((a, b) => dueOf(a) - dueOf(b))
+    .slice(0, limit)
+}
+
+const MONTH_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+
+/** Jumlah SPH per bulan (WIB) untuk Januari–Desember tahun `now`; bulan tanpa data tetap tampil (0). */
+export function sphPerMonth(dates: ReadonlyArray<string | Date | null | undefined>, now: Date) {
   const wib = (d: Date) => new Date(d.getTime() + 7 * 3_600_000)
-  const keyOf = (year: number, month: number) => year * 12 + month
-  const base = wib(now)
-  const last = keyOf(base.getUTCFullYear(), base.getUTCMonth())
-  const counts = Array.from({ length: months }, () => 0)
+  const year = wib(now).getUTCFullYear()
+  const counts = MONTH_ID.map((label) => ({ label, total: 0 }))
   for (const value of dates) {
     const date = value ? new Date(value) : null
     if (!date || Number.isNaN(date.getTime())) continue
     const local = wib(date)
-    const index = months - 1 - (last - keyOf(local.getUTCFullYear(), local.getUTCMonth()))
-    if (index >= 0 && index < months) counts[index] += 1
+    if (local.getUTCFullYear() === year) counts[local.getUTCMonth()].total += 1
   }
-  return counts.map((total, i) => {
-    const key = last - (months - 1 - i)
-    const label = new Date(Date.UTC(Math.floor(key / 12), key % 12, 1)).toLocaleDateString('id-ID', { month: 'short', year: '2-digit', timeZone: 'UTC' })
-    return { label, total }
-  })
+  return counts
+}
+
+/** Jumlah request per KLPD pada tahun berjalan (WIB); KLPD di luar `top` teratas digabung ke "Lainnya". */
+export function klpdThisYear(
+  rows: ReadonlyArray<{ klpd?: string | null; tanggalSubmit?: string | null; updatedAt?: string | null }>,
+  now: Date,
+  top = 5,
+) {
+  const wibYear = (d: Date) => new Date(d.getTime() + 7 * 3_600_000).getUTCFullYear()
+  const year = wibYear(now)
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    const date = new Date(row.tanggalSubmit ?? row.updatedAt ?? '')
+    if (Number.isNaN(date.getTime()) || wibYear(date) !== year) continue
+    const name = row.klpd?.trim() || 'Tanpa KLPD'
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  const sorted = [...counts].map(([label, total]) => ({ label, total })).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label))
+  const rest = sorted.slice(top).reduce((sum, d) => sum + d.total, 0)
+  return rest ? [...sorted.slice(0, top), { label: 'Lainnya', total: rest }] : sorted
+}
+
+const yearWib = (d: Date) => Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric' }).format(d))
+
+/** Jumlah baris per nama sales yang dibuat pada `year` (WIB), terbanyak dulu; di luar `top` teratas digabung ke "Lainnya". */
+export function salesContribution(
+  rows: ReadonlyArray<{ name?: string | null; date?: string | null }>,
+  year: number,
+  top = 5,
+): { label: string; total: number }[] {
+  const counts = new Map<string, number>()
+  for (const { name, date } of rows) {
+    const d = date ? new Date(date) : null
+    if (!d || Number.isNaN(d.getTime()) || yearWib(d) !== year) continue
+    const key = name?.trim() || 'Tanpa nama'
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const sorted = [...counts].map(([label, total]) => ({ label, total })).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'id'))
+  const rest = sorted.slice(top).reduce((sum, d) => sum + d.total, 0)
+  return rest ? [...sorted.slice(0, top), { label: 'Lainnya', total: rest }] : sorted
 }

@@ -128,7 +128,7 @@ export function CartDialog({
   }
   return (
     <Modal title={title} kicker={description} onClose={onClose} wide>
-      <div style={{ display: "grid", gap: 16 }}>{children}</div>
+      <div className="cart-body">{children}</div>
       <div className="form-actions" style={{ padding: "16px 0 0", marginTop: 16 }}>{footer}</div>
     </Modal>
   );

@@ -1,6 +1,5 @@
 "use client";
 
-import { Check, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -8,38 +7,32 @@ import { AsyncState } from "@/components/ui/async-state";
 import { DataTable } from "@/components/ui/data-table";
 import { SearchBox } from "@/components/ui/search-box";
 import { ToneBadge, type BadgeTone } from "@/components/ui/tone-badge";
+import { ClipText } from "@/components/ui/clip-text";
 import { fmtDate } from "@/lib/format-date";
-import { partialItemState, slaRemaining, type QmsTask, type TaskStatus } from "@/lib/qms-tasks";
+import { slaRemaining, taskApprovalStatus, type QmsTask, type TaskStatus } from "@/lib/qms-tasks";
 
 import { useQms } from "./qms-context";
 
 export const STATUS_TONE: Record<TaskStatus, BadgeTone> = {
   "Masuk": "todo",
   "Drafting": "progress",
+  Proses: "processing",
   Hold: "pending",
   Done: "completed",
   Cancel: "cancelled",
 };
 
-export const taskHref = (t: QmsTask) => `/qms/new-task/${encodeURIComponent(t.key)}`;
+/** Ikon kartu ringkasan per status, dipakai dashboard Sales dan Admin Spesialis. */
+export const STATUS_ICON: Record<TaskStatus, string> = {
+  Masuk: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 5v5.4l4 2.4-1 1.7-5-3V7h2Z",
+  Drafting: "M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25ZM20.7 7.04a1 1 0 0 0 0-1.41l-2.33-2.34a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.83-1.83Z",
+  Proses: "M12 4V1L8 5l4 4V6a6 6 0 0 1 5.24 8.91l1.46 1.46A8 8 0 0 0 12 4Zm0 14a6 6 0 0 1-5.24-8.91L5.3 7.63A8 8 0 0 0 12 20v3l4-4-4-4v3Z",
+  Hold: "M6 4h4v16H6V4Zm8 0h4v16h-4V4Z",
+  Done: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-1 15-5-5 1.41-1.41L11 14.17l5.59-5.58L18 10l-7 7Z",
+  Cancel: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm5 13.6L15.6 17 12 13.4 8.4 17 7 15.6 10.6 12 7 8.4 8.4 7l3.6 3.6L15.6 7 17 8.4 13.4 12l3.6 3.6Z",
+};
 
-/** Partial item: ceklis hijau = ada barang yang realisasinya kurang dari pengajuan; X merah = semua sesuai pengajuan. */
-export function PartialItemMark({ items }: { items: { qty?: number | string; realisasiPengajuan?: number | string }[] }) {
-  const state = partialItemState(items);
-  if (!state) return <>-</>;
-  const partial = state === "partial";
-  const Icon = partial ? Check : X;
-  return (
-    <span
-      role="img"
-      aria-label={partial ? "Partial item: realisasi kurang dari pengajuan" : "Realisasi sesuai pengajuan"}
-      title={partial ? "Partial item: realisasi kurang dari pengajuan" : "Realisasi sesuai pengajuan"}
-      style={{ display: "inline-flex", color: partial ? "#15803d" : "#b91c1c" }}
-    >
-      <Icon size={18} strokeWidth={3} aria-hidden="true" />
-    </span>
-  );
-}
+export const taskHref = (t: QmsTask) => `/qms/new-task/${encodeURIComponent(t.key)}`;
 
 /** Warna bar progres mengikuti persentase: merah rendah, kuning sedang, biru tinggi, hijau hanya saat 100%. */
 export const pctTone = (pct: number) => (pct < 34 ? "#dc5a5a" : pct < 67 ? "#e3a021" : pct < 100 ? "#3b6fd4" : "#19a974");
@@ -56,6 +49,14 @@ export function ItemDoneBar({ items }: { items: { statusBarangAdmin?: string }[]
   );
 }
 
+const APPROVAL_TONE: Record<string, BadgeTone> = { "Full Approved": "completed", "Partial Approved": "progress", Revisi: "urgent", Hold: "pending" };
+
+/** Status approval Leader untuk satu task (Full/Partial Approved, Revisi, Hold); "-" bila belum dinilai. */
+export function ApprovalBadge({ items }: { items: ReadonlyArray<{ statusApprovalItem?: string; statusBarangAdmin?: string }> }) {
+  const status = taskApprovalStatus(items);
+  return status ? <ToneBadge tone={APPROVAL_TONE[status]}>{status}</ToneBadge> : <>-</>;
+}
+
 export function StatusPill({ status }: { status: TaskStatus }) {
   return <ToneBadge tone={STATUS_TONE[status]}>{status}</ToneBadge>;
 }
@@ -65,7 +66,7 @@ export function PageState({ children }: { children: React.ReactNode }) {
   return <AsyncState loading={loading} error={error} onRetry={reload}>{children}</AsyncState>;
 }
 
-type Col = "request" | "customer" | "requestor" | "category" | "items" | "progress" | "partial" | "assigned" | "start" | "deadline" | "sla" | "status" | "action";
+type Col = "request" | "customer" | "requestor" | "category" | "items" | "progress" | "assigned" | "start" | "deadline" | "sla" | "status" | "approval" | "action";
 
 const HEAD: Record<Col, string> = {
   request: "Request Number",
@@ -74,12 +75,12 @@ const HEAD: Record<Col, string> = {
   category: "Product Category",
   items: "Total Items",
   progress: "Item Done",
-  partial: "Partial Item",
   assigned: "Assigned Date",
   start: "Start Date",
   deadline: "Deadline",
   sla: "Remaining Time",
   status: "Status",
+  approval: "Status Approval",
   action: "Action",
 };
 
@@ -118,17 +119,17 @@ export function TaskTable({
     switch (c) {
       case "request":
         return onRowClick ? <span className="mono">{t.requestNumber}</span> : <Link className="mono" href={taskHref(t)}>{t.requestNumber}</Link>;
-      case "customer": return t.customer;
-      case "requestor": return t.requestor;
+      case "customer": return <ClipText>{t.customer}</ClipText>;
+      case "requestor": return <ClipText>{t.requestor}</ClipText>;
       case "category": return t.categoryLabel;
       case "items": return `${t.totalItems} item · ${t.totalQty} unit`;
       case "progress": return <ItemDoneBar items={t.items} />;
-      case "partial": return <PartialItemMark items={t.items} />;
       case "assigned": return fmtDate(t.assignedDate);
       case "start": return fmtDate(t.startDate);
       case "deadline": return fmtDate(t.deadline);
       case "sla": return t.status === "Done" ? "-" : <SlaTimer assignedDate={t.assignedDate} />;
       case "status": return <StatusPill status={t.status} />;
+      case "approval": return <ApprovalBadge items={t.items} />;
       case "action":
         return (
           <div style={{ display: "flex", gap: 12 }}>

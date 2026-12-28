@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn, assertRole } from "@/lib/auth-server";
+import { rolesFor } from "@/lib/permissions";
 import { canViewRequest } from "@/lib/eproc-access";
 import { notifyRequestParties } from "@/lib/qms-notifications";
 import { normalizeBrandKey } from "@/lib/eproc-product-fields";
-import { deletePhotos, isOwnUpload, photoView, type PhotoKeys } from "@/lib/eproc-photos";
+import { adminPhotoView, deletePhotos, isOwnUpload, photoView, type PhotoKeys } from "@/lib/eproc-photos";
 
 type RequestPhotoAccess = {
   brandPhotos?: Record<string, string>;
   brandPhotoKeys?: Record<string, PhotoKeys>;
+  adminPhotoKeys?: Record<string, PhotoKeys>;
   createdBy?: { userId?: string };
   assignedTo?: { userId?: string };
-  items?: Array<{ subKategori?: string; merek?: string }>;
+  items?: Array<{ subKategori?: string; merek?: string; produkAlternatif?: Array<{ merek?: string }> }>;
 };
 
 export async function GET(
@@ -33,6 +35,7 @@ export async function GET(
         _id: 0,
         brandPhotos: 1,
         brandPhotoKeys: 1,
+        adminPhotoKeys: 1,
         "createdBy.userId": 1,
         "assignedTo.userId": 1,
         items: 1,
@@ -53,18 +56,20 @@ export async function GET(
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
-  return NextResponse.json(
-    photoView({ ...doc, requestId: decodeURIComponent(requestId) }),
-  );
+  const rid = decodeURIComponent(requestId);
+  return NextResponse.json({ ...photoView({ ...doc, requestId: rid }), ...adminPhotoView({ ...doc, requestId: rid }) });
 }
 
-/** Admin atau Leader mengganti foto satu merek dengan hasil unggahan baru (`upload` dari /api/uploads/e-procurement). */
+/**
+ * Admin atau Leader mengganti foto satu merek dengan hasil unggahan baru (`upload` dari /api/uploads/e-procurement).
+ * `scope: "admin"` menyimpan foto Admin Spesialisasi, terpisah dari foto Sales.
+ */
 export async function PUT(
   req: Request,
   { params }: { params: Promise<{ requestId: string }> },
 ) {
   // Admin e-proc dan Leader (approval); jangkauan request tetap dicek canViewRequest.
-  const auth = assertRole(req, ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "ADMIN_SPECIALIST", "LEADER_SALES", "LEADER_SPECIALIST"]);
+  const auth = assertRole(req, rolesFor("request.detail"));
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -75,6 +80,7 @@ export async function PUT(
     return NextResponse.json({ error: "Foto tidak valid, unggah ulang" }, { status: 400 });
   }
 
+  const adminScope = body?.scope === "admin";
   const rid = decodeURIComponent((await params).requestId);
   const db = (await clientPromise).db(getDbName());
   const col = db.collection<RequestPhotoAccess>("eproc_requests");
@@ -82,7 +88,7 @@ export async function PUT(
     { requestId: rid },
     {
       projection: {
-        _id: 0, brandPhotos: 1, brandPhotoKeys: 1, createdBy: 1, assignedTo: 1,
+        _id: 0, brandPhotos: 1, brandPhotoKeys: 1, adminPhotoKeys: 1, createdBy: 1, assignedTo: 1,
         items: 1, claims: 1, statusUsulan: 1, tanggalSubmit: 1,
       },
     },
@@ -91,15 +97,24 @@ export async function PUT(
   if (!(await canViewRequest(db, auth.session, doc))) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
-  if (!(doc.items ?? []).some((it) => normalizeBrandKey(it.merek ?? "") === brand)) {
+  const known = (doc.items ?? []).some(
+    (it) => [it.merek, ...(it.produkAlternatif ?? []).map((p) => p.merek)].some((m) => normalizeBrandKey(m ?? "") === brand),
+  );
+  // Merek produk alternatif yang belum tersimpan boleh diunggah fotonya bila ada di katalog (sumber dropdown merek).
+  const inCatalog =
+    known ||
+    (await db.collection("katalog_produk").distinct("merek")).some((m) => typeof m === "string" && normalizeBrandKey(m) === brand);
+  if (!inCatalog) {
     return NextResponse.json({ error: "Merek tidak ada di request ini" }, { status: 400 });
   }
 
   const keys: PhotoKeys = { fotoKey: body.upload.fotoKey, thumbKey: body.upload.thumbKey };
-  const old = doc.brandPhotoKeys?.[brand];
+  const old = (adminScope ? doc.adminPhotoKeys : doc.brandPhotoKeys)?.[brand];
   await col.updateOne(
     { requestId: rid },
-    { $set: { [`brandPhotoKeys.${brand}`]: keys, updatedAt: new Date() }, $unset: { [`brandPhotos.${brand}`]: "" } },
+    adminScope
+      ? { $set: { [`adminPhotoKeys.${brand}`]: keys, updatedAt: new Date() } }
+      : { $set: { [`brandPhotoKeys.${brand}`]: keys, updatedAt: new Date() }, $unset: { [`brandPhotos.${brand}`]: "" } },
   );
   if (old) await deletePhotos([old]);
   await notifyRequestParties(db, doc, auth.session.userId, {
@@ -109,11 +124,14 @@ export async function PUT(
     requestId: rid,
   });
 
-  return NextResponse.json(
-    photoView({
+  const salesKeys = adminScope ? doc.brandPhotoKeys : { ...doc.brandPhotoKeys, [brand]: keys };
+  const adminKeys = adminScope ? { ...doc.adminPhotoKeys, [brand]: keys } : doc.adminPhotoKeys;
+  return NextResponse.json({
+    ...photoView({
       requestId: rid,
-      brandPhotos: Object.fromEntries(Object.entries(doc.brandPhotos ?? {}).filter(([b]) => b !== brand)),
-      brandPhotoKeys: { ...doc.brandPhotoKeys, [brand]: keys },
+      brandPhotos: adminScope ? doc.brandPhotos : Object.fromEntries(Object.entries(doc.brandPhotos ?? {}).filter(([b]) => b !== brand)),
+      brandPhotoKeys: salesKeys,
     }),
-  );
+    ...adminPhotoView({ requestId: rid, adminPhotoKeys: adminKeys }),
+  });
 }

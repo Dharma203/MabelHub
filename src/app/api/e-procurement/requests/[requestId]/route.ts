@@ -1,5 +1,6 @@
 import { ledBy } from "@/lib/team-leader";
 import { isLeaderRole } from "@/lib/roles";
+import { can } from "@/lib/permissions";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { eprocAdminIds, notifyQms, notifyRequestParties } from "@/lib/qms-notifications";
@@ -95,7 +96,7 @@ async function getParams<T>(ctx: { params: T | Promise<T> }) {
 }
 
 function canAccess(session: any, doc: EProcDoc) {
-  if (["SUPERADMIN", "ADMIN", "ADMIN_SALES"].includes(session.role)) return true;
+  if (can("request.reviseAny", session.role)) return true;
   if (doc.createdBy?.userId === session.userId) return true;
   if (doc.assignedTo?.userId === session.userId) return true;
   return false;
@@ -316,7 +317,7 @@ export async function PUT(
       }
     }
 
-    if (["SUPERADMIN", "ADMIN", "ADMIN_SALES"].includes(auth.session.role)) {
+    if (can("request.assign.revise", auth.session.role)) {
       if (assignedToUserIdRaw !== auth.session.userId) {
         const u = await getUserLite(db, assignedToUserIdRaw);
         if (!u)

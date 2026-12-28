@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import { rolesFor } from "@/lib/permissions";
 
 /** Penanda notifikasi portal QMS; halaman, badge sidebar, dan ikon navbar hanya membaca yang bertanda ini. */
 export const QMS_PORTAL = "qms";
@@ -54,7 +55,7 @@ export async function notifyRequestParties(db: Db, doc: object, actorId: string 
 export async function eprocAdminIds(db: Db): Promise<string[]> {
   const admins = await db
     .collection("users")
-    .find({ role: { $in: ["SUPERADMIN", "ADMIN", "ADMIN_SPECIALIST"] } }, { projection: { _id: 1 } })
+    .find({ role: { $in: [...rolesFor("notify.eprocAdmins")] } }, { projection: { _id: 1 } })
     .toArray();
   return admins.map((a) => String(a._id));
 }
@@ -74,7 +75,8 @@ export function notificationHref(
   if (!n.requestId) return null;
   const id = encodeURIComponent(n.requestId);
   const proposal = n.kind === "proposal";
-  if (portal === "sales") return proposal ? `/qms/sales/usulan/${id}` : `/qms/sales/eproc/${id}`;
+  // Sales: daftar tabel dengan baris terkait langsung terbuka.
+  if (portal === "sales") return proposal ? `/qms/sales/usulan?open=${id}` : `/qms/sales/eproc?open=${id}`;
   if (portal === "leader") return proposal ? `/qms/leader/approval-usulan/${id}` : `/qms/leader/approval-request/${id}`;
   return proposal ? null : `/qms/new-task/${id}`;
 }

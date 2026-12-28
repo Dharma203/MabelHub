@@ -9,6 +9,7 @@ import { canViewRequest, ownerFilter } from "@/lib/eproc-access";
 import { QUOTATION_COMPANIES, formatLetterNumber } from "@/lib/quotation";
 import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
 import type { PhotoKeys } from "@/lib/eproc-photos";
+import { parseSalesSegments } from "@/lib/sales-segment";
 import { findProposalPhotoKey, resolveProposalPhotos, withCatalogPhotos } from "@/lib/sales-proposal-photos";
 import {
   PROPOSAL_SEGMENTS,
@@ -26,15 +27,14 @@ import {
   type ProposalItem,
   type SalesProposal,
 } from "@/lib/sales-proposal";
+import { can, rolesFor } from "@/lib/permissions";
 
 const REQUESTS = "eproc_requests";
 const REQUEST_COUNTER = "sls_request";
-/** Role yang boleh membuat usulan atas nama Sales mana pun. */
-const ANY_SALES = ["SUPERADMIN", "ADMIN", "ADMIN_SALES"];
 
 type Session = { userId: string; role: string; username: string; fullName: string };
 
-type UserLite = { userId: string; fullName: string; username: string; role: string; salesCode: string };
+type UserLite = { userId: string; fullName: string; username: string; role: string; salesCode: string; roleSegmen: string[] };
 
 type RequestDoc = {
   requestId: string;
@@ -51,7 +51,7 @@ type RequestDoc = {
   usulanSales?: SalesProposal;
 };
 
-export type SalesOption = { userId: string; fullName: string; salesCode: string; role: string };
+export type SalesOption = { userId: string; fullName: string; salesCode: string; role: string; roleSegmen: string[] };
 
 type Failure = { ok: false; status: number; error: string };
 const fail = (status: number, error: string): Failure => ({ ok: false, status, error });
@@ -63,10 +63,11 @@ function toUserLite(user: Record<string, unknown>): UserLite {
     username: String(user.username ?? ""),
     role: String(user.role ?? ""),
     salesCode: String(user.salesCode ?? ""),
+    roleSegmen: parseSalesSegments(user.roleSegmen),
   };
 }
 
-const USER_PROJECTION = { _id: 1, fullName: 1, username: 1, role: 1, salesCode: 1 } as const;
+const USER_PROJECTION = { _id: 1, fullName: 1, username: 1, role: 1, salesCode: 1, roleSegmen: 1 } as const;
 
 async function findUser(db: Db, userId: string): Promise<UserLite | null> {
   if (!ObjectId.isValid(userId)) return null;
@@ -79,7 +80,7 @@ async function findUser(db: Db, userId: string): Promise<UserLite | null> {
 /** Sales yang boleh dipilih: Admin semua Sales/Leader, Leader timnya, Sales dirinya. */
 export async function listSalesOptions(db: Db, session: Session): Promise<SalesOption[]> {
   let filter: Record<string, unknown>;
-  if (ANY_SALES.includes(session.role)) {
+  if (can("proposal.anySales", session.role)) {
     filter = { $or: [{ role: { $in: ["SALES", "LEADER_SALES", "LEADER_SPECIALIST"] } }, { _id: new ObjectId(session.userId) }] };
   } else {
     const team =
@@ -90,7 +91,7 @@ export async function listSalesOptions(db: Db, session: Session): Promise<SalesO
   const users = await db.collection("users").find(filter, { projection: USER_PROJECTION }).limit(500).toArray();
   return users
     .map(toUserLite)
-    .map(({ userId, fullName, salesCode, role }) => ({ userId, fullName, salesCode, role }))
+    .map(({ userId, fullName, salesCode, role, roleSegmen }) => ({ userId, fullName, salesCode, role, roleSegmen }))
     .sort((a, b) => a.fullName.localeCompare(b.fullName, "id"));
 }
 
@@ -288,7 +289,7 @@ async function addManualProductsToCatalog(db: Db, proposal: SalesProposal) {
 async function notifyProposal(db: Db, session: Session, requestId: string, proposal: SalesProposal) {
   const admins = await db
     .collection("users")
-    .find({ role: { $in: ["SUPERADMIN", "ADMIN", "ADMIN_SALES"] } }, { projection: { _id: 1 } })
+    .find({ role: { $in: [...rolesFor("notify.proposalAdmins")] } }, { projection: { _id: 1 } })
     .toArray();
   const leaders = await teamLeaderIds(db, [proposal.sales.userId]);
   const recipients = new Set([...admins.map((a) => String(a._id)), ...leaders, proposal.sales.userId]);

@@ -1,5 +1,6 @@
 import { parseQuotationRows, requestorFieldsForKlpd, splitSwastaKlpd } from "./eproc-product-fields";
-import { canAccessQmsPath } from "./qms-access";
+import { canAccessQmsPath, portalOf } from "./qms-access";
+import { getQmsMenu } from "../app/qms/qms-menu";
 import { sphPerMonth } from "./qms-portal";
 import { findQuotationCompany } from "./quotation";
 import { SPECIALIST_CATEGORIES } from "./roles";
@@ -34,5 +35,8 @@ it("Bahtera Efisien tidak tertukar dengan Bahtera Arta Niaga", () => {
 
 it("Admin Sales boleh membuka halaman pengajuan, Admin Specialist tidak", () => {
   expect(canAccessQmsPath("ADMIN_SALES", "/qms/sales/eproc/baru")).toBe(true);
+  expect(canAccessQmsPath("ADMIN_SALES", "/qms/leader/eproc-inbox")).toBe(true);
+  expect(portalOf("ADMIN_SALES")).toBe("leader");
+  expect(getQmsMenu("ADMIN_SALES")).toBe(getQmsMenu("LEADER_SALES"));
   expect(canAccessQmsPath("ADMIN_SPECIALIST", "/qms/sales/eproc")).toBe(false);
 });

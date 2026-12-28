@@ -28,7 +28,10 @@ import {
   OFFER_OPTIONS,
   PROPOSAL_UOMS,
   STOCK_STATUSES,
+  MAX_CATALOG_DISCOUNT,
   catalogPrice,
+  maxDiscountAboveFloor,
+  priceAfterDiscount,
   type CatalogInfo,
   type PriceMode,
   attachmentThumbUrl,
@@ -46,7 +49,8 @@ const INDENT_OPTIONS = [
 const COLUMN = "grid min-w-0 grid-cols-6 content-start gap-x-3 gap-y-4 p-4";
 
 function Cell({ className, children }: { className: string; children: React.ReactNode }) {
-  return <div className={cn("min-w-0", className)}>{children}</div>;
+  // Di ponsel tiap isian selebar penuh.
+  return <div className={cn("min-w-0", className, "max-sm:col-span-6")}>{children}</div>;
 }
 
 /** Urutan isian mengikuti keranjang aplikasi lama: identitas produk di kiri, transaksi di kanan. */
@@ -74,7 +78,12 @@ export function CartItem({
   // Teks mentah selama diketik, agar "2." tidak langsung dibulatkan jadi "2".
   const [discountText, setDiscountText] = useState<string | null>(null);
 
-  const base = catalog && !item.isManual ? catalogPrice(catalog, mode) : 0;
+  // Produk manual berdiskon dari Harga Tayang yang diisi; produk katalog dari harga katalog.
+  const base = item.isManual ? Number(item.hargaTayang) || 0 : catalog ? catalogPrice(catalog, mode) : 0;
+  // Produk katalog: diskon tidak boleh membuat harga di bawah Harga Partner (nominal maupun persen).
+  const floorCap = catalog && !item.isManual ? maxDiscountAboveFloor(base, catalog.partner) : 100;
+  const maxDiscount = Math.min(floorCap, qms && !item.isManual ? MAX_CATALOG_DISCOUNT : 100);
+  const capDiscount = maxDiscount < 100;
   const discount = base > 0 && item.harga > 0 ? Math.round(((base - item.harga) / base) * 10000) / 100 : 0;
   const belowFloor = catalog !== undefined && item.harga < catalog.partner;
   const name = item.nama || `produk ${index + 1}`;
@@ -113,7 +122,7 @@ export function CartItem({
         </Button>
       </header>
 
-      <div className="grid md:grid-cols-2 md:divide-x md:divide-border">
+      <div className="grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-border">
         <div className={COLUMN}>
           <Cell className="col-span-6">
             <DrawerFormRow label="Nama Produk" htmlFor={id("nama")} required>
@@ -131,7 +140,7 @@ export function CartItem({
               />
             </DrawerFormRow>
           </Cell>
-          <Cell className="col-span-2">
+          <Cell className={qms ? "col-span-6" : "col-span-2"}>
             <DrawerFormRow label="TKDN+BMP" htmlFor={id("tkdn")}>
               <Input
                 id={id("tkdn")}
@@ -145,6 +154,7 @@ export function CartItem({
               />
             </DrawerFormRow>
           </Cell>
+          {!qms ? (
           <Cell className="col-span-4">
             <DrawerFormRow label={qms ? "Link Produk Tayang" : "Link Produk"} htmlFor={id("link")}>
               <Input
@@ -156,20 +166,7 @@ export function CartItem({
               />
             </DrawerFormRow>
           </Cell>
-          {qms ? (
-            <Cell className="col-span-6">
-              <DrawerFormRow label="Link Ecommerce" htmlFor={id("ecom")}>
-                <Input
-                  id={id("ecom")}
-                  type="url"
-                  placeholder="https://..."
-                  value={item.linkEcom ?? ""}
-                  onChange={(e) => onChange({ linkEcom: e.target.value })}
-                />
-              </DrawerFormRow>
-            </Cell>
           ) : null}
-
           <div className="col-span-6 flex flex-col items-start gap-2">
             {item.foto ? (
               <ProductPhotoThumb
@@ -333,16 +330,22 @@ export function CartItem({
           </Cell>
           {base > 0 ? (
             <Cell className="col-span-2">
-              <DrawerFormRow label="Diskon %" htmlFor={id("diskon")}>
+              <DrawerFormRow
+                label={capDiscount ? `Diskon % (maks ${maxDiscount}%)` : "Diskon %"}
+                htmlFor={id("diskon")}
+              >
                 <Input
                   id={id("diskon")}
                   type="number"
                   step="any"
                   placeholder="0"
                   value={discountText ?? (discount || "")}
+                  max={capDiscount ? maxDiscount : undefined}
                   onChange={(e) => {
-                    setDiscountText(e.target.value);
-                    if (e.target.value) onChange({ harga: Math.round(base * (1 - Number(e.target.value) / 100)) });
+                    const raw = e.target.value;
+                    const value = capDiscount ? Math.min(Number(raw), maxDiscount) : Number(raw);
+                    setDiscountText(capDiscount && Number(raw) > maxDiscount ? String(maxDiscount) : raw);
+                    if (raw) onChange({ harga: Math.max(priceAfterDiscount(base, value), catalog && !item.isManual ? catalog.partner : 0) });
                   }}
                   onBlur={() => setDiscountText(null)}
                 />

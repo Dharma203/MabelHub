@@ -1,20 +1,20 @@
 import { NextResponse } from "next/server";
+import { rolesFor } from "@/lib/permissions";
 import { notifyRequestParties } from "@/lib/qms-notifications";
 import type { Db } from "mongodb";
 
 import { assertRole } from "@/lib/auth-server";
 import { photoView } from "@/lib/eproc-photos";
 import { canViewRequest } from "@/lib/eproc-access";
-import type { Role } from "@/lib/roles";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { quotationItemsOf } from "@/lib/sales-proposal";
 import { formatLetterNumber, groupQuotationItems, isIssuable, type QuotationCompany } from "@/lib/quotation";
 import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
 
-/** Sales dan Admin Sales hanya boleh mengunduh SPH setelah Leader menetapkan RILIS SPH. */
+/** Sales dan Admin Sales hanya boleh mengunduh SPH setelah Leader menetapkan RILIS SPH atau PARTIAL SPH. */
 const DOWNLOAD_ONLY: readonly string[] = ["SALES", "ADMIN_SALES"];
-const SPH_ROLES: readonly Role[] = ["SUPERADMIN", "ADMIN", "LEADER_SPECIALIST", "SALES", "ADMIN_SALES"];
-const released = (doc: Record<string, unknown>) => doc.statusAkhir === "RILIS SPH";
+const SPH_ROLES = rolesFor("sph.quotation");
+const released = (doc: Record<string, unknown>) => doc.statusAkhir === "RILIS SPH" || doc.statusAkhir === "PARTIAL SPH";
 
 /** Bahan surat penawaran untuk tombol Download PDF; hanya field yang dipakai di surat. */
 export async function GET(req: Request, { params }: { params: Promise<{ requestId: string }> }) {

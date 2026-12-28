@@ -100,3 +100,88 @@ it("Leader mengisi status akhir tanpa menunggu semua barang Done", async () => {
   expect(saved().statusAkhir).toBe("RILIS SPH");
   expect(fake.data.eproc_history[0].action).toBe("Status akhir: - -> RILIS SPH");
 });
+
+it("RILIS SPH ditolak 409 selama belum ada barang Done", async () => {
+  fake.data.eproc_requests[0].items.forEach((it: { statusBarangAdmin?: string }) => delete it.statusBarangAdmin);
+  as("LEADER_SPECIALIST", "lead");
+  const res = await patch({ statusAkhir: "RILIS SPH" });
+  expect(res.status).toBe(409);
+  expect(saved().statusAkhir).toBeUndefined();
+  expect(saved().sphReleasedAt).toBeUndefined();
+});
+
+it("feedback barang: hanya Leader Specialist/Superadmin yang boleh mengisi", async () => {
+  const withFeedback = { ...item, feedbackLeader: " Cek ulang spek " };
+  as("ADMIN");
+  expect((await patch({ item: withFeedback })).status).toBe(403);
+  expect(saved().items[0].feedbackLeader).toBeUndefined();
+
+  as("LEADER_SPECIALIST", "lead");
+  expect((await patch({ item: withFeedback })).status).toBe(200);
+  expect(saved().items[0].feedbackLeader).toBe("Cek ulang spek");
+
+  // Role lain yang tidak mengirim feedback tidak menghapusnya.
+  as("ADMIN");
+  expect((await patch({ item })).status).toBe(200);
+  expect(saved().items[0].feedbackLeader).toBe("Cek ulang spek");
+});
+
+describe("status approval barang", () => {
+  const two = () => {
+    fake.data.eproc_requests[0].items = [
+      { id: "a", merek: "TV", qty: 3, statusBarangAdmin: "Done" },
+      { id: "b", merek: "Meja", qty: 1, statusBarangAdmin: "Done" },
+    ];
+  };
+  const approve = (id: string, status: string, extra: Record<string, unknown> = {}) =>
+    patch({ item: { ...item, id, statusApprovalItem: status, ...extra } });
+
+  it("Revisi wajib feedback", async () => {
+    as("LEADER_SPECIALIST", "lead");
+    two();
+    expect((await approve("a", "Revisi")).status).toBe(400);
+    expect((await approve("a", "Revisi", { feedbackLeader: "Ganti merek" })).status).toBe(200);
+    expect(saved().items[0]).toMatchObject({ statusApprovalItem: "Revisi", feedbackLeader: "Ganti merek" });
+  });
+
+  it("keluar dari Revisi mengembalikan status barang ke Done", async () => {
+    as("LEADER_SPECIALIST", "lead");
+    two();
+    await approve("a", "Revisi", { feedbackLeader: "Ganti merek" });
+    expect(saved().items[0].statusBarangAdmin).toBe("Revisi");
+    expect((await approve("a", "Approve", { feedbackLeader: "Ganti merek" })).status).toBe(200);
+    expect(saved().items[0]).toMatchObject({ statusApprovalItem: "Approve", statusBarangAdmin: "Done" });
+  });
+
+  it("status akhir otomatis mengikuti status approval semua barang", async () => {
+    as("LEADER_SPECIALIST", "lead");
+    two();
+    await approve("a", "Approve");
+    expect(saved().statusAkhir).toBe("PARTIAL SPH");
+    const res = await approve("b", "Approve");
+    expect((await res.json()).data.statusAkhir).toBe("RILIS SPH");
+    expect(saved().statusAkhir).toBe("RILIS SPH");
+    await approve("b", "Hold");
+    expect(saved().statusAkhir).toBe("PARTIAL SPH");
+    await approve("a", "Hold");
+    expect(saved().statusAkhir).toBe("HOLD");
+  });
+});
+
+it("Leader Specialist bisa mengoreksi data Admin Spesialisasi", async () => {
+  as("LEADER_SPECIALIST", "lead");
+  const res = await patch({
+    item: { ...item, merekAdmin: " Axioo ", spesifikasiAdmin: "RAM 16", linkInaprocAdmin: "https://a.id", linkEcomAdmin: "https://b.id", hargaTayangAdmin: 2500 },
+  });
+  expect(res.status).toBe(200);
+  expect(saved().items[0]).toMatchObject({ merekAdmin: "Axioo", spesifikasiAdmin: "RAM 16", linkInaprocAdmin: "https://a.id", linkEcomAdmin: "https://b.id", hargaTayangAdmin: 2500 });
+  expect((await patch({ item: { ...item, linkEcomAdmin: "bukan-url" } })).status).toBe(400);
+});
+
+it("menyimpan ongkir tanpa menyentuh isian lain, dan menolak angka negatif", async () => {
+  const bad = await patch({ ongkir: [{ id: "a", ongkir: -1 }] });
+  expect(bad.status).toBe(400);
+  const res = await patch({ ongkir: [{ id: "a", ongkir: 5000 }] });
+  expect(res.status).toBe(200);
+  expect((await res.json()).data.items).toEqual([{ id: "a", ongkir: 5000 }]);
+});

@@ -3,11 +3,12 @@
  * Murni (tanpa I/O) agar dipakai API, halaman, dan penyusun PDF.
  */
 import { MAX_PAGE_SIZE, MAX_SEARCH_LENGTH, escapeRegex } from "@/lib/contract-query";
+import { rolesFor } from "@/lib/permissions";
 import { catalogPhotoUrl } from "@/lib/katalog-photos";
 import { QUOTATION_COMPANIES, type QuotationCompany, type QuotationItem, type QuotationLine } from "@/lib/quotation";
-import type { Role } from "@/lib/roles";
+import { catalogCategoryFor, type Role } from "@/lib/roles";
 
-export const PROPOSAL_ROLES: readonly Role[] = ["SUPERADMIN", "ADMIN", "ADMIN_SALES", "LEADER_SALES", "LEADER_SPECIALIST", "SALES"];
+export const PROPOSAL_ROLES: readonly Role[] = rolesFor("proposal.manage");
 
 /** Dokumen eproc_requests yang lahir dari halaman usulan; tidak masuk antrean Admin. */
 export const SALES_PROPOSAL_SOURCE = "SALES_PROPOSAL";
@@ -171,9 +172,21 @@ export function defaultTerms(): string[] {
 export const PRICE_MODES = [
   { value: "srp", label: "SRP" },
   { value: "partner", label: "Harga Partner" },
+  { value: "b2c", label: "Harga B2C" },
 ];
 
-export type PriceMode = "srp" | "partner";
+export type PriceMode = "srp" | "partner" | "b2c";
+
+export function parsePriceMode(value: unknown): PriceMode {
+  return value === "partner" || value === "b2c" ? value : "srp";
+}
+
+/** Mode harga mengikuti segmen: B2B = Harga Partner, B2C = Harga B2C, selain itu (B2G) = SRP. */
+export function modeForSegment(segmen: string): PriceMode {
+  if (segmen === "B2B") return "partner";
+  if (segmen === "B2C") return "b2c";
+  return "srp";
+}
 export type ImagePlacement = "lampiran" | "inline" | "";
 
 /**
@@ -383,7 +396,7 @@ export function parseProposalInput(input: unknown): Parsed<ProposalInput> {
       segmen,
       pemohon,
       lokasi: text(raw.lokasi),
-      modeHarga: raw.modeHarga === "partner" ? "partner" : "srp",
+      modeHarga: parsePriceMode(raw.modeHarga),
       showTkdn: raw.showTkdn !== false,
       showLink: raw.showLink !== false,
       showHargaTayang: raw.showHargaTayang !== false,
@@ -397,20 +410,24 @@ export function parseProposalInput(input: unknown): Parsed<ProposalInput> {
 }
 
 /** Harga dan link produk katalog yang mempengaruhi isian usulan. */
-export type CatalogInfo = { srp: number; partner: number; linkMabel: string; linkArdit: string };
+export type CatalogInfo = { srp: number; partner: number; b2c: number; linkMabel: string; linkArdit: string };
 
 export function toCatalogInfo(product: object): CatalogInfo {
   const p = record(product);
   return {
     srp: Number(p.hargaProduk) || 0,
     partner: Number(p.hargaPartner) || 0,
+    b2c: Number(p.hargaB2C) || 0,
     linkMabel: text(p.linkMabel),
     linkArdit: text(p.linkArdit),
   };
 }
 
 export function catalogPrice(info: CatalogInfo, mode: PriceMode): number {
-  return mode === "partner" && info.partner > 0 ? info.partner : info.srp;
+  // Harga mode yang belum diisi memakai SRP.
+  if (mode === "partner" && info.partner > 0) return info.partner;
+  if (mode === "b2c" && info.b2c > 0) return info.b2c;
+  return info.srp;
 }
 
 /** Ardit memakai link Ardit, perusahaan lain link Mabel; yang kosong diisi link satunya. */
@@ -424,7 +441,7 @@ export function toCatalogProduct(item: ProposalItem, perusahaan: string, created
   return {
     namaProduk: item.nama,
     spesifikasiProduk: item.spesifikasi || item.nama,
-    kategori: item.kategori || "Umum",
+    kategori: catalogCategoryFor(item.kategori || "Umum", item.nama),
     subKategori: item.subKategori || "",
     merek: "Tanpa Merek",
     jenisProduk: "Barang",
@@ -460,6 +477,23 @@ export function toCatalogProduct(item: ProposalItem, perusahaan: string, created
     createdBy,
     createdAt: now.toISOString(),
   };
+}
+
+/** Diskon maksimal produk katalog (main product) di SPH Mandiri; produk manual tanpa batas. */
+export const MAX_CATALOG_DISCOUNT = 35;
+
+/** Harga setelah diskon persen dari harga dasar, dibulatkan ke rupiah. */
+export function priceAfterDiscount(base: number, discountPercent: number): number {
+  return Math.round(base * (1 - discountPercent / 100));
+}
+
+/**
+ * Diskon maksimal (persen, 2 desimal) agar harga tetap >= Harga Partner. Tanpa harga partner
+ * tidak ada batas dari lantai harga.
+ */
+export function maxDiscountAboveFloor(base: number, partner: number): number {
+  if (base <= 0 || partner <= 0) return 100;
+  return Math.max(0, Math.floor(Math.round((1 - partner / base) * 1e8) / 1e4) / 100);
 }
 
 /** Pesan error bila ada barang katalog yang ditawarkan di bawah harga partner. */

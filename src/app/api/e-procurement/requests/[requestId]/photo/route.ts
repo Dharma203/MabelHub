@@ -21,12 +21,12 @@ export async function GET(
   const query = new URL(req.url).searchParams;
   const db = (await clientPromise).db(getDbName());
   const doc = await db
-    .collection<{ brandPhotoKeys?: Record<string, PhotoKeys> }>("eproc_requests")
+    .collection<{ brandPhotoKeys?: Record<string, PhotoKeys>; adminPhotoKeys?: Record<string, PhotoKeys> }>("eproc_requests")
     .findOne(
       { requestId: decodeURIComponent(requestId) },
       {
         projection: {
-          _id: 0, brandPhotoKeys: 1, createdBy: 1, assignedTo: 1, items: 1,
+          _id: 0, brandPhotoKeys: 1, adminPhotoKeys: 1, createdBy: 1, assignedTo: 1, items: 1,
           claims: 1, statusUsulan: 1, tanggalSubmit: 1,
         },
       },
@@ -34,7 +34,8 @@ export async function GET(
   if (!doc) return fail("Request tidak ditemukan", 404);
   if (!(await canViewRequest(db, auth.session, doc))) return fail("FORBIDDEN", 403);
 
-  const keys = doc.brandPhotoKeys?.[query.get("brand") ?? ""];
+  const source = query.get("scope") === "admin" ? doc.adminPhotoKeys : doc.brandPhotoKeys;
+  const keys = source?.[query.get("brand") ?? ""];
   if (!keys) return fail("Foto tidak ditemukan", 404);
 
   const { url, expiresAt } = await getStorage().getSignedUrl(

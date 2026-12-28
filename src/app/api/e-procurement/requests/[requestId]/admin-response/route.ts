@@ -4,6 +4,9 @@ import clientPromise, { getDbName } from "@/lib/mongodb";
 import { assertLoggedIn } from "@/lib/auth-server";
 import { withKategori } from "@/lib/category-mapping";
 import { categoryStatus, categoryStatusFromItems } from "@/lib/e-procurement-claims";
+import { can } from "@/lib/permissions";
+import { QMS_FINAL_STATUSES, deriveFinalStatus } from "@/lib/approval-edit";
+import { cleanAltProducts, cleanAltVendors, realisasiMatchesQty } from "@/lib/qms-tasks";
 import type { SpecialistCategory } from "@/lib/roles";
 
 async function getParams<T>(ctx: { params: T | Promise<T> }) {
@@ -19,11 +22,7 @@ export async function PUT(
     return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   // Hanya ADMIN, SUPERADMIN, dan ADMIN_SPECIALIST (dibatasi ke kategori klaimnya di bawah)
-  if (
-    auth.session.role !== "ADMIN" &&
-    auth.session.role !== "SUPERADMIN" &&
-    auth.session.role !== "ADMIN_SPECIALIST"
-  ) {
+  if (!can("request.adminResponse", auth.session.role)) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
@@ -108,6 +107,7 @@ export async function PUT(
       : incomingItems.filter((inItem: any) =>
           scopeGroups.includes(kategoriById.get(inItem.id) as SpecialistCategory),
         );
+  let invalidDone = "";
   const merged = editable.map((inItem: any) => {
     const exItem = existingItems.find((e: any) => e.id === inItem.id) || {};
     const outItem = { ...inItem };
@@ -116,9 +116,27 @@ export async function PUT(
     if (exItem.tanggalProses) outItem.tanggalProses = exItem.tanggalProses;
     if (exItem.tanggalDone) outItem.tanggalDone = exItem.tanggalDone;
 
+    // Penilaian Leader hanya diubah lewat halaman approval; salinan klien bisa usang atau disuntik.
+    if (exItem.statusApprovalItem === undefined) delete outItem.statusApprovalItem;
+    else outItem.statusApprovalItem = exItem.statusApprovalItem;
+
+    // Feedback Leader juga hanya diubah lewat halaman approval.
+    if (exItem.feedbackLeader === undefined) delete outItem.feedbackLeader;
+    else outItem.feedbackLeader = exItem.feedbackLeader;
+
     // Check if status changed
     const oldStatus = (exItem.statusBarangAdmin || "").toLowerCase();
     const newStatus = (inItem.statusBarangAdmin || "").toLowerCase();
+
+    // Admin Specialist: Done hanya bila realisasi pengajuan = qty (qty dari data tersimpan, bukan kiriman klien).
+    if (
+      scopeGroups !== null &&
+      newStatus === "done" &&
+      (oldStatus !== "done" || Number(inItem.realisasiPengajuan) !== Number(exItem.realisasiPengajuan)) &&
+      !realisasiMatchesQty({ qty: exItem.qty, realisasiPengajuan: inItem.realisasiPengajuan })
+    ) {
+      invalidDone = `Barang ${exItem.merek || exItem.subKategori || inItem.id} tidak bisa Done: realisasi pengajuan harus sama dengan qty (${exItem.qty ?? 0})`;
+    }
 
     if (newStatus !== oldStatus) {
       if (newStatus === "progress" && !outItem.tanggalProses) {
@@ -144,8 +162,17 @@ export async function PUT(
       outItem.vendorAdminItem = String(inItem.vendorAdminItem).trim();
     }
 
+    if (inItem.vendorAlternatif !== undefined) {
+      outItem.vendorAlternatif = cleanAltVendors(inItem.vendorAlternatif);
+    }
+    if (inItem.produkAlternatif !== undefined) {
+      outItem.produkAlternatif = cleanAltProducts(inItem.produkAlternatif);
+    }
+
     return outItem;
   });
+
+  if (invalidDone) return NextResponse.json({ error: invalidDone }, { status: 400 });
 
   const items =
     scopeGroups === null
@@ -222,8 +249,19 @@ export async function PUT(
     }
   }
 
+  // SPH yang sudah dirilis harus tetap sesuai barang Done + Approve: status barang berubah -> RILIS/PARTIAL ikut menyesuaikan.
+  const currentFinal = String(existing.statusAkhir ?? "");
+  const reconciled = ["RILIS SPH", "PARTIAL SPH"].includes(currentFinal) ? deriveFinalStatus(items) : currentFinal;
+  if (reconciled !== currentFinal) {
+    if (scopeGroups !== null) setPayload.statusAkhir = reconciled;
+    if (reconciled === "RILIS SPH") setPayload.sphReleasedAt = now;
+  }
+
   if (scopeGroups === null) {
-    const finalStatusAkhir = computedStatus === "Done" ? statusAkhirInput : "";
+    let finalStatusAkhir = computedStatus === "Done" ? statusAkhirInput : "";
+    // Status akhir dari Leader (RILIS SPH, dll.) tidak dihapus oleh simpan Admin; hanya status Admin yang menggantinya.
+    const leaderStatus = reconciled;
+    if (!finalStatusAkhir && (QMS_FINAL_STATUSES as readonly string[]).includes(leaderStatus)) finalStatusAkhir = leaderStatus;
     const isRilisKontrak = finalStatusAkhir.toUpperCase() === "RILIS KONTRAK";
     const isTerbitBast = finalStatusAkhir.toUpperCase() === "TERBIT BAST";
 

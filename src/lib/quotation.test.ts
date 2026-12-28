@@ -1,4 +1,5 @@
 import {
+  alternativeLines,
   findQuotationCompany,
   formatLetterNumber,
   groupQuotationItems,
@@ -6,6 +7,7 @@ import {
   quotationFileName,
   signerFor,
   requestSalesOf,
+  type QuotationItem,
 } from "./quotation";
 
 const item = (over: Record<string, unknown> = {}) => ({
@@ -120,5 +122,36 @@ describe("requestSalesOf", () => {
   it("tanpa penerima tugas memakai pembuat; tanpa requestor memakai nama akun", () => {
     expect(requestSalesOf({ createdBy: { userId: "beffry", fullName: "Beffry", role: "SALES" } })).toEqual({ userId: "beffry", name: "Beffry", role: "SALES" });
     expect(requestSalesOf({ requestor: "Nama Lama" })).toEqual({ userId: "", name: "Nama Lama", role: undefined });
+  });
+});
+
+describe("alternativeLines", () => {
+  const alt = { merek: "Y", qty: 2, hargaPenawaran: 50, tampilkanSph: true };
+  const item = { id: "a", merek: "X", perusahaanAdminItem: "Ardit Solusi Nusantara", statusBarangAdmin: "Done", qty: 1, hargaPenawaran: 10 };
+  const group = (items: QuotationItem[]) => groupQuotationItems(items)[0];
+
+  it("hanya yang ditandai dan lengkap, untuk penyedia grup itu", () => {
+    const items: QuotationItem[] = [{ ...item, produkAlternatif: [alt, { ...alt, merek: "Z", tampilkanSph: false }, { ...alt, merek: "W", hargaPenawaran: 0 }] }];
+    expect(alternativeLines(items, group(items)).map((l) => [l.name, l.subtotal])).toEqual([["Y", 100]]);
+  });
+
+  it("ikut penyedia barang utamanya", () => {
+    const items: QuotationItem[] = [{ ...item, produkAlternatif: [alt] }, { ...item, id: "b", perusahaanAdminItem: "Mabel Solusi Mandiri", produkAlternatif: [{ ...alt, merek: "M" }] }];
+    expect(alternativeLines(items, groupQuotationItems(items)[0]).map((l) => l.name)).toEqual(["Y"]);
+  });
+});
+
+describe("harga surat = Total Harga Jual", () => {
+  it("memakai margin, ongkir, dan fee barang, bukan harga vendor", () => {
+    const [group] = groupQuotationItems([{ merek: "X", perusahaanAdminItem: "PT Mabel", statusBarangAdmin: "Done", qty: 2, realisasiPengajuan: 2, hargaPenawaran: 1000, ongkir: 100, marginPct: 10 }]);
+    // biaya 2100 + margin 10% dari biaya; PPN dan PPh belum dihitung
+    const total = 2310;
+    expect(group.lines[0]).toMatchObject({ qty: 2, price: Math.round(total / 2), subtotal: total });
+    expect(group.total).toBe(total);
+  });
+
+  it("tanpa pengaturan margin, harga = harga vendor", () => {
+    const [group] = groupQuotationItems([{ merek: "X", perusahaanAdminItem: "PT Mabel", statusBarangAdmin: "Done", qty: 1, hargaPenawaran: 500 }]);
+    expect(group.lines[0]).toMatchObject({ price: 500, subtotal: 500 });
   });
 });

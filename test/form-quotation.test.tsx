@@ -16,11 +16,11 @@ const order = (texts: string[]) => {
   return texts.map((t) => page.indexOf(t));
 };
 
-it("Form Quotation: tanpa Status Ring dan urutan field produk baru", () => {
+it("Form Quotation: tanpa Status Ring dan urutan field produk baru (foto paling bawah)", () => {
   render(<EProcurementRequestForm embedded />);
   expect(screen.getByText("Form Quotation")).toBeTruthy();
   expect(screen.queryByText("STATUS RING")).toBeNull();
-  const positions = order(["KATEGORI", "SUB-KATEGORI", "MERK", "QTY", "SPESIFIKASI DETAIL", "FOTO (OPSIONAL)", "PAGU PER ITEM"]);
+  const positions = order(["KATEGORI", "SUB-KATEGORI", "MERK", "QTY", "PAGU PER ITEM", "SPESIFIKASI DETAIL", "FOTO (OPSIONAL)"]);
   expect(positions).toEqual([...positions].sort((a, b) => a - b));
   expect(positions).not.toContain(-1);
 });

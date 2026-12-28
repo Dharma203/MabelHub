@@ -68,6 +68,7 @@ describe("normalizeSupplierInput", () => {
       name: "PT Maju Jaya",
       tahun: "2025",
       sumber: null,
+      link_sumber: null,
       kategori: null,
       pic_name: "Budi",
       no_telepon: null,
@@ -133,5 +134,14 @@ describe("Tahun TOP", () => {
   });
   it("diabaikan bila belum TOP", () => {
     expect(normalizeSupplierInput({ ...base, is_top: "Tidak", tahun_top: "abc" })).toMatchObject({ errors: [], fields: { tahun_top: null } });
+  });
+});
+
+describe("link_sumber", () => {
+  const base = { perusahaan: "MABEL", name: "PT A", tahun: "2025" };
+  it("opsional, harus http(s)", () => {
+    expect(normalizeSupplierInput(base).fields.link_sumber).toBeNull();
+    expect(normalizeSupplierInput({ ...base, link_sumber: " https://tokopedia.com/a " }).fields.link_sumber).toBe("https://tokopedia.com/a");
+    expect(normalizeSupplierInput({ ...base, link_sumber: "tokopedia.com/a" }).errors).toEqual(["Link Sumber harus diawali http:// atau https://"]);
   });
 });
