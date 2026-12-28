@@ -72,16 +72,26 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
     }
 
     if (parsed.value.kind === "feeMargin") {
-      const { feeMargin } = parsed.value;
+      const { items: edits } = parsed.value;
       const now = new Date();
-      await col.updateOne({ requestId }, { $set: { feeMargin, updatedAt: now } });
+      const byId = new Map(edits.map((e) => [e.id, e]));
+      const changed: Record<string, unknown>[] = [];
+      const items = ((doc.items ?? []) as RequestItem[]).map((it) => {
+        const e = byId.get(String(it.id));
+        if (!e || String(it.statusBarangAdmin ?? "").toLowerCase() === "cancel") return it;
+        // Margin yang terisi menggantikan harga jual satuan manual.
+        const next = { ...it, marginPct: e.marginPct, feeDinasPct: e.feeDinasPct, feeSalesPct: e.feeSalesPct, feeLeaderSalesPct: e.feeLeaderSalesPct, hargaJualSatuan: e.marginPct !== "" ? "" : e.hargaJualSatuan, hargaJualTermasukPpn: e.hargaJualTermasukPpn };
+        changed.push({ id: it.id, marginPct: next.marginPct, feeDinasPct: next.feeDinasPct, feeSalesPct: next.feeSalesPct, feeLeaderSalesPct: next.feeLeaderSalesPct, hargaJualSatuan: next.hargaJualSatuan, hargaJualTermasukPpn: next.hargaJualTermasukPpn });
+        return next;
+      });
+      await col.updateOne({ requestId }, { $set: { items, updatedAt: now } });
       await db.collection("eproc_history").insertOne({
         requestId,
-        action: `Margin & fee diperbarui: margin ${feeMargin.margin === "" ? "-" : `${feeMargin.margin}%`}; fee dinas ${feeMargin.feeDinas === "" ? "-" : feeMargin.feeDinas}; fee sales ${feeMargin.feeSales === "" ? "-" : feeMargin.feeSales}`,
+        action: `Margin & fee diperbarui untuk ${changed.length} barang`,
         at: now,
         by: auth.session.fullName,
       });
-      return NextResponse.json({ data: { feeMargin } });
+      return NextResponse.json({ data: { items: changed } });
     }
 
     if (parsed.value.kind === "offers") {

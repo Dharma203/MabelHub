@@ -44,7 +44,7 @@ export default function InboxPage() {
       >
         <TaskTable
           tasks={rows}
-          cols={["request", "assigned", "requestor", "customer", "category", "items", "deadline", "sla", "status"]}
+          cols={["request", "assigned", "requestor", "customer", "category", "items", "deadline", "sla", "status", "approval"]}
           onRowClick={openTask}
           empty="Inbox kosong. Tidak ada task baru."
         />

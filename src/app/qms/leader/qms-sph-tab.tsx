@@ -16,6 +16,7 @@ import {
   type QuotationGroup,
   type QuotationItem,
   type QuotationLine,
+  sellingPrice,
 } from "@/lib/quotation";
 import type { LetterLine } from "@/lib/quotation-pdf";
 import { defaultTerms } from "@/lib/sales-proposal";
@@ -44,6 +45,12 @@ type Columns = 1 | 2 | 3;
 /** `issued` false = pratinjau: nomor surat belum diterbitkan dan email belum dikirim. */
 type Letter = { url: string; blob: Blob; fileName: string; number: string; signed: boolean; issued: boolean };
 type Issued = { key: string; number: string; issuedAt: string };
+
+const altPrice = (item: { kategori?: string }, alt: { qty?: number | string; realisasiPengajuan?: number | string }) => {
+  const qty = Number(alt.realisasiPengajuan) || Number(alt.qty) || 0;
+  const { price } = sellingPrice({ ...alt, kategori: item.kategori }, qty);
+  return price > 0 ? formatRupiah(price) : "-";
+};
 
 const lineQtyLabel = (qty: unknown, realisasi: unknown) => String(realisasi === "" || realisasi == null ? (qty ?? "-") : realisasi) || "-";
 
@@ -374,7 +381,7 @@ export function SphTab({ request, notify, onTermsSaved, onAltShown }: { request:
             <div className="table-wrap" tabIndex={0}>
               <table className="stack">
                 <thead>
-                  <tr>{["No.", "Merek", "Barang Utama", "Qty", "Harga Penawaran", "Vendor", "Tampilkan di SPH"].map((h) => <th key={h}>{h}</th>)}</tr>
+                  <tr>{["No.", "Merek", "Barang Utama", "Qty", "Harga Jual Satuan", "Vendor", "Tampilkan di SPH"].map((h) => <th key={h}>{h}</th>)}</tr>
                 </thead>
                 <tbody>
                   {alternatives.map(({ item, alt, index, key }, i) => (
@@ -383,7 +390,7 @@ export function SphTab({ request, notify, onTermsSaved, onAltShown }: { request:
                       <td data-label="Merek" data-primary="">{alt.merek || "-"}</td>
                       <td data-label="Barang Utama">{item.merek || item.subKategori || "-"}</td>
                       <td data-label="Qty">{lineQtyLabel(alt.qty, alt.realisasiPengajuan)}</td>
-                      <td data-label="Harga Penawaran">{alt.hargaPenawaran ? formatRupiah(Number(alt.hargaPenawaran)) : "-"}</td>
+                      <td data-label="Harga Jual Satuan">{altPrice(item, alt)}</td>
                       <td data-label="Vendor">{alt.vendorAdminItem || "-"}</td>
                       <td data-label="Tampilkan di SPH">
                         <input

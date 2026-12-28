@@ -12,7 +12,7 @@ describe('ProductPhotoThumb', () => {
     const img = screen.getByRole('img', { name: 'foto daikin' })
     expect(img).toHaveAttribute('src', thumb)
     expect(img).toHaveAttribute('loading', 'lazy')
-    for (const name of PRODUCT_PHOTO_CLASS.split(' ')) expect(img).toHaveClass(name)
+    for (const name of PRODUCT_PHOTO_CLASS.split(' ')) expect(img.parentElement).toHaveClass(name)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
@@ -30,7 +30,7 @@ describe('ProductPhotoThumb', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Perbesar foto' }))
     expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'foto' })).toHaveAttribute('src', BASE64)
     expect(open).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Tutup' })[0])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     open.mockRestore()
   })
@@ -41,10 +41,26 @@ describe('ProductPhotoThumb', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
-  it('gagal dimuat: mengganti gambar dengan placeholder', () => {
+  it('selama dimuat menampilkan "Memuat Gambar", hilang setelah selesai', () => {
+    render(<ProductPhotoThumb full={PATH} alt="foto" />)
+    expect(screen.getByText('Memuat Gambar')).toBeInTheDocument()
+    fireEvent.load(screen.getByRole('img'))
+    expect(screen.queryByText('Memuat Gambar')).not.toBeInTheDocument()
+  })
+
+  it('popup: "Memuat Gambar" sampai foto penuh selesai, "Gagal memuat gambar" bila gagal', () => {
+    render(<ProductPhotoThumb full={BASE64} thumb={PATH} alt="foto" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Perbesar foto' }))
+    const popup = within(screen.getByRole('dialog'))
+    expect(popup.getByText('Memuat Gambar')).toBeInTheDocument()
+    fireEvent.error(popup.getByRole('img', { name: 'foto' }))
+    expect(popup.getByText('Gagal memuat gambar')).toBeInTheDocument()
+  })
+
+  it('gagal dimuat: mengganti gambar dengan keterangan', () => {
     render(<ProductPhotoThumb full={PATH} alt="foto" />)
     fireEvent.error(screen.getByRole('img'))
-    expect(screen.getByText('Foto tidak dapat dimuat')).toBeInTheDocument()
+    expect(screen.getByText('Gagal memuat gambar')).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 })

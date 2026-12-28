@@ -140,3 +140,18 @@ describe("alternativeLines", () => {
     expect(alternativeLines(items, groupQuotationItems(items)[0]).map((l) => l.name)).toEqual(["Y"]);
   });
 });
+
+describe("harga surat = Total Harga Jual", () => {
+  it("memakai margin, ongkir, dan fee barang, bukan harga vendor", () => {
+    const [group] = groupQuotationItems([{ merek: "X", perusahaanAdminItem: "PT Mabel", statusBarangAdmin: "Done", qty: 2, realisasiPengajuan: 2, hargaPenawaran: 1000, ongkir: 100, marginPct: 10 }]);
+    // biaya 2100; nilai terima 2100 / 0,9; deal = nilai terima / 0,985 (PPh)
+    const total = Math.round(2100 / 0.9 / 0.985);
+    expect(group.lines[0]).toMatchObject({ qty: 2, price: Math.round(total / 2), subtotal: total });
+    expect(group.total).toBe(total);
+  });
+
+  it("tanpa pengaturan margin, harga = harga vendor", () => {
+    const [group] = groupQuotationItems([{ merek: "X", perusahaanAdminItem: "PT Mabel", statusBarangAdmin: "Done", qty: 1, hargaPenawaran: 500 }]);
+    expect(group.lines[0]).toMatchObject({ price: 500, subtotal: 500 });
+  });
+});

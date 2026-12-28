@@ -1295,7 +1295,7 @@ function FragmentRow({
                     Status Usulan (Otomatis)
                   </label>
                   <input
-                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none bg-slate-50 text-slate-600 font-bold cursor-not-allowed text-center md:text-left"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none bg-slate-50 text-slate-600 font-bold cursor-default text-center md:text-left"
                     value={computedStatusUsulan}
                     disabled
                     readOnly

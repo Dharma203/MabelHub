@@ -1886,7 +1886,7 @@ export default function RekapitulasiEProcurementPage() {
                   value={laporStatusReqSales}
                   onChange={(e) => setLaporStatusReqSales(e.target.value)}
                   disabled={!laporSelectedValue}
-                  className="w-full border border-gray-300 rounded-lg px-4 py-3 bg-white outline-blue-500 hover:border-blue-400 transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  className="w-full border border-gray-300 rounded-lg px-4 py-3 bg-white outline-blue-500 hover:border-blue-400 transition-colors disabled:bg-gray-100 disabled:cursor-default"
                 >
                   {!laporSelectedValue && (
                     <option value="">

@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kalkulator keuangan proyek</title>
+<meta name="claude:search" content="Kalkulator kelayakan finansial proyek pengadaan: harga satuan, PPN, PPh, HPP, biaya, fee, laba, dan margin. Isi qty dan HPP satuan tiap barang; harga jual terhitung dari margin, atau margin dari harga. Pilih ongkir dan instalasi include atau tidak; semua komponen terhitung otomatis. Semua angka dapat diedit dan hasil berubah langsung; tersedia simulasi target margin dan skenario harga. Tampilan navy dengan tab. Nama lain: project financial calculator, kalkulator margin tender.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1626);--ink:light-dark(#14233d,#e8edf5);--mut:light-dark(#566176,#a3afc2);--line:light-dark(#d9dde4,#2a3850);--soft:light-dark(#f2f3f5,#142036);--field:light-dark(#fff,#0f1b2f);--fline:light-dark(#8b95a6,#5a6a85);--navy:light-dark(#12284b,#91b4ea);--on:light-dark(#fff,#0c1626);--good:light-dark(#08734a,#4fd39a);--warn:light-dark(#8a5a00,#f2c14e);--bad:light-dark(#b9202b,#ff8a8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+.w{max-width:1200px;margin:auto;padding-inline:max(16px,3vw)}
+h1,h2,h3,p{margin:0}h2{font-size:24px;line-height:1.2;font-weight:600}h3{font-size:17px;font-weight:600}
+.mut{color:var(--mut);font-size:14px}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+input,select,button{font:inherit;color:inherit}
+input:not([type=checkbox]),select{width:100%;height:44px;padding:0 12px;border:1px solid var(--fline);border-radius:6px;background:var(--field)}
+input.num{text-align:right}
+input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:var(--navy)}
+:is(input,select,button):focus-visible{outline:3px solid #5b93e6;outline-offset:1px}
+input.err{border-color:var(--bad);outline-color:var(--bad)}
+button{min-height:44px;padding:0 16px;border:1px solid var(--navy);border-radius:6px;background:none;color:var(--navy);font-weight:600;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.fill{background:var(--navy);color:var(--on)}
+button.x{width:44px;padding:0;border-color:transparent;color:var(--mut);font-size:22px;line-height:1}
+button.x:hover{color:var(--bad)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:640px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack :is(td,th[scope=row]){display:flex;justify-content:space-between;gap:12px;align-items:center;border:0;padding:3px 0;text-align:right}.stack :is(td,th[scope=row])::before{content:attr(data-l);color:var(--mut);font-weight:400;font-size:14px;text-align:left}}
+@media(max-width:900px){.wide thead{display:none}.wide tr{display:grid;padding-block:10px}.wide :is(td,th[scope=row]){display:flex;justify-content:space-between;gap:12px;align-items:center;border:0;padding:3px 0;text-align:right}.wide :is(td,th[scope=row])::before{content:attr(data-l);color:var(--mut);font-weight:400;font-size:14px;text-align:left}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#12284b;color:#fff;padding-block:22px 26px}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.head h1{font-size:clamp(26px,4vw,34px);line-height:1.1;font-weight:600}
+.head div:first-child{flex:1 1 320px}
+.head input{max-width:420px;margin-top:10px;background:#1c3763;border-color:#7089b3;color:#fff}
+.head input::placeholder{color:#b9c7de}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.acts button{border-color:#8fa5c9;color:#fff}.acts .fill{background:#fff;color:#12284b;border-color:#fff}
+#items{margin-top:20px}#addI{color:#fff;border-color:#8fa5c9;margin-top:10px}
+.it{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,76px) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 36px;gap:6px 10px;align-items:start;padding-block:10px;border-bottom:1px solid #42597f}
+.it label,.it .l{display:block;font-size:14px;color:#c6d2e6;margin-bottom:4px}
+.it input{background:#fff;color:#12284b;border-color:#fff;padding-inline:10px}.it input::placeholder{color:#66758f}
+.it input.auto{background:#cfe0f8;border-color:#cfe0f8}.it input.need{box-shadow:0 0 0 3px #f5c84f}
+.it small{display:block;font-size:13px;color:#c6d2e6;margin-top:4px}.it .tt{text-align:right}.it .tt b{display:block;line-height:44px;font-weight:600;white-space:nowrap}
+.it .x{width:36px;margin-top:25px;color:#c6d2e6}.it .x:hover{color:#ffb3b3}
+.it{position:relative}
+@media(max-width:900px){.it{grid-template-columns:minmax(0,90px) repeat(3,minmax(0,1fr))}.it .nm{grid-column:1/-1}.it:has(.x) .nm{padding-right:46px}.it .x{position:absolute;right:0;top:10px}}
+@media(max-width:600px){.it{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.ro span{display:block;font-weight:600;margin-bottom:6px}.ro b{display:block;font-size:24px;line-height:58px;font-weight:600;white-space:nowrap}
+.quick{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1.3fr);gap:12px 20px;align-items:end;margin-top:20px}
+.quick div label{display:block;font-weight:600;margin-bottom:6px}
+.quick input.num{height:58px;font-size:24px;font-weight:600;background:#fff;color:#12284b;border-color:#fff}
+.q2{margin-top:16px;align-items:start}@media(min-width:601px){.q2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.opt>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.opt select{background:#1c3763;color:#fff;border-color:#7089b3}.opt option{background:#fff;color:#12284b}
+.quick .opt input{height:44px;font-size:17px}.quick .opt input:disabled{background:#1c3763;color:#b9c7de;border-color:#42597f;opacity:1}
+.quick .opt input.need{box-shadow:0 0 0 3px #f5c84f}
+.opt>span{display:block;margin-top:7px;font-size:14px;color:#c6d2e6}.opt>span.warn{color:#ffe09a;font-weight:600}
+.quick .chk{min-height:44px;font-size:15px;grid-column:1/3;grid-row:2}
+.mode{grid-column:3;grid-row:2;align-self:start;font-size:14px;color:#c6d2e6;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}.mode button{color:#fff;border-color:#8fa5c9}
+.quick :is(#qJual,#qTgt).auto{background:#cfe0f8;border-color:#cfe0f8}.quick .chk input{accent-color:#8fb8f5}
+@media(max-width:600px){.quick{grid-template-columns:minmax(0,1fr)}.quick .chk,.mode{grid-column:1;grid-row:auto}}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,2fr);gap:20px 40px;margin-top:22px}
+.profit b{display:block;font-size:clamp(24px,3.3vw,38px);line-height:1.1;font-weight:600;overflow-wrap:anywhere}
+.profit>span:first-child,.kpi span{color:#c6d2e6;font-size:14px}
+.profit .st{font-size:14px;display:inline-block;margin-top:10px;padding:6px 12px;border-radius:6px;font-weight:700;background:#48d597;color:#06281a}
+.profit .st.warn{background:#f5c84f;color:#332400}.profit .st.bad{background:#ff8d8d;color:#3b0508}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px;align-content:start}
+.kpi div{border-top:1px solid #42597f;padding-top:8px}.kpi b{display:block;font-size:clamp(17px,2.4vw,22px);font-weight:600}
+.flow{margin-top:22px}.flow>p{font-size:14px;color:#c6d2e6;margin-bottom:8px}
+.bar{display:flex;height:34px;border-radius:4px;overflow:hidden;background:#1c3763}.bar i{display:block;transition:width .2s}
+.key{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:8px;font-size:14px}.key span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:7px;background:var(--c)}
+.note{margin-top:14px;font-size:14px;color:#ffe09a}
+@media(max-width:640px){.main{grid-template-columns:minmax(0,1fr)}.kpi{gap:10px 16px}.acts{flex:1 1 100%}.acts button{flex:1}}
+</style>
+<header class="top"><div class="w">
+  <div class="head">
+    <div><h1>Kalkulator keuangan proyek</h1>
+    <input id="nama" data-k="nama" data-t="txt" aria-label="Nama proyek" placeholder="Nama proyek (opsional)" maxlength="120" autocomplete="off"></div>
+    <div class="acts"><button id="copy" class="fill">Salin ringkasan</button><button id="reset">Reset</button></div>
+  </div>
+  <div id="items"></div>
+  <button id="addI">Tambah barang</button>
+  <div class="quick">
+    <div class="ro"><span>Total HPP</span><b data-o="hppAll"></b></div>
+    <div><label for="qTgt">Margin bersih (%)</label><input id="qTgt" data-k="mar" data-t="pct"></div>
+    <div><label for="qJual">Total harga jual (deal)</label><input id="qJual" data-k="deal" data-t="rp" aria-describedby="qMode"></div>
+    <div class="mode"><span id="qMode"></span><button id="toAuto">Hitung otomatis</button></div>
+    <label class="chk"><input type="checkbox" id="qIncl" data-k="incl">Harga jual sudah termasuk PPN</label>
+  </div>
+  <div class="quick q2">
+    <div class="opt"><label for="qs1">Ongkir</label><div><select id="qs1" data-k="cost.1.inc"><option value="false">Tidak include</option><option value="true">Include di HPP</option></select><input id="qv1" data-k="cost.1.v" data-t="rp" aria-label="Nominal ongkir" aria-describedby="qh1"></div><span id="qh1"></span></div>
+    <div class="opt"><label for="qs2">Instalasi</label><div><select id="qs2" data-k="cost.2.inc"><option value="false">Tidak include</option><option value="true">Include di HPP</option></select><input id="qv2" data-k="cost.2.v" data-t="rp" aria-label="Nominal instalasi" aria-describedby="qh2"></div><span id="qh2"></span></div>
+  </div>
+  <div class="main">
+    <div class="profit"><span>Laba bersih proyek</span><b data-o="net"></b><span class="st" id="st"></span></div>
+    <div class="kpi">
+      <div><span>Net project margin</span><b data-o="nm"></b></div>
+      <div><span>Nilai terima</span><b data-o="nt"></b></div>
+      <div><span>Deal kontrak</span><b data-o="deal"></b></div>
+      <div><span>Total biaya proyek</span><b data-o="cost"></b></div>
+      <div><span>Total fee dan insentif</span><b data-o="fee"></b></div>
+      <div><span>Harga deal minimum untuk target</span><b data-o="minDeal"></b></div>
+    </div>
+  </div>
+  <div class="flow"><p id="flowT"></p><div class="bar" id="bar" aria-hidden="true"></div><div class="key" id="key"></div></div>
+  <p class="note" id="note" role="status"></p>
+</div></header>
+
+<style>
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .w{display:flex;overflow-x:auto;gap:4px}
+nav button{flex:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 14px;min-height:52px;color:var(--mut);font-weight:500}
+nav button[aria-selected=true]{color:var(--navy);border-color:var(--navy);font-weight:700}
+nav button:focus-visible{outline-offset:-4px}
+section{padding-block:28px 56px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 48px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,210px);gap:8px 16px;align-items:center;padding-block:8px;border-bottom:1px solid var(--line)}
+.f>:last-child{text-align:right}.f.t{font-weight:700}
+.grp{margin-top:16px}.sub{margin-top:6px;max-width:68ch}
+.big{background:var(--soft);padding:18px 20px;border-radius:6px;margin-top:20px}.big b{display:block;font-size:clamp(26px,4vw,36px);line-height:1.2;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.f{grid-template-columns:minmax(0,1fr) minmax(0,165px)}nav button{padding:0 11px}}
+</style>
+<nav><div class="w" role="tablist" aria-label="Bagian kalkulator" id="tabs">
+  <button role="tab" id="t-trx" aria-controls="p-trx">Transaksi</button>
+  <button role="tab" id="t-pajak" aria-controls="p-pajak">Pajak &amp; nilai terima</button>
+  <button role="tab" id="t-biaya" aria-controls="p-biaya">Biaya</button>
+  <button role="tab" id="t-fee" aria-controls="p-fee">Fee &amp; insentif</button>
+  <button role="tab" id="t-laba" aria-controls="p-laba">Analisis laba</button>
+  <button role="tab" id="t-sim" aria-controls="p-sim">Simulasi harga</button>
+</div></nav>
+
+<main class="w">
+<section id="p-trx" role="tabpanel" aria-labelledby="t-trx"><div class="two">
+  <div><h2>Data transaksi</h2><div class="grp">
+    <div class="f"><label for="pagu">Kebutuhan dinas / pagu</label><input id="pagu" data-k="pagu" data-t="rp"></div>
+    <div class="f"><label for="sph">Harga SPH</label><input id="sph" data-k="sph" data-t="rp"></div>
+    <div class="f"><label for="klik">Harga klik Inaproc</label><input id="klik" data-k="klik" data-t="rp"></div>
+    <div class="f"><label for="nego">Hasil final / negosiasi</label><input id="nego" data-k="nego" data-t="rp"></div>
+    <div class="f t"><label for="deal">Deal kontrak</label><input id="deal" data-k="deal" data-t="rp"></div>
+  </div><p class="mut sub">Seluruh perhitungan laba memakai deal kontrak. Jika deal diisi di sini, harga satuan dibagi ulang secara proporsional. Kosongkan untuk menghitung otomatis. Harga lain dipakai sebagai pembanding.</p></div>
+  <div><h2>Perbandingan harga</h2><div class="grp">
+    <div class="f"><span>SPH terhadap pagu<br><span class="mut">(SPH − pagu) ÷ pagu</span></span><b data-o="dSph"></b></div>
+    <div class="f"><span>Penurunan SPH ke negosiasi<br><span class="mut">(SPH − negosiasi) ÷ SPH</span></span><b data-o="dNego"></b></div>
+    <div class="f"><span>Deal kontrak terhadap pagu<br><span class="mut">(deal − pagu) ÷ pagu</span></span><b data-o="dDeal"></b></div>
+  </div><div class="big"><span>Posisi nilai kontrak</span><b id="posPagu"></b><span class="mut" id="posNote"></span></div></div>
+</div>
+<div style="margin-top:36px"><h2>Hitungan per satuan barang</h2><p class="mut sub">Biaya proyek dibagi menurut porsi HPP; pajak dan fee dibagi menurut porsi harga jual.</p>
+<table class="stack wide" id="unit"><thead><tr><th>Barang</th><th>Qty</th><th>Harga jual</th><th>Nilai terima</th><th>HPP</th><th>Laba bersih</th><th>Net margin</th></tr></thead><tbody></tbody></table></div>
+<div style="margin-top:36px"><h2>Apakah setiap harga masih layak?</h2><p class="mut sub">Laba dihitung ulang seandainya harga tersebut menjadi deal, dengan pajak, biaya, dan aturan fee yang sama.</p>
+<table class="stack" id="layak"><thead><tr><th>Harga</th><th>Nilai</th><th>Laba bersih</th><th>Net margin</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="p-pajak" role="tabpanel" aria-labelledby="t-pajak" hidden><div class="two">
+  <div><h2>Pengaturan pajak</h2><div class="grp">
+    <div class="f"><label for="ppn">PPN (%)</label><input id="ppn" data-k="ppn" data-t="pct"></div>
+    <div class="f"><label for="pph">PPh (%)</label><input id="pph" data-k="pph" data-t="pct"></div>
+    <label class="chk"><input type="checkbox" id="incl" data-k="incl">Deal kontrak sudah termasuk PPN</label>
+    <label class="chk"><input type="checkbox" id="pphDpp" data-k="pphDpp">Perhitungan PPh diterapkan pada DPP</label>
+    <p class="mut">Jika tidak dicentang, PPh dihitung dari total tagihan termasuk PPN.</p>
+  </div>
+  <h2 style="margin-top:30px">Dasar nilai terima</h2><div class="grp">
+    <div class="f"><label for="ntb">Hitung nilai terima dari</label><select id="ntb" data-k="ntb"><option value="dpp">DPP</option><option value="deal">Deal kontrak</option><option value="gross">Total tagihan</option></select></div>
+    <label class="chk"><input type="checkbox" id="cut" data-k="cut">Kurangkan PPh dari nilai terima</label>
+    <p class="warn" id="ntWarn"></p>
+  </div></div>
+  <div><h2>Rincian pajak</h2><div class="grp">
+    <div class="f"><span>Deal kontrak</span><span data-o="deal"></span></div>
+    <div class="f"><span>DPP<br><span class="mut" id="fDpp"></span></span><span data-o="dpp"></span></div>
+    <div class="f"><span>PPN<br><span class="mut" id="fPpn"></span></span><span data-o="ppn"></span></div>
+    <div class="f"><span>Total tagihan<br><span class="mut">DPP + PPN</span></span><span data-o="gross"></span></div>
+    <div class="f"><span>PPh<br><span class="mut" id="fPph"></span></span><span data-o="pph"></span></div>
+    <div class="f"><span>Nilai setelah pajak<br><span class="mut">DPP − PPh</span></span><span data-o="after"></span></div>
+  </div><div class="big"><span>Nilai terima</span><b data-o="nt"></b><span class="mut" id="fNt"></span></div></div>
+</div></section>
+
+<style>
+.row{display:grid;gap:8px 14px;align-items:center;padding-block:12px;border-bottom:1px solid var(--line)}
+.c{grid-template-columns:minmax(0,1.3fr) minmax(0,190px) minmax(0,1.5fr) 44px}
+.c small{display:block;font-size:14px}.c .chk{line-height:1.3}
+.e{grid-template-columns:minmax(0,1.4fr) minmax(0,100px) minmax(0,180px) minmax(0,1.1fr) 44px;align-items:start}
+.e label{display:block;font-size:14px;color:var(--mut)}.e .x{margin-top:21px}.e .mb{margin-top:8px}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px 28px;background:var(--soft);border-radius:6px;padding:18px 20px;margin-top:24px}.tot b{display:block;font-size:21px;font-weight:600}
+.bh{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:end}.bh>div{flex:1 1 300px}
+@media(max-width:820px){.c{grid-template-columns:minmax(0,1fr) minmax(0,165px) 44px}.c .inc{grid-column:1/-1;grid-row:2}.e{grid-template-columns:minmax(0,92px) minmax(0,1fr) 44px}.e>:nth-child(1){grid-column:1/3}.e .x{grid-column:3;grid-row:1}.e .bs{grid-column:1/3}}
+</style>
+<section id="p-biaya" role="tabpanel" aria-labelledby="t-biaya" hidden>
+  <div class="bh"><div><h2>Biaya proyek</h2><p class="mut sub">Centang hanya jika nominalnya sudah tercatat di HPP atau baris biaya lain. Ongkir atau instalasi yang dibundel ke harga kontrak tetap pengeluaran Anda, jadi biarkan tidak dicentang bila belum ada di HPP.</p></div><button class="fill" id="addC">Tambah biaya</button></div>
+  <div id="costs" class="grp"></div>
+  <div class="tot"><div>Total HPP<b data-o="hpp"></b></div><div>Total biaya tambahan<b data-o="extra"></b></div><div>Total biaya proyek<b data-o="cost"></b></div><div>Dikecualikan<b data-o="excl"></b></div></div>
+  <div class="two" style="margin-top:28px"><div><h3>Biaya yang dihitung</h3><div id="lin"></div></div><div><h3>Biaya yang dikecualikan</h3><div id="lout"></div></div></div>
+</section>
+
+<section id="p-fee" role="tabpanel" aria-labelledby="t-fee" hidden>
+  <div class="bh"><div><h2>Fee dan insentif</h2><p class="mut sub">Ubah persentase atau nominal. Kolom yang terakhir Anda isi menjadi acuan dan tidak akan ditimpa; kolom satunya mengikuti.</p></div><button class="fill" id="addF">Tambah fee/insentif</button></div>
+  <div class="f" style="max-width:520px;margin-top:12px"><label for="allb">Terapkan satu dasar ke semua komponen</label><select id="allb"><option value="">Pilih dasar</option><option value="nt">Nilai terima</option><option value="deal">Deal kontrak</option><option value="dpp">DPP</option></select></div>
+  <div id="fees"></div>
+  <div class="tot"><div>Total fee dan insentif<b data-o="fee"></b></div><div>Terhadap nilai terima<b data-o="feeP"></b></div><div>Sisa laba setelah fee<b data-o="net"></b></div></div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;margin-top:14px}
+th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:right;font-weight:400}
+th:first-child,td:first-child{text-align:left;padding-left:0}thead th{font-size:14px;color:var(--mut);font-weight:600}
+.led tr.s :is(th,td){font-weight:700;border-bottom:2px solid var(--navy)}.led th{font-weight:400}.led small{color:var(--mut);font-size:14px;display:block;font-weight:400}
+.led td{white-space:nowrap}
+</style>
+<section id="p-laba" role="tabpanel" aria-labelledby="t-laba" hidden><div class="two">
+  <div><h2>Dari nilai kontrak ke laba akhir</h2><table class="led"><tbody id="led"></tbody></table></div>
+  <div><h2>Rasio keuntungan</h2><div class="grp">
+    <div class="f"><span>Gross margin<br><span class="mut">Laba sebelum fee ÷ nilai terima</span></span><b data-o="gm"></b></div>
+    <div class="f"><span>Net project margin<br><span class="mut">Laba setelah fee ÷ nilai terima</span></span><b data-o="nm"></b></div>
+    <div class="f"><span>Markup terhadap total biaya<br><span class="mut">Laba setelah fee ÷ total biaya proyek</span></span><b data-o="mk"></b></div>
+    <div class="f"><span>Margin terhadap deal kontrak<br><span class="mut">Laba setelah fee ÷ deal kontrak</span></span><b data-o="dm"></b></div>
+  </div><p class="mut sub">Pembagi nol ditampilkan sebagai 0%.</p>
+  <div class="big"><span>Total pengeluaran proyek</span><b data-o="out"></b><span class="mut">Biaya proyek + fee dan insentif</span></div>
+  <p class="mut sub" style="margin-top:20px">Hijau: net margin mencapai target. Kuning: masih untung atau impas, tetapi di bawah target. Merah: rugi.</p></div>
+</div></section>
+
+<style>.sc{display:flex;align-items:center;gap:8px}.sc input:not([type=checkbox]){width:76px}</style>
+<section id="p-sim" role="tabpanel" aria-labelledby="t-sim" hidden><div class="two">
+  <div><h2>Target margin</h2><div class="grp">
+    <div class="f t"><label for="tgt">Target net project margin (%)</label><input id="tgt" data-k="tgt" data-t="pct"></div>
+    <div class="f"><span>Total HPP barang</span><span data-o="hppAll"></span></div>
+    <div class="f"><span>Total biaya proyek</span><span data-o="cost"></span></div>
+    <div class="f"><span>Fee dan insentif saat ini</span><span data-o="fee"></span></div>
+    <div class="f"><label for="sPpn">PPN (%)</label><input id="sPpn" data-k="ppn" data-t="pct"></div>
+    <div class="f"><label for="sPph">PPh (%)</label><input id="sPph" data-k="pph" data-t="pct"></div>
+  </div><p class="mut sub">Pajak di sini terhubung dengan tab lain. HPP mengikuti daftar barang di atas; biaya dan fee diedit di tab masing-masing.</p></div>
+  <div><h2>Harga jual minimum</h2><div class="big" style="margin-top:16px"><span>Deal kontrak yang diperlukan (<span id="mIncl"></span>)</span><b data-o="minDeal"></b><span id="mVerd"></span></div><div class="grp">
+    <div class="f"><span>Harga jual minimum sebelum PPN</span><span data-o="mDpp"></span></div>
+    <div class="f"><span>Estimasi nilai terima</span><span data-o="mNt"></span></div>
+    <div class="f"><span>Estimasi fee dan insentif</span><span data-o="mFee"></span></div>
+    <div class="f"><span>Estimasi laba</span><span data-o="mNet"></span></div>
+    <div class="f t"><span>Selisih deal saat ini − minimum</span><span data-o="mGap"></span></div>
+  </div><button id="useMin" style="margin-top:16px">Pakai sebagai harga jual</button></div>
+</div>
+<div style="margin-top:36px"><h2>Jika harga deal berubah</h2><p class="mut sub">Biaya tetap. Fee beracuan persentase ikut berubah; fee beracuan nominal tetap.</p>
+<table class="stack wide" id="scen"><thead><tr><th>Skenario</th><th>Deal kontrak</th><th>Nilai terima</th><th>Laba bersih</th><th>Selisih laba</th><th>Net margin</th></tr></thead><tbody></tbody></table></div>
+</section>
+</main>
+
+<style>
+#toast{position:fixed;left:16px;right:16px;bottom:16px;margin:auto;max-width:520px;background:#12284b;color:#fff;border:1px solid #7089b3;border-radius:6px;padding:6px 8px 6px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;z-index:9}
+#toast button{flex:none;color:#fff;border-color:#8fa5c9}
+#man{max-width:560px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:20px}#man textarea{width:100%;height:50vh;font:14px/1.5 ui-monospace,monospace;margin-block:12px;background:var(--field);color:inherit;border:1px solid var(--fline)}
+</style>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button id="undo">Urungkan</button></div>
+<dialog id="man"><h3>Salin ringkasan secara manual</h3><textarea id="mant" readonly aria-label="Ringkasan"></textarea><button id="manx">Tutup</button></dialog>
+
+<script>
+/*CALC*/
+const DEF=()=>({v2:true,items:[{n:'',q:1,h:0,j:9.8e7,auto:true}],dt:null,nama:'',pagu:1e8,sph:1.2e8,klik:1.2e8,nego:9.8e7,deal:9.8e7,ppn:11,pph:1.5,incl:true,pphDpp:true,ntb:'dpp',cut:true,tgt:15,tab:'trx',
+  cost:['HPP Produk / Barang','Ongkos Kirim','Instalasi','Akomodasi / Penginapan','Konsumsi','Tenaga Kerja / Teknisi','Transportasi Tim / Lokal','Sewa Alat / Perangkat','Perizinan / Administrasi','Biaya Lain-lain'].map(n=>({n,v:0,inc:false})),
+  // m = kolom acuan: 'p' persentase, 'v' nominal
+  fee:[['Fee Dinas',10],['Insentif Sales',1],['Insentif Leader Sales',.25]].map(([n,p])=>({n,p,v:0,m:'p',b:'nt',mb:0})),
+  sc:[{d:-1,p:5},{d:-1,p:10},{d:1,p:5},{d:1,p:10}]});
+const div=(a,b)=>b?a/b:0;
+function calc(s,deal=s.deal){
+  const t=s.ppn/100,dpp=s.incl?deal/(1+t):deal,ppn=s.incl?deal-dpp:dpp*t,gross=dpp+ppn;
+  const pph=(s.pphDpp?dpp:gross)*s.pph/100,nt={dpp,deal,gross}[s.ntb]-(s.cut?pph:0);
+  const hpp=s.cost[0].inc?0:s.cost[0].v,extra=s.cost.slice(1).reduce((a,c)=>a+(c.inc?0:c.v),0),cost=hpp+extra;
+  const excl=s.cost.reduce((a,c)=>a+(c.inc?c.v:0),0);
+  const fees=s.fee.map(f=>{const base={nt,deal,dpp,man:f.mb}[f.b];return{base,v:f.m=='p'?base*f.p/100:f.v,p:f.m=='p'?f.p:div(f.v,base)*100}});
+  const fee=fees.reduce((a,f)=>a+f.v,0),gp=nt-cost,net=gp-fee;
+  return{deal,dpp,ppn,gross,pph,after:dpp-pph,nt,hpp,extra,cost,excl,fees,fee,feeP:div(fee,nt)*100,out:cost+fee,gp,net,gm:div(gp,nt)*100,nm:div(net,nt)*100,mk:div(net,cost)*100,dm:div(net,deal)*100};
+}
+// Nilai terima dan basis fee linear terhadap deal, jadi harga minimum punya solusi langsung.
+function minDeal(s){
+  const u=calc(s,1),k={nt:u.nt,deal:1,dpp:u.dpp};let fix=u.cost,den=u.nt*(1-s.tgt/100);
+  for(const f of s.fee)if(f.m=='v')fix+=f.v;else if(f.b=='man')fix+=f.mb*f.p/100;else den-=f.p/100*k[f.b];
+  return den>1e-9?fix/den:null;
+}
+// Harga satuan: auto = HPP satuan x faktor yang sama, supaya target margin tercapai. dt = total deal yang diketik manual.
+function resolve(s){
+  s.cost[0].v=s.items.reduce((a,x)=>a+x.q*x.h,0);
+  const m=minDeal(s),F=m&&s.cost[0].v?m/s.cost[0].v:null;
+  let u=s.items.map(x=>x.auto&&F&&x.h?Math.ceil(x.h*F-1e-6):x.j);
+  const t=u.reduce((a,p,i)=>a+p*s.items[i].q,0),q=s.items.reduce((a,x)=>a+x.q,0);
+  if(s.dt!=null)u=u.map(p=>t?p*s.dt/t:div(s.dt,q));
+  s.deal=s.dt!=null?s.dt:t;
+  return{m,F,u,auto:s.dt==null&&s.items.every(x=>x.auto)};
+}
+/*END*/
+{
+const $=i=>document.getElementById(i),all=q=>document.querySelectorAll(q);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const nf=(v,a,b)=>new Intl.NumberFormat('id-ID',{minimumFractionDigits:a,maximumFractionDigits:b}).format(v);
+const r2=v=>Math.round((v+Number.EPSILON)*100)/100||0;
+const num=v=>{v=r2(v);return nf(v,Number.isInteger(v)?0:2,2)};
+const rp=v=>{v=r2(v);return(v<0?'−':'')+'Rp'+num(Math.abs(v))};
+const sgn=v=>(r2(v)>0?'+':'')+rp(v);
+const pc=v=>{v=r2(v);return(v<0?'−':'')+nf(Math.abs(v),2,2)+'%'};
+const spc=v=>(r2(v)>0?'+':'')+pc(v);
+const pin=v=>nf(v,0,4).replace(/\./g,'');
+const TABS=['trx','pajak','biaya','fee','laba','sim'],KEY='kalkulator-proyek-v1';
+let S=DEF(),Z=resolve(S),prev=null,timer;
+
+const kurang=()=>[[1,'ongkir'],[2,'instalasi']].filter(([i])=>!S.cost[i].inc&&!S.cost[i].v).map(x=>x[1]);
+const nmI=i=>S.items[i].n||'Barang '+(i+1);
+const kosong=()=>S.items.flatMap((x,i)=>x.q&&x.h?[]:[nmI(i)]);
+const lvl=r=>r2(r.net)<0?'bad':r2(r.nm)>=r2(S.tgt)&&r.nt>0?'good':'warn';
+const word={good:'Margin sehat',warn:'Perlu diperhatikan',bad:'Rugi'},word2={good:'Layak',warn:'Di bawah target',bad:'Rugi'};
+
+function toast(m,undo){$('tmsg').textContent=m;$('undo').hidden=!undo;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,undo?9000:3500)}
+function keep(){prev=JSON.stringify(S)}
+
+function rows(){
+  $('items').innerHTML=S.items.map((x,i)=>`<div class="it"><div class="nm"><label for="in${i}">Nama barang</label><input id="in${i}" data-k="items.${i}.n" data-t="txt" maxlength="100" placeholder="Barang ${i+1}" autocomplete="off"></div><div><label for="iq${i}">Qty</label><input id="iq${i}" data-k="items.${i}.q" data-t="rp"></div><div><label for="ih${i}">HPP satuan</label><input id="ih${i}" data-k="items.${i}.h" data-t="rp"></div><div><label for="ij${i}">Harga jual satuan</label><input id="ij${i}" data-k="items.${i}.j" data-t="rp"><small id="im${i}"></small></div><div class="tt"><span class="l">Jumlah</span><b id="it${i}"></b><small id="iz${i}"></small></div>${S.items.length>1?`<button class="x" data-di="${i}" aria-label="Hapus barang">×</button>`:''}</div>`).join('');
+  $('costs').innerHTML=S.cost.map((c,i)=>`<div class="row c"><input id="cn${i}" data-k="cost.${i}.n" data-t="txt" aria-label="Nama biaya" maxlength="80"${i<3?' readonly':''}><input id="cv${i}" data-k="cost.${i}.v" data-t="rp" aria-label="Nominal biaya"${i?'':' readonly'}><div class="inc"><label class="chk"><input type="checkbox" id="ci${i}" data-k="cost.${i}.inc"><span>Sudah termasuk dalam HPP / paket biaya lain<small id="cs${i}"></small></span></label></div>${i>2?`<button class="x" data-dc="${i}" aria-label="Hapus biaya">×</button>`:'<span></span>'}</div>`).join('');
+  $('fees').innerHTML=S.fee.map((f,i)=>`<div class="row e"><div><label for="fn${i}">Komponen</label><input id="fn${i}" data-k="fee.${i}.n" data-t="txt" maxlength="80"></div><div><label for="fp${i}">Persen (%)</label><input id="fp${i}" data-k="fee.${i}.p" data-t="pct"></div><div><label for="fv${i}">Nominal (Rp)</label><input id="fv${i}" data-k="fee.${i}.v" data-t="rp"></div><div class="bs"><label for="fb${i}">Dasar perhitungan</label><select id="fb${i}" data-k="fee.${i}.b"><option value="nt">Nilai terima</option><option value="deal">Deal kontrak</option><option value="dpp">DPP</option><option value="man">Nominal manual</option></select><input class="mb" id="fm${i}" data-k="fee.${i}.mb" data-t="rp" aria-label="Basis nominal manual"><span class="mut" id="fs${i}"></span></div><button class="x" data-df="${i}" aria-label="Hapus komponen">×</button></div>`).join('')||'<p class="mut" style="padding-block:20px">Belum ada komponen fee atau insentif.</p>';
+  $('scen').tBodies[0].innerHTML=S.sc.map((c,i)=>`<tr><th scope="row"><span class="sc">${c.d<0?'Turun':'Naik'} <input id="sc${i}" data-k="sc.${i}.p" data-t="pct" aria-label="Persentase ${c.d<0?'turun':'naik'}"> %</span></th><td></td><td></td><td></td><td></td><td></td></tr>`).join('');
+  all('input[data-t=rp],input[data-t=pct]').forEach(e=>{e.classList.add('num');e.inputMode='decimal';e.autocomplete='off'});
+  all('.stack').forEach(t=>{const h=[...t.tHead.rows[0].cells].map(c=>c.textContent);for(const r of t.tBodies[0].rows)[...r.cells].forEach((c,i)=>c.dataset.l=h[i])});
+}
+
+function perUnit(i,r){const x=S.items[i],j=Z.u[i],nt=div(r.nt,S.deal)*j,n=nt-(S.cost[0].inc?0:x.h)-r.extra*div(x.h,S.cost[0].v)-r.fee*div(j,S.deal);return{nt,n,m:div(n,nt)*100}}
+function val(k,r){
+  const p=k.split('.');
+  if(p[0]=='fee'&&(p[2]=='p'||p[2]=='v'))return r.fees[p[1]][p[2]];
+  if(k=='mar')return Z.auto?S.tgt:r2(r.nm);
+  if(p[0]=='items'&&p[2]=='j')return Z.u[p[1]];
+  return p.reduce((o,x)=>o[x],S);
+}
+
+function refresh(){
+  Z=resolve(S);const am=Z.F;
+  const r=calc(S),m=minDeal(S),mr=m==null?null:calc(S,m),act=document.activeElement;
+  all('[data-k]').forEach(e=>{const v=val(e.dataset.k,r);
+    if(e.type=='checkbox')e.checked=v;else if(e.tagName=='SELECT')e.value=v;
+    else if(e!==act)e.value=e.dataset.t=='txt'?v:e.dataset.t=='rp'?num(v):pin(v)});
+  const o={};for(const k of['deal','dpp','ppn','gross','pph','after','nt','hpp','extra','cost','excl','fee','out','net'])o[k]=rp(r[k]);
+  for(const k of['feeP','gm','nm','mk','dm'])o[k]=pc(r[k]);
+  Object.assign(o,{hppAll:rp(S.cost[0].v),dSph:spc(div(S.sph-S.pagu,S.pagu)*100),dNego:pc(div(S.sph-S.nego,S.sph)*100),dDeal:spc(div(S.deal-S.pagu,S.pagu)*100),
+    minDeal:mr?rp(m):'Tidak tercapai',mDpp:mr?rp(mr.dpp):'–',mNt:mr?rp(mr.nt):'–',mFee:mr?rp(mr.fee):'–',mNet:mr?rp(mr.net):'–',mGap:mr?sgn(S.deal-m):'–'});
+  all('[data-o]').forEach(e=>e.textContent=o[e.dataset.o]);
+  const L=lvl(r);
+  all('main [data-o=net],main [data-o=nm],main [data-o=mk],main [data-o=dm]').forEach(e=>e.className=L);
+  all('main [data-o=gm]').forEach(e=>e.className=r2(r.gp)<0?'bad':'');
+  const miss=kurang(),noH=kosong(),part=L!='bad'&&(miss.length||noH.length);
+  $('st').textContent=part?'Sementara, data belum lengkap':word[L]+(L=='bad'?'':', target '+pc(S.tgt));$('st').className='st '+(part?'warn':L);
+  for(const i of[1,2]){const c=S.cost[i],w=!c.inc&&!c.v,e=$('qv'+i),h=$('qh'+i);e.disabled=c.inc;e.classList.toggle('need',w);e.setAttribute('aria-invalid',w);h.className=w?'warn':'';h.textContent=c.inc?'Tidak dihitung lagi, sudah ada di HPP':w?'Wajib diisi nominalnya':'Ditambahkan ke biaya proyek'}
+  $('qJual').classList.toggle('auto',Z.auto&&!!am);$('qTgt').classList.toggle('auto',!Z.auto);$('toAuto').hidden=Z.auto;
+  $('qMode').textContent=(S.dt!=null?`Total diisi manual, margin dan harga satuan menyesuaikan. Target ${pin(S.tgt)}%.`:!Z.auto?`Harga diisi manual, margin menyesuaikan. Target ${pin(S.tgt)}%.`:am?`Otomatis dari margin ${pin(S.tgt)}%.`:Z.m==null?'Target margin tidak bisa dicapai dengan fee ini, jadi harga terakhir dipakai.':'Terhitung otomatis setelah HPP diisi.')+(S.deal>S.pagu&&S.pagu?` Di atas pagu ${rp(S.pagu)}.`:'');
+  S.items.forEach((x,i)=>{const au=x.auto&&S.dt==null&&am&&x.h;$('ij'+i).classList.toggle('auto',!!au);$('im'+i).textContent=(S.dt!=null?'Dari total deal':au?'Otomatis':x.auto?'Menunggu HPP':'Manual')+(x.h&&Z.u[i]?', margin '+pc(perUnit(i,r).m):'');
+    $('iq'+i).classList.toggle('need',!x.q);$('ih'+i).classList.toggle('need',!x.h);$('it'+i).textContent=rp(Z.u[i]*x.q);$('iz'+i).textContent='HPP '+rp(x.h*x.q)});
+  $('unit').tBodies[0].innerHTML=S.items.map((x,i)=>{const j=Z.u[i],{nt,n,m}=perUnit(i,r),l=lvl({net:n,nm:m,nt});return['Barang','Qty','Harga jual','Nilai terima','HPP','Laba bersih','Net margin'].map((t,k)=>{const v=[esc(nmI(i)),num(x.q),rp(j),rp(nt),rp(x.h),rp(n),pc(m)][k];return k?`<td data-l="${t}"${k>4?` class="${l}"`:''}>${v}</td>`:`<th scope="row" data-l="${t}">${v}</th>`}).join('')}).map(t=>`<tr>${t}</tr>`).join('');
+  // aliran nilai
+  const seg=[['Pajak / potongan',r.gross-r.nt,'#8799b8'],['Biaya proyek',r.cost,'#d5deec'],['Fee dan insentif',r.fee,'#6aa6ec'],['Laba',Math.max(0,r.net),'#48d597']],sum=seg.reduce((a,x)=>a+Math.max(0,x[1]),0);
+  $('flowT').textContent='Pembagian total tagihan '+rp(r.gross)+(r2(r.net)<0?', pengeluaran melebihi nilai terima':'');
+  $('bar').innerHTML=seg.map(x=>`<i style="width:${div(Math.max(0,x[1]),sum)*100}%;background:${x[2]}"></i>`).join('');
+  $('key').innerHTML=seg.map((x,i)=>i==3&&r2(r.net)<0?`<span style="--c:#ff8d8d">Rugi ${rp(-r.net)}</span>`:`<span style="--c:${x[2]}">${x[0]} ${rp(x[1])}</span>`).join('');
+  const n=[];
+  if(noH.length)n.push(`Qty atau HPP satuan belum diisi: ${noH.join(', ')}.`);
+  if(miss.length)n.push(`Nominal ${miss.join(' dan ')} belum diisi, jadi ${Z.auto&&am?'harga jual otomatis masih terlalu rendah':'laba masih terlalu besar'}. Isi nominalnya, atau pilih “Include di HPP” jika sudah termasuk atau memang tidak ada.`);
+  if(S.cost[0].inc&&S.cost[0].v)n.push('HPP sedang dikecualikan dari total biaya.');
+  $('note').textContent=n.join(' ');$('note').hidden=!n.length;
+  // transaksi
+  const d=S.deal-S.pagu;$('posPagu').textContent=d>0?'Di atas pagu':d<0?'Di bawah pagu':'Sama dengan pagu';$('posPagu').className=d>0?'bad':'good';
+  $('posNote').textContent='Selisih '+rp(Math.abs(d))+'.'+(S.incl?'':' Total tagihan termasuk PPN '+rp(r.gross)+(r.gross>S.pagu?' di atas pagu.':' tidak melebihi pagu.'));
+  $('layak').tBodies[0].innerHTML=[['Harga SPH',S.sph],['Harga klik Inaproc',S.klik],['Hasil negosiasi',S.nego],['Deal kontrak',S.deal]].map(([a,v])=>{const q=calc(S,v),l=lvl(q);return`<tr><th scope="row" data-l="Harga">${a}</th><td data-l="Nilai">${rp(v)}</td><td data-l="Laba bersih">${rp(q.net)}</td><td data-l="Net margin">${pc(q.nm)}</td><td data-l="Status"><b class="${l}">${word2[l]}</b>${v>S.pagu?', di atas pagu':''}</td></tr>`}).join('');
+  // pajak
+  const a=pin(S.ppn)+'%',b=pin(S.pph)+'%';
+  $('fDpp').textContent=S.incl?`Deal ÷ (1 + ${a})`:'Sama dengan deal';$('fPpn').textContent=S.incl?'Deal − DPP':'DPP × '+a;$('fPph').textContent=(S.pphDpp?'DPP':'Total tagihan')+' × '+b;
+  const bn={dpp:'DPP',deal:'Deal kontrak',gross:'Total tagihan'}[S.ntb];
+  $('fNt').textContent=bn+(S.cut?(S.ntb=='dpp'&&S.pphDpp?` × (1 − ${b})`:' − PPh'):', tanpa potongan PPh');
+  $('ntWarn').textContent=S.ntb=='gross'||(S.ntb=='deal'&&S.incl)?'Dasar ini memasukkan PPN ke nilai terima. PPN bukan pendapatan perusahaan, jadi laba akan tampak lebih besar.':'';
+  // biaya & fee
+  S.cost.forEach((c,i)=>{const e=$('cs'+i);e.textContent=c.inc?'Tidak dihitung ulang (sudah termasuk)':!i?'Otomatis dari daftar barang':(i==1||i==2)&&!c.v?'Tidak include, wajib diisi nominalnya':'Dihitung ke total biaya';e.className=c.inc||((i==1||i==2)&&!c.v)?'warn':'mut'});
+  const li=(x,z)=>x.map(c=>`<div class="f"><span>${esc(c.n||'Tanpa nama')}</span><span>${rp(c.v)}</span></div>`).join('')||`<p class="mut sub">${z}</p>`;
+  $('lin').innerHTML=li(S.cost.filter(c=>!c.inc&&c.v),'Belum ada nominal biaya yang dihitung.');$('lout').innerHTML=li(S.cost.filter(c=>c.inc),'Tidak ada biaya yang dikecualikan.');
+  S.fee.forEach((f,i)=>{$('fm'+i).hidden=f.b!='man';$('fs'+i).textContent=`Acuan: ${f.m=='p'?'persentase':'nominal'}. Basis ${rp(r.fees[i].base)}`});
+  // rincian
+  const ln=(t,v,s,c='')=>`<tr class="${s?'s':''}"><th scope="row">${t}</th><td class="${c}">${v}</td></tr>`,mn=v=>r2(v)?'−'+rp(v):rp(0);
+  let g=ln('Deal kontrak',rp(r.deal),1);
+  if(!S.incl&&S.ntb=='gross')g+=ln('Ditambah PPN',rp(r.ppn));
+  if(S.incl&&S.ntb=='dpp')g+=ln('PPN',mn(r.ppn))+ln('DPP',rp(r.dpp));
+  if(S.cut)g+=ln('PPh',mn(r.pph));
+  g+=ln('Nilai terima',rp(r.nt),1)+S.cost.filter(c=>c.v).map(c=>c.inc?ln(esc(c.n)+'<small>Sudah termasuk, tidak dihitung ulang</small>',`<span class="mut">${rp(c.v)}</span>`):ln(esc(c.n),mn(c.v))).join('');
+  g+=ln('Total biaya proyek',mn(r.cost))+ln('Laba kotor (sebelum fee)',rp(r.gp),1,r2(r.gp)<0?'bad':'')+S.fee.map((f,i)=>ln(esc(f.n||'Tanpa nama')+`<small>${pc(r.fees[i].p)} dari ${{nt:'nilai terima',deal:'deal kontrak',dpp:'DPP',man:'basis manual'}[f.b]}</small>`,mn(r.fees[i].v))).join('');
+  g+=ln('Total fee dan insentif',mn(r.fee))+ln('Laba setelah fee dan insentif',rp(r.net),1,L);$('led').innerHTML=g;
+  // simulasi
+  $('mIncl').textContent=S.incl?'termasuk PPN':'belum termasuk PPN';
+  let v,c='mut';if(!mr){v='Target ini tidak bisa dicapai pada harga berapa pun: persentase fee dan target margin menghabiskan seluruh nilai terima.';c='bad'}
+  else if(!m)v='Belum ada biaya atau fee nominal, jadi target selalu tercapai.';
+  else{const ok=S.deal>=m-.005;v=(ok?'Deal saat ini sudah memenuhi target.':'Deal saat ini belum memenuhi target.')+(m>S.pagu?' Harga minimum di atas pagu.':'');c=ok&&m<=S.pagu?'good':'bad'}
+  $('mVerd').textContent=v;$('mVerd').className=c;$('useMin').disabled=!m;
+  [...$('scen').tBodies[0].rows].forEach((w,i)=>{const x=S.sc[i],q=calc(S,S.deal*(1+x.d*x.p/100)),l=lvl(q);[rp(q.deal),rp(q.nt),rp(q.net),sgn(q.net-r.net),pc(q.nm)].forEach((t,j)=>w.cells[j+1].textContent=t);w.cells[3].className=w.cells[5].className=l});
+  for(const t of TABS){const y=t==S.tab,e=$('t-'+t);$('p-'+t).hidden=!y;e.setAttribute('aria-selected',y);e.tabIndex=y?0:-1}
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
+  self.claude?.hot?.snapshot?.(()=>S);
+}
+
+function autoAll(){S.dt=null;S.items.forEach(x=>x.auto=true)}
+function put(k,v){const p=k.split('.'),l=p.pop();const o=p.reduce((a,x)=>a[x],S);o[l]=v;if(p[0]=='fee'&&(l=='p'||l=='v'))o.m=l}
+function read(e,ev){
+  let t=e.value,k=e.dataset.k,money=e.dataset.t=='rp';const at=e.selectionStart;
+  if(/^\s*[-−]|[-−]\s*(rp)?\s*\d/i.test(t)){e.classList.add('err');setTimeout(()=>e.classList.remove('err'),1500);toast('Angka negatif tidak diterima, tanda minus dihapus.')}
+  if(ev.inputType=='insertFromPaste'&&money){const q=t.replace(/[^\d.,]/g,'');if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(q))t=q.replace(/,/g,'').replace('.',',');else if(/^\d+\.\d{1,2}$/.test(q))t=q.replace('.',',')}
+  if(money){
+    const left=t.slice(0,at).replace(/[^\d,]/g,'').length;
+    let[i,...d]=t.replace(/[^\d,]/g,'').split(',');i=i.replace(/^0+(?=\d)/,'').slice(0,15);
+    const cut=t.replace(/[^\d,]/g,'').split(',')[0].length-i.length,dec=d.length?','+d.join('').slice(0,2):'';
+    e.value=i.replace(/\B(?=(\d{3})+$)/g,'.')+dec;
+    let n=Math.max(0,left-cut),j=0;while(n>0&&j<e.value.length)if(e.value[j++]!='.')n--;
+    e.setSelectionRange(j,j);put(k,parseFloat((i||'0')+dec.replace(',','.'))||0);
+    const nol=!i&&!dec,pi=k.split('.');
+    if(k=='deal'){if(nol)autoAll();else S.dt=S.deal}
+    if(pi[0]=='items'&&pi[2]=='j'){const v=S.items[pi[1]].j;if(S.dt!=null){S.items.forEach((x,n)=>{x.j=r2(Z.u[n]);x.auto=false});S.dt=null}const x=S.items[pi[1]];x.auto=nol;x.j=v}
+  }else{
+    const c=t.replace(/[^\d.,]/g,'').replace(/\./g,',').replace(/,(?=.*,)/g,'');if(c!=e.value)e.value=c;
+    let v=parseFloat(c.replace(',','.'))||0;const mx=k=='tgt'||k=='mar'?99:/^(ppn|pph|sc)/.test(k)?100:1e6;
+    if(v>mx){v=mx;e.value=pin(v);toast('Maksimum '+pin(mx)+'%.')}
+    if(k=='mar'){ // margin diketik: harga jual kembali mengikuti margin
+      if(!Z.auto){keep();toast('Harga jual dihitung ulang dari margin.',1)}
+      autoAll();S.tgt=v}else put(k,v);
+  }
+}
+function tab(t,f){S.tab=t;refresh();if(f)$('t-'+t).focus();$('t-'+t).scrollIntoView({block:'nearest',inline:'nearest'})}
+
+function sum(){
+  const r=calc(S),m=minDeal(S),l=[];
+  l.push('ANALISIS KEUANGAN PROYEK'+(S.nama?': '+S.nama:''),'',`Pagu: ${rp(S.pagu)}`,`Harga SPH: ${rp(S.sph)}`,`Harga klik Inaproc: ${rp(S.klik)}`,`Hasil negosiasi: ${rp(S.nego)}`,`Deal kontrak: ${rp(S.deal)} (${S.incl?'termasuk':'belum termasuk'} PPN${Z.auto&&Z.F?', dihitung otomatis dari target margin':''})`,'','Daftar barang:',...S.items.map((x,i)=>`- ${nmI(i)}: ${num(x.q)} x ${rp(Z.u[i])} = ${rp(Z.u[i]*x.q)} (HPP satuan ${rp(x.h)})`),'',
+  `DPP: ${rp(r.dpp)}`,`PPN ${pin(S.ppn)}%: ${rp(r.ppn)}`,`PPh ${pin(S.pph)}%: ${rp(r.pph)}`,`Nilai terima: ${rp(r.nt)}`,'','Biaya proyek:');
+  S.cost.filter(c=>c.v).forEach(c=>l.push(`- ${c.n}: ${rp(c.v)}${c.inc?' (sudah termasuk, tidak dihitung ulang)':''}`));
+  l.push(`Total biaya proyek: ${rp(r.cost)}`,'','Fee dan insentif:');S.fee.forEach((f,i)=>l.push(`- ${f.n} (${pc(r.fees[i].p)}): ${rp(r.fees[i].v)}`));
+  l.push(`Total fee dan insentif: ${rp(r.fee)}`,'',`Total pengeluaran: ${rp(r.out)}`,`Laba kotor: ${rp(r.gp)} (gross margin ${pc(r.gm)})`,`Laba bersih proyek: ${rp(r.net)}`,`Net project margin: ${pc(r.nm)}, ${kurang().length||kosong().length?'data belum lengkap':word[lvl(r)]}`,`Markup: ${pc(r.mk)}`,`Margin terhadap deal: ${pc(r.dm)}`,`Deal minimum untuk target ${pin(S.tgt)}%: ${m==null?'tidak tercapai':rp(m)}`);
+  if(!$('note').hidden)l.push('','Catatan: '+$('note').textContent);
+  return l.join('\n');
+}
+
+document.addEventListener('input',ev=>{const e=ev.target;if(!e.dataset.k)return;
+  if(e.type=='checkbox')put(e.dataset.k,e.checked);else if(e.tagName=='SELECT'||e.dataset.t=='txt')put(e.dataset.k,/^(true|false)$/.test(e.value)&&e.dataset.t!='txt'?e.value=='true':e.value);else read(e,ev);refresh()});
+// Isi kolom terpilih sampai mulai diketik, supaya angka baru menggantikan yang lama dan tidak menempel di depannya
+let fresh=null;const pick=e=>setTimeout(()=>e===document.activeElement&&fresh===e&&e.select());
+document.addEventListener('focusin',ev=>{const e=ev.target;fresh=e.classList.contains('num')?e:null;if(fresh)pick(e)});
+document.addEventListener('pointerup',ev=>{if(fresh&&ev.target===fresh)pick(fresh)});
+document.addEventListener('beforeinput',()=>fresh=null);
+document.addEventListener('focusout',ev=>{if(ev.target.dataset?.k)setTimeout(refresh)});
+$('allb').addEventListener('change',e=>{if(!e.target.value)return;keep();S.fee.forEach(f=>f.b=e.target.value);e.target.value='';refresh();toast('Dasar diterapkan ke semua komponen.',1)});
+$('addI').onclick=()=>{S.items.push({n:'',q:1,h:0,j:0,auto:true});rows();refresh();$('in'+(S.items.length-1)).focus()};
+$('addC').onclick=()=>{S.cost.push({n:'Biaya baru',v:0,inc:false});rows();refresh();$('cn'+(S.cost.length-1)).select()};
+$('addF').onclick=()=>{S.fee.push({n:'Komponen baru',p:0,v:0,m:'p',b:'nt',mb:0});rows();refresh();$('fn'+(S.fee.length-1)).select()};
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-dc],[data-df],[data-di]');if(!b)return;keep();const d=b.dataset,x=d.di!=null?S.items.splice(d.di,1)[0]:d.dc!=null?S.cost.splice(d.dc,1)[0]:S.fee.splice(d.df,1)[0];rows();refresh();toast((x.n||'Baris')+' dihapus.',1)});
+$('reset').onclick=()=>{keep();const t=S.tab;S=DEF();S.tab=t;rows();refresh();toast('Semua nilai kembali ke default.',1)};
+$('undo').onclick=()=>{if(prev){const t=S.tab;S=JSON.parse(prev);S.tab=t;prev=null;rows();refresh()}$('toast').hidden=true};
+$('useMin').onclick=()=>{const m=minDeal(S);if(!m)return;keep();autoAll();refresh();toast('Harga jual otomatis: '+rp(S.deal)+'.',1)};
+$('toAuto').onclick=()=>{keep();autoAll();refresh();toast('Harga jual dihitung otomatis.',1)};
+$('copy').onclick=async()=>{const t=sum();try{await navigator.clipboard.writeText(t);toast('Ringkasan disalin.')}catch{$('mant').value=t;$('man').showModal();$('mant').select()}};
+$('manx').onclick=()=>$('man').close();
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.id.slice(2))});
+$('tabs').addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();tab(TABS[(TABS.indexOf(S.tab)+d+TABS.length)%TABS.length],1)}});
+
+const ok=d=>d&&Array.isArray(d.cost)&&d.cost.length&&Array.isArray(d.fee)&&Array.isArray(d.sc)&&d.sc.length==4;
+
+function start(d){let l;try{l=JSON.parse(localStorage.getItem(KEY))}catch{}const x=ok(d)?d:ok(l)?l:null;S=x?{...DEF(),...x}:DEF();if(x&&!Array.isArray(x.items)){const au=x.auto??x.deal==9.8e7;S.items=[{n:'',q:1,h:x.cost[0].v,j:au?x.man??9.8e7:x.deal,auto:au}];S.dt=null}if(x&&!x.v2){const D=DEF().cost;for(const i of[1,2]){const j=S.cost.findIndex((c,k)=>k>=i&&c.n==D[i].n),c=j<0?D[i]:S.cost.splice(j,1)[0];S.cost.splice(i,0,c)}S.v2=true}if(!TABS.includes(S.tab))S.tab='trx';rows();refresh()}
+const hot=self.claude?.hot;hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>

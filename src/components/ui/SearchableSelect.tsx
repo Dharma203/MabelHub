@@ -64,7 +64,7 @@ export default function SearchableSelect({
           borderColor: state.isFocused ? "#bfdbfe" : "#e5e7eb", // blue-200 : gray-200
           boxShadow: state.isFocused ? "0 0 0 2px #bfdbfe" : "none", // ring-2 ring-blue-200
           backgroundColor: state.isDisabled ? "#f8fafc" : "#fff",
-          cursor: state.isDisabled ? "not-allowed" : "default",
+          cursor: "default",
           opacity: state.isDisabled ? 0.75 : 1,
           "&:hover": {
             borderColor: state.isFocused ? "#bfdbfe" : "#d1d5db",

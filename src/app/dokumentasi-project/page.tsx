@@ -641,7 +641,7 @@ function DokumentasiProjectContent() {
   const inputCls =
     "w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-slate-400";
   const readOnlyCls =
-    "w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-sm font-semibold text-slate-600 cursor-not-allowed";
+    "w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-sm font-semibold text-slate-600 cursor-default";
 
   return (
     <div className="min-h-screen bg-blue-50/50 p-4 md:p-6 lg:p-8 space-y-6">

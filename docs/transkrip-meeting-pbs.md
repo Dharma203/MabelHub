@@ -1,0 +1,532 @@
+# Transkrip Meeting PBS
+
+- **Sumber:** `Meeting PBS.mp3` (durasi 29:59, mono 16 kHz, 40 kbps)
+- **Metode:** transkripsi otomatis Whisper `medium` (bahasa Indonesia), dijalankan lokal; tidak ada audio yang dikirim ke layanan luar.
+- **Penanda waktu:** `[mm:ss]` = awal segmen.
+
+> **Peringatan kualitas.** Audio berkualitas rendah dengan banyak pembicara yang saling menyela, sehingga hasil otomatis banyak salah dengar. Pembicara tidak dibedakan. Bagian yang tidak terbaca ditandai di bagian "Catatan keterbacaan". **Angka, persentase, dan nama orang wajib dicek ulang ke audio atau peserta rapat** sebelum dijadikan aturan bisnis. Isi di bawah adalah teks mentah apa adanya, tanpa dikoreksi.
+
+## Catatan keterbacaan
+
+| Rentang | Kondisi |
+|---|---|
+| 00:00–02:00 | Banyak potongan tak bermakna; hanya sebagian kata terbaca (SPH, harga tayang, 100 juta). |
+| 02:00–11:00 | Cukup terbaca (contoh hitung harga tayang, pagu, margin, insentif, PPN/PPh). |
+| 11:03–16:00 | Sangat berisik; angka insentif (0,25%, 0,45, 0,15%, 1%) sulit dipastikan. |
+| 16:00–23:00 | Cukup terbaca (hitung mundur ke ±87 juta, fee user, margin kantor 15%). |
+| 23:00–27:00 | Terbaca (alasan memakai hitungan baku admin, perbedaan B2G dan B2B). |
+| 27:00–29:00 | Terbaca (alur kontrak sampai pencairan). |
+| 29:00–29:59 | Obrolan di luar topik / tidak terbaca. |
+
+## Transkrip mentah
+
+- **00:00** ...
+- **00:27** Aduh, udah baca grup kan?
+- **00:28** Kondisi sama berajah ya, langsung telepon ya kalau berajah enggak gitu
+- **00:34** Ya untuk alur dari untuk mencapai nilai ya tadi
+- **00:41** Dayang pengguna-pengguna itu untuk penjual
+- **00:44** Nah kita tadi udah beli, dayang-dayang kan
+- **00:48** Gali bawah, nah itu dikirim
+- **00:51** Dari serat penawarannya itu, kalau masalah kan di-bill
+- **00:55** kebiasaatnya klik
+- **00:57** terkena procs
+- **00:59** serah umumnya
+- **01:01** terkena procs
+- **01:03** tetap kembali
+- **01:05** prosesnya adanya prosesin
+- **01:07** buka, terus nyalakan
+- **01:09** untuk neosesi setelah beres
+- **01:11** build kembali jadi
+- **01:13** berak, kek, kek
+- **01:15** sekarang semakin di value kan
+- **01:17** dollar kan harganya
+- **01:19** kebutuhan
+- **01:21** terus sama yang standar dan satunya
+- **01:23** ada 2
+- **01:27** lagu
+- **01:29** lagu
+- **01:31** ada panggung
+- **01:33** lagu nya misalkan
+- **01:37** 100
+- **01:39** iya ini mah terpaket lah
+- **01:41** oke
+- **01:43** 100
+- **01:45** lagunya 100 juta
+- **01:47** SPH
+- **01:49** mawaran
+- **01:50** karena
+- **01:51** mungkin kaitannya kalau SPH mah harga tayang
+- **01:55** harga tayang kan targetnya misalnya
+- **01:57** jadi
+- **01:58** harganya di 120
+- **02:00** bisa
+- **02:02** jadi
+- **02:03** ini harga
+- **02:05** harga
+- **02:07** plus PPN kan
+- **02:08** plus PPN ini total lah, udah ditotalin
+- **02:10** keseluruhan aja
+- **02:11** ini udah plus PPN PPH ya
+- **02:14** PPN PPH-nya ada deh ke biaya yang lain lah
+- **02:17** selain PPN PPH
+- **02:19** Biasanya kalau misalkan anis roh umum di SPH itu cuman PNP, PNP H
+- **02:23** Kalau ongkir mana, nanti terpisah
+- **02:25** Biasanya ada 2 paket, dibawah ini ada ongkir
+- **02:30** Tapi sekarang, karena fabunya itu nyatu sama barang
+- **02:35** Biasanya udah include
+- **02:37** Include ongkir
+- **02:39** Masukin include ongkir
+- **02:41** Rp120.000
+- **02:43** Kliplik
+- **02:45** Kliplik berarti berdasarkan harga tayar
+- **02:47** Jadi, 120% kita...
+- **02:54** Negosiasi, karena biasanya user harus sesuai pagu, negosiasinya.
+- **03:00** Nah, kita juga sudah menghitungin spare-nya, karena kan di dalamnya ada margin kan, margin kator.
+- **03:05** Brutal lah, masih brutal.
+- **03:08** Ada negosiasi sehingga mencapai...
+- **03:10** Pasti mencapai nafagu, karena nafagu itu tidak bisa dirubah.
+- **03:13** Iya, benar.
+- **03:15** karena setiap pagu besar nggak bisa dirumahin, harus dihitung
+- **03:19** ataupun kurang
+- **03:20** misalkan itu sampai ke
+- **03:23** deal-nya udah deal sama penyedia
+- **03:26** itu di 90
+- **03:30** untuk merektingnya
+- **03:32** biar nanti jelasin lagi
+- **03:35** misalkan di 98
+- **03:39** menekati pagu lagi?
+- **03:41** menekati pagu, dibawah pagu, kalau dibawah pagu masih bisa
+- **03:44** Pusar negonya segini, pokoknya maksimalnya segini, karena si pengadaan itu kalau misalkan ada kurang dari pagu itu jadi penilaian, jadi mereka pasti di bawah pagu, 98 juta, jadilah kontrak, kalau sudah deal kan, deal, jadilah kontraknya 98 juta, ini udah ikut DM, makanya kita ngitungnya sumbernya dari sini, semuanya.
+- **04:14** di 98 juta
+- **04:16** gitu
+- **04:18** Sekarang, 98 juta itu
+- **04:20** udah diperhitungkan nih
+- **04:22** sama
+- **04:24** finan dalam hal ini
+- **04:26** untuk margin, margin 100 buruhan
+- **04:28** margin user, dan margin
+- **04:30** marketing
+- **04:32** insentif
+- **04:34** Insentif
+- **04:36** Misalkan, untuk
+- **04:38** 98 juta ini, bisa
+- **04:40** untuk barang umum, biasanya
+- **04:42** 10%, tapi kalau misalkan barang main produk, itu biasanya pariasi. Ada range nya itu di 15-30.
+- **04:54** Oh main produk?
+- **04:55** Iya. Eh 10-30 lagi. Itu main produk. Tapi kalau retail, yang lain rata-rata itu 10%.
+- **05:03** Ya, bisa dibawa, karena misalkan nih printer karena mungkin lagi mahal barangnya kita dapat berbeda dengan tahun kemarin, itu bisa aja 5%, bisa aja 5%, tapi maksimal di 10%.
+- **05:21** Oh maksimal 10%?
+- **05:22** Jarang, jarang yang misalkan bisa sampai 1%.
+- **05:26** Barang umumnya 10% maksimal?
+- **05:28** maksimum barang umum, kayak misalkan rumah tangga, elektronik, IT, termasuk laptop, computer, atau misalkan yang lain-lain
+- **05:40** itu rata-rata di segalanya harga
+- **05:44** Nah kita butuh itu, kita butuh kekembalian perkategorinya, misalkan kayak tadi kan
+- **05:49** kayak meja dan lainnya ini berapa, ini berapa kategori?
+- **05:53** Ya, karena itu mah pariatif. Itu tergantung sama nanti yang biasanya di modalitas admin project.
+- **06:00** Ini kan perhitungan proses-prosesnya berarti secara total paketnya, bukan perbahagiannya.
+- **06:05** Ya, perpaket ini. Ini perpaket.
+- **06:07** Walaupun item-itemnya campur kan?
+- **06:09** Walaupun campur.
+- **06:10** Misalkan mau campur dengan main produk?
+- **06:11** Campur main produk nanti dikalkulasikan.
+- **06:15** Biasanya mah kalau campur sama main produk ini masuknya ke paket, berarti total dulu dihitung.
+- **06:21** nanti jatuhnya berapa persen, adun biasanya yang hitungnya gitu
+- **06:24** ataupun misalkan dipisahin, misalkan ada yang HDE nya itu satu item
+- **06:29** itu misalkan di 15 persen, yang item yang lainnya itu di 10 persen
+- **06:34** nanti tetep ke playset nya dikalkulasiin
+- **06:37** menyatiin dari total berarti dari
+- **06:41** jadi bisa ke lap, main proyek, terus ke umum
+- **06:44** kayak monjol baru di total kan
+- **06:47** itu mah fleksibel lah
+- **06:49** Sama Insta, biasanya juga seles, udah pada artis sih masalah itu.
+- **06:53** Nah, untuk paketan insentifnya, rata-rata untuk selain non main product,
+- **06:59** itu di 1% khusus untuk B2G.
+- **07:01** Non main product?
+- **07:02** Yang berjalan di tahun kemarin ya, 1%.
+- **07:05** Itu te, bisa...
+- **07:06** Ngambilnya ada di sini.
+- **07:07** Ini itu flat pak, maaf, maaf, itu flat?
+- **07:09** Flat, untuk yang selama yang B2G.
+- **07:11** Kalau untuk B2G.
+- **07:12** B2B mungkin tadi ya yang flat pak?
+- **07:15** Eh enggak, ini B2G.
+- **07:16** Oh B2G, oke.
+- **07:17** Ngomongin kan saya, itu kalau barang retar itu 1% rata-rata
+- **07:23** 1% ngambilnya dari mana?
+- **07:25** Untuk user, itu ngambilnya dari 98 yang sudah termasuk PNPPH
+- **07:35** Ini kan sudah termasuk PNPPH nih
+- **07:38** Yang dimaksudin itu nilai kontraknya
+- **07:41** Kalau nilai kontrak itu, ukuran ini itu PNPPH
+- **07:47** 98 juta dikurangi
+- **07:50** yang udah berjalan nya berapa? 12 ya?
+- **07:53** jadi ini udah berapa?
+- **07:56** ini tuh dipepe, nilai terima kan?
+- **08:00** nilai terima bukan?
+- **08:02** nilai terima
+- **08:04** nilai terima
+- **08:07** ini tungganan nya itu maha? pari?
+- **08:09** yang pembangunan gimana?
+- **08:11** yang pembangunan gimana?
+- **08:13** 98
+- **08:15** 98 dibagi 1,11
+- **08:23** dibagi 1,11 dikali 0,985
+- **08:37** 1,11 kan nawan?
+- **08:38** 1,11
+- **08:40** 1,11 kan nawan?
+- **08:42** PPN, nyalakan di bulat jenama 12%
+- **08:46** PPN, terus 0,8 daripada PPP
+- **08:54** Nah mungkin tadi, perhitungan V itu bukan dari 98
+- **09:01** tapi dari hasil 98 dikurangin 1,11 dikurangin 0,985
+- **09:07** Nah, dihitung biaya-biaya itu setelah dikurangin PPH dulu, termasuk insentifnya, termasuk fee-nya, termasuk biaya insalasinya, termasuk ongkirnya.
+- **09:20** Nah, tapi tidak semua pekerjaan itu ada insalasinya kan.
+- **09:25** Nah, mungkin Eurama sih menukar bayang keurangan terkait skema fee.
+- **09:29** feed, tadi kan akhirnya menyebabkan 5, 10, 11, tapi real nama perhubungan tidak bisa dipatok
+- **09:36** 5, 10, 11 dan insentif pun tidak bisa 1% full, mungkin bisa ada beberapa pilihan dulu
+- **09:43** karena tergantung nggak semua proyek itu marginnya sesuai dengan apa yang diharapkan sama kantor
+- **09:48** standar kantor misalkan punya 25% nih, standar marginnya harus dapetin
+- **09:52** Tapi kadang, ada juga yang memang kantor cuma dapatnya 5%.
+- **09:57** Nggak mungkin kita kasih fee ke user-nya misalkan 5% minimal.
+- **10:02** Ada juga yang 2,5% kita kasihnya.
+- **10:05** Nah, maksud saya sih buka ada leveling-nya maksimalnya 30%.
+- **10:11** Minimalnya sejauh ini mas pengalaman saya di satu, satu sampai 30%.
+- **10:17** karena itu bisa berubah berubah tergantung dari nilai yang didapetkan sama kantornya
+- **10:22** kalau acuannya standar, standar margin yang kita dapatin kurang lebih betul
+- **10:27** yang disampaikan oleh Pak Heri, hitungannya seperti ini
+- **10:30** tapi kan namanya project sekarang beda-beda
+- **10:33** ada yang benar-benar, ya udah lah, gak apa-apa kita minus juga
+- **10:36** yang penting bisa masuk dulu gitu
+- **10:38** nah itu mah gak bakalan bisa dapat hitungan kayak gini
+- **10:41** yang standard lah, yang normal normalnya
+- **10:43** kita ngajuin harga 120 juta
+- **10:45** dia punya budgetnya
+- **10:47** pagunya 98 juta
+- **10:49** realisasi nya 98 kan
+- **10:51** nah dari 98 itu itu kotor
+- **10:53** karena harus pengurangan dulu
+- **10:55** biaya-biaya, perpehan perpehan
+- **11:01** sekarang lagi
+- **11:03** Dihajarin menarik pulihnya
+- **11:05** Sekarang lagi?
+- **11:27** Kayak-kayak panjang, panjang selanjutnya
+- **11:33** 1.3
+- **11:35** 1.3
+- **11:47** 0.95%
+- **11:49** bentar, gak ada simal
+- **11:51** 0.95%
+- **11:53** 0.985%
+- **11:55** 1.5%
+- **12:27** yang mau bikin itu 10% tadi kan
+- **12:31** jadi ada misalkan si kategori ini berapa persen
+- **12:35** AC nya itu 10%
+- **12:37** nah itu yang Marked X95
+- **12:41** nggak, Ari sama PBS
+- **12:43** kalau yang 10% buat Yustara
+- **12:45** yang 1% buat Selas
+- **12:47** Anjirama Sorma, siapa?
+- **12:49** Jonathan
+- **12:51** eh ini
+- **12:53** Jadi ada lagi disini, turunan dari...
+- **12:55** Mas Paya, ke leader...
+- **12:57** Patah!
+- **12:59** Turunan dari itu...
+- **13:01** Buat leader-nya 0,25%
+- **13:03** Buat leader-nya 0,25%
+- **13:05** Makan leader? Di?
+- **13:07** Oh ya, ada 3 bagian itu banyak
+- **13:09** Biasanya marketing leader
+- **13:11** Sekarang apa?
+- **13:13** 0,25%
+- **13:15** Bu!
+- **13:17** Boleh
+- **13:19** Bawah batu
+- **13:23** Jadi itu harus ada, harus masuk ke semua...
+- **13:27** Di deket Gria itu ya?
+- **13:31** Iya, yang terakhir disitu kan?
+- **13:35** Yang terakhir
+- **13:39** Cuma satu-satunya itu
+- **13:43** 1% dari 9 ini yang berhasil
+- **13:47** 1% dari 9 ini yang berhasil
+- **13:53** EC umu biru
+- **13:57** 0,45
+- **13:59** sama ga perintah yang kita ada di komputer
+- **14:03** 1% dari 9 ini yang berhasil
+- **14:07** sama ga perintah yang kita ada di komputer
+- **14:41** 0,25%
+- **14:45** Kita kan 1% dari satang bulna kita
+- **14:49** Jadi 0,25% kita salah pilih
+- **14:53** Dari nilai itu dari hitungan sinel 8%
+- **15:01** Pah 0,15%
+- **15:03** 0,15% itu
+- **15:05** Kalau kombo latarnya 0,15%
+- **15:07** Tapi, bagus emang, kalau jarumnya sebiar tepat.
+- **15:11** Kalau pake jemah, aku tinggal kurang.
+- **15:14** Ketika kan ada perasaan, ada kebahagiaan.
+- **15:22** Gimana dulu ya, Pak?
+- **15:25** Terus yang dikutup, Mak?
+- **15:27** Akhirnya dia ada apa lah ya, Mak?
+- **15:30** Terus yang dikutupkan dia, akhirnya dia ada, apalah dia emang
+- **15:36** Dia apa?
+- **15:37** Dia, si anjing, si anjing
+- **15:39** Si anjing
+- **15:40** Ayo na, iri, saya angkatin
+- **15:44** Masuk lo, masuk, masuk
+- **15:46** Kemana ya kak?
+- **15:48** Canda eras padahal ya?
+- **15:54** Ah, ceriga aja, ajak-ajakan gitu ya bisa kena kalah anjing
+- **15:57** Oh berani mah
+- **15:59** Bisa kena kalen Cobra ya, bahaya.
+- **16:02** Iya, gue kena kalen Cobra.
+- **16:03** Senang.
+- **16:09** Bagi gue, mana yang masuk ke admin spesialis?
+- **16:12** Mana yang masuk ke ProSyrupal?
+- **16:14** Apa kan?
+- **16:15** Apa kan? Kalo ngomong-ngomong kan? Kalo ngomong-ngomong parah.
+- **16:18** Kalo ngomong-ngomong parah?
+- **16:19** Parah? Bagu.
+- **16:20** Parah mana?
+- **16:22** Patokannya pagu dulu ya?
+- **16:24** Patokannya pagu dulu.
+- **16:25** Patokannya pagu dulu.
+- **16:26** Lagi jam setiap hari sudah berapa?
+- **16:28** Oh iya, jadi.
+- **16:32** Sekian dulu, apa?
+- **16:34** Sekian dulu.
+- **16:36** Kalau kita isi langkah-langkah hari, ga ada...
+- **16:40** Ada siapa?
+- **16:42** Tapi judul beli-beli sih, beli yang sakir.
+- **16:44** Langsung beli yang sakir, soalnya.
+- **16:46** Langsung kurangnya itu? Kurangnya 12%?
+- **16:48** 12%. Ini 80 sekianan.
+- **16:50** Karna baru itu?
+- **16:52** 88.000 rupiah di dunia, kira-kira terbatas ya
+- **16:56** di dunia masuk, kira-kira, kira-kira, kurang kira 11%, 87.000 rupiah
+- **17:02** D.K.A.R.U.
+- **17:05** gimana, kaya gitu, gimana sih
+- **17:08** tapi mas, kan karena kita mau transferin ke sopat
+- **17:12** kan emang butuhin album-an ini, bukan ini
+- **17:14** kanan tepat ini, bukan yang satu-satu blablabla
+- **17:18** soalnya, karena angka derasnya nggak tepat
+- **17:21** Nah, si angka-ngatapan itu, Teh, kita transisi ke mana?
+- **17:26** Coba kira-kira dikali, Rama, hitung dina komputer.
+- **17:28** Dina Atmar di derrior.
+- **17:30** Apa ini?
+- **17:31** Ini, hitung ini, 98.
+- **17:33** Dibagi 1,1.
+- **17:36** Dikali 0,985.
+- **17:39** Akulatur.
+- **17:41** Kira-kira mau lipatin lagi.
+- **17:46** Sama, ini kan kurang kurang kurang, 98 juta.
+- **17:50** Dibagi 1,11
+- **18:04** Dikali 5,995
+- **18:10** 8669
+- **18:12** 8663
+- **18:14** sama 8663
+- **18:26** mungkin dua majin kantor
+- **18:28** dua majin kantor?
+- **18:30** iya kan
+- **18:32** dari modal
+- **18:34** majin kantor
+- **18:36** persenan juga sama
+- **18:38** iya, kita dikurangi modal
+- **18:44** bahaya itu?
+- **18:46** kita dikurangi modal, bawa barang, kita installasi
+- **18:52** tapi instalasi pak, tadi Bapak Jitri bilang itu pak hanya kompos installasi doang
+- **18:56** ee, elektronik installasi, kayak ccp, ccp rase dan sebagainya
+- **19:00** selain itu pak, nggak ada kan, nggak ada IP installasi?
+- **19:03** pengirim an?
+- **19:04** oh iya, pengirim, ada atau tidak ada
+- **19:06** berarti ini nanti dikurangin lagi, yang teri penyiriman, misalnya sih
+- **19:11** ya kalau ini mah anggap yang depot, ini tuh udah include semua
+- **19:15** biasanya udah user mah kayak gitu
+- **19:17** jadi si pongkirnya udah dimasukin ke barang
+- **19:20** oh udah termasuk sih itu berarti
+- **19:21** oh iya
+- **19:22** oh iya
+- **19:23** kan ini tuh, yang kali 10 tuh, fee user lah itu tuh ya
+- **19:28** nah itu tuh berarti sebelum dikirim ke user tuh
+- **19:32** dipotong dulu dengan margin yang tadi, pancingan code dan sebagainya
+- **19:35** Itu sudah dipotong, jadi anggap kelamun untuk mendapatkan paket modal
+- **19:44** Padahal misalkan ini tuh di 98 juta kanan,
+- **19:51** Nah, moda angkatnya biasa namanya dikurangin rata-ratanya kelamunusan barang retail itu
+- **19:59** di pipi biasanya taruh dikurangin untuk tipi-tipu biasanya untuk barang retail.
+- **20:06** Jadi, bisa split untuk kantor 15 dengan 15 biasanya gitu.
+- **20:13** Tapi kan ini 11, misalkan barangnya bagus itu dapat modalnya.
+- **20:18** Ini 11, kita kan tinggal tambahin.
+- **20:20** Ini jadi 19.
+- **20:22** 15 kan?
+- **20:24** 15.
+- **20:32** Tapi kadang-kadang limitnya nggak segini.
+- **20:34** kadang-kadang ada yang 20%
+- **20:36** tapi user pengen segera handar
+- **20:38** jadi maksudnya hari tadi bilang minus
+- **20:40** ya itu gitu
+- **20:42** jadi kadang si modalnya lagi tinggi
+- **20:44** sementara user pengennya
+- **20:46** segini hitumannya
+- **20:48** ya, otomatis karena mungkin
+- **20:50** si antor butuh
+- **20:52** perjalanan masuk
+- **20:54** buat user
+- **20:56** terus juga biar ada potensi kedepannya
+- **20:58** order lagi
+- **21:00** jadi si jengah jahan dulu
+- **21:02** ngurangin marjim
+- **21:04** ngurangin marjim
+- **21:06** misalkan dari ini misalkan
+- **21:08** ngurangin marjim ternyata 20
+- **21:10** disini 11 kan
+- **21:12** berarti ini cuma 9 kantor ya
+- **21:14** enggak, karena
+- **21:16** standar kantor itu di 15
+- **21:18** oh iya
+- **21:22** kantor rugi enggak
+- **21:24** enggak, karena nanti
+- **21:26** akan tidur order
+- **21:28** potensinya
+- **21:30** Ini mah special case jalan masuk tadi kan
+- **21:35** Kalau yang dari Bitoderma bisa aja
+- **21:38** Utungannya beda atau beda?
+- **21:40** Bedanya dilihat nanti berbagai cara
+- **21:42** Aya misalkan karena mungkin barangnya bagus nih
+- **21:45** Ternyata si modalitasnya bisa 40%
+- **21:49** Kira-kira magina ke kantor
+- **21:52** Bisa waye
+- **21:53** Si kantor bisa lebih gede gitu di standar
+- **21:56** Mungkin karena kayak gitu
+- **21:58** jadi bisa plus minus, subisi disilang lah
+- **22:01** kadang barang DLG ada yang bisa lebih dari 10%
+- **22:04** tapi ke-usernya tetap 10%
+- **22:12** banyak lagi ya
+- **22:15** saya itu aja dengan uang aja
+- **22:21** tapi overall ngerti sih
+- **22:24** intinya mah
+- **22:26** kita harus punya patokan angka-angkanya kalo....
+- **22:30** si ini berapa, ini berapa.
+- **22:32** Ini seperti...
+- **22:34** jika yang сложно parti, koreanasi, maksudnya finance, kurang...
+- **22:36** finance ini udah ngerti, ya.
+- **22:38** jahil, jahil.
+- **22:40** iya, iam incomplete.
+- **22:42** soalnya kan finance istilah bagaimana,
+- **22:45** barang mana, apa kan link.
+- **22:47** terus, pengajuan orang, curfew user, kan
+- **22:50** finance itu apa?
+- **22:52** DPP internal, finance itu apa?
+- **22:54** Ini kan kita udah punya, ibaratnya nilai, tinggal dipop-nya langsung ini loh.
+- **23:02** Nah, kan tadi finance lebih tau, kita mungkin bikin dulu aja, nanti kita bikin ke finance, misalkan ini
+- **23:10** Kalkulasi dari seras
+- **23:12** Nah, ini sebenernya buat data yang mana sih?
+- **23:14** Ini menurut ke Martin sama Pinyar?
+- **23:18** Tapi kan sekedar tau aja
+- **23:21** Enggak, emg buat si admin admin te, biar pindah ke sistem ini te, itungannya udah punya gitu, sesuai yang dikejar sebelumnya gitu.
+- **23:35** Haritsik saya emg ya, soalnya kan itungannya udah baku ya dari admin ke maintenance, jadi tinggal copy paste, soalnya biar datanya sama nanti ya, synchron.
+- **23:45** Kalau ini memang ikongan yang biasa dilakukan Nabi, nggak masalah kita bikin potongan dulu aja.
+- **23:50** Iya, kulitnya dulu.
+- **23:51** Nanti kita mengikuti...
+- **23:54** Nekutin yang sana, ikutin ini mah tetap gitu.
+- **23:57** Nanti kita kesana itu sambil ngasih ini, yang udah gitu-gitu.
+- **24:01** Kan mereka user-nya lah ya.
+- **24:03** Jadi ini kan nggak ganti unggul kan?
+- **24:05** Nggak ganti bisakah, oh ini kayaknya segini deh, ini kayaknya segini lah, kayak gitu.
+- **24:08** Jadi kalau misalkan kita datang kesana tanpa ada bahan mah, nanti malah kebanyakan materi gitu.
+- **24:13** Saya takut kan, ketanya beda itu ngak yuk saking-saking.
+- **24:17** Karena kan emang masih proses pengembangan.
+- **24:21** Harus tau mah, proses nanti kayak gini.
+- **24:25** Dari awal mereka ada kebutuhan.
+- **24:29** Terus share ke kita, kita bikin SPH.
+- **24:32** SPH ini kan berarti dari harga tayang kan.
+- **24:35** Nanti ada negosiasi SPH.
+- **24:38** Nah, nanti ada negosesi SPH, itu kan masih kayaknya ini mah yang umum gitu, tapi kan kejadian di lapangan mah nggak kayak gini, terus gitu.
+- **24:48** Kadang disini tuh ada bawa menawar gitu, nah nanti pas klik nanti jadi harga-harga SPH.
+- **24:57** Cuman biasanya kalau yang bakum SPH itu berdasarkan Harga Tayang SRT, nanti mereka negornya di sistem.
+- **25:05** Ini baru B2B nya?
+- **25:07** Kalau B2B lebih enak, karena udah ada press list
+- **25:12** Mereka mah ada press list, harga sirup dikali berapa persen
+- **25:18** Kalau B2B mah, harga SR5 mah bisa berubah-ubah
+- **25:22** Karena kan sama-sama sama pemerintahan kan
+- **25:26** Sama pengadaan kan
+- **25:28** Sama pabu
+- **25:29** Pabu juga kan
+- **25:30** Kalau itu mah gak ada pabu
+- **25:32** S.S.H tiap kotaknya beda-beda, misalkan S.S.H ke HPE harganya di kotak bandungnya 20 juta
+- **25:39** Di mana lain?
+- **25:40** Spektrum KT di Kota Cimahin misalkan harga-harganya S.S.H itu 18 juta atau 15 juta
+- **25:49** Cuman kalau B2B sudah standar, S.R.P dikalikan harga partner itu saja
+- **25:55** Mereka nggak bisa, misalkan nawar dari 4, nggak ada negosiasi gitu, misalkan 40 jadi 45, nggak bisa.
+- **26:05** Salahnya udah 40, paling nanti bentuknya SP, biasanya.
+- **26:09** Tidak ada yang mencari kebutuhan.
+- **26:20** Saya ingin mencari angka selesai.
+- **26:24** Angka selesai.
+- **26:27** Oh, angka maksudnya?
+- **26:30** Kebutuhan.
+- **26:35** Untuk mencapai kebutuhannya itu
+- **26:37** itu ke kita itu seperti apa, itu prosesnya panjang.
+- **26:41** Tapi kalau emang udah punya dukungan bakuman enak sih, Pak.
+- **26:44** Mau berapa kebutuhannya.
+- **26:50** Terus untuk pendokumenan, kita lagi.
+- **26:57** Dari mulai kontrak, ada sampai ke SPM, Surat Perintah Bayat, itu kan ada prosesnya.
+- **27:07** SPB?
+- **27:09** SPB, Surat Pertama Membayar
+- **27:11** Oh Membayar
+- **27:13** Oh itu
+- **27:15** ini maksudnya perusahaan
+- **27:17** yang membayar buat dokumen ya?
+- **27:19** dokumen-dokumen, ini kan
+- **27:21** payments
+- **27:23** sebetulnya
+- **27:25** kalau hitungan-hitungan gini
+- **27:27** muncul tagihannya gimana gitu, disini muncul tagihannya
+- **27:29** kayak gimana, nanti ada disini jelasin
+- **27:31** setelah kontrak kan
+- **27:33** ada hubungannya
+- **27:35** kontrak kan ada hubungannya sama
+- **27:37** nanti udah kontrak, misalkan ya
+- **27:39** segini, itu kan ada proses pengiriman
+- **27:41** barang, ada surat jalan kan
+- **27:43** surat jalan upload
+- **27:45** nah mereka buat BAST, bukti
+- **27:47** serah terima barang
+- **27:49** nah setelah bukti serah terima barang ada
+- **27:51** itu prosesnya baru
+- **27:53** invoice
+- **27:55** dibikin sama Nisa, invoice nya
+- **27:57** apa aja, hanya
+- **27:59** itu ada putansi
+- **28:01** ada
+- **28:03** legalisasi di sana semuanya. Nanti sudah masuk itu baru ada namanya surat perintah membayar dari DINAS.
+- **28:12** Kalau dari SPM itu sudah beberapa hari mau bayar itu proses.
+- **28:17** Dari DINAS, untuk DINAS dari kita mungkin itu SMP ya?
+- **28:22** DINAS dari kita ya?
+- **28:24** Enggak, surat perintah membayar dari DINAS. Mereka kan anggaran bentuknya, bukan uang.
+- **28:32** mereka juga mengajukan
+- **28:35** tapi itu udah sesuai kebutuhan yang di awal
+- **28:40** biasanya kalau sudah jadi surat terbayar ma, mereka tinggal
+- **28:44** RCC
+- **28:45** misalkan kalau disini ada dari BKAD
+- **28:48** ada dari mana
+- **28:50** yang berhubungan sama keuangan
+- **28:53** RCC ini kedenesnya untuk bisa membayar
+- **28:56** paket ini, baru cair
+- **29:02** Panyakan apa?
+- **29:04** Panyakan apa?
+- **29:07** Panyakan apa?
+- **29:09** Panyakan apa?
+- **29:11** Ajeet banget.
+- **29:13** Ajeet banget.
+- **29:15** Ajeet banget.
+- **29:17** Kenapa lu gila-gila?
+- **29:19** Kenapa?
+- **29:21** Kenapa?
+- **29:23** Bikis.
+- **29:25** Kenapa?
+- **29:27** Bikis.
+- **29:29** Bikis.
+- **29:31** Seberapa ini?
+- **29:33** Oh, makanya...
+- **29:35** Yang kan di sini aja.
+- **29:37** Di sini aja.
+- **29:39** Kenapa?
+- **29:41** Mungkin orang-orang menantinya, tapi
+- **29:43** orang-orang berpikir apa saja?
+- **29:45** Padam.
+- **29:47** Padam.
