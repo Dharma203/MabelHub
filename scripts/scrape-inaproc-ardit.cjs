@@ -4,7 +4,7 @@
  * lalu tulis Excel yang header-nya identik dengan template import katalog MabelHub
  * (EXCEL_KATALOG_COLUMNS di src/lib/katalog-excel-helper.ts).
  *
- *   node scripts/scrape-inaproc-ardit.cjs                 # semua produk
+ *   node scripts/scrape-inaproc-ardit.cjs [--provider ardit|mabel|mekar]   # semua produk (default ardit)
  *   node scripts/scrape-inaproc-ardit.cjs --limit 5       # uji 5 produk
  *   node scripts/scrape-inaproc-ardit.cjs --no-cache      # abaikan cache detail
  *
@@ -25,9 +25,12 @@ const { classify } = require("./inaproc-classify.cjs");
 const XLSX = require("xlsx-js-style");
 
 const GRAPHQL = "https://katalog.inaproc.id/graphql";
-const USERNAME = "ardit-solusi-nusantara";
-const SELLER_ID = "01JN2R87EFXAJBX102W90VCV04"; // institusiId penyedia (bukan id company)
-const PROVIDER_NAME = "ARDIT SOLUSI NUSANTARA";
+// sellerId = institusiId penyedia (bukan id company); linkKey = kolom template untuk link produk
+const PROVIDERS = {
+  ardit: { username: "ardit-solusi-nusantara", sellerId: "01JN2R87EFXAJBX102W90VCV04", name: "ARDIT SOLUSI NUSANTARA", linkKey: "linkArdit" },
+  mabel: { username: "mabel-solusi-mandiri", sellerId: "01J54V6Y7V9HY3D9SEYATX4FPY", name: "MABEL SOLUSI MANDIRI", linkKey: "linkMabel" },
+  mekar: { username: "mekar-kreasi-mandiri", sellerId: "01JBTMQ1VPBS5NZS4PY1J4F59J", name: "MEKAR KREASI MANDIRI", linkKey: "linkMekar" },
+};
 const PER_PAGE = 50;
 const DETAIL_CONCURRENCY = 3;
 const DELAY_MS = 250;
@@ -37,9 +40,12 @@ const argVal = (name) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 };
+const PROVIDER_ID = argVal("--provider") || "ardit";
+if (!PROVIDERS[PROVIDER_ID]) throw new Error(`--provider harus salah satu: ${Object.keys(PROVIDERS).join(", ")}`);
+const { username: USERNAME, sellerId: SELLER_ID, name: PROVIDER_NAME, linkKey: LINK_KEY } = PROVIDERS[PROVIDER_ID];
 const LIMIT = argVal("--limit") ? Number(argVal("--limit")) : Infinity;
 const USE_CACHE = !args.includes("--no-cache");
-const CACHE_FILE = path.join(__dirname, ".cache", "inaproc-ardit.json");
+const CACHE_FILE = path.join(__dirname, ".cache", `inaproc-${PROVIDER_ID}.json`);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const toKey = (s) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -200,7 +206,9 @@ function buildRow(item, detail, mapping) {
     hargaProduk: Math.round(price),
     hargaPartner: "",
     linkMabel: "",
-    linkArdit: `https://katalog.inaproc.id/${USERNAME}/${item.slug}`,
+    linkArdit: "",
+    linkMekar: "",
+    [LINK_KEY]: `https://katalog.inaproc.id/${USERNAME}/${item.slug}`,
     persenPajak: item.ppnPercentage ?? 11,
     jumlahStok: 1,
     satuanProduk: "Unit",
@@ -288,6 +296,11 @@ async function main() {
     rows.push(row);
   }
 
+  // Harga 0 ditolak import (harga harus > 0): pisahkan ke sheet "Harga 0 (dilewati)"
+  const zeroPrice = rows.filter((x) => !(x.hargaProduk > 0));
+  rows.splice(0, rows.length, ...rows.filter((x) => x.hargaProduk > 0));
+  console.log(`Harga 0 di inaproc (dilewati): ${zeroPrice.length}`);
+
   // 4. workbook: header identik template
   const unknown = Object.keys(rows[0] || {}).filter((k) => !k.startsWith("_") && !columns.some((c) => c.key === k));
   if (unknown.length) throw new Error(`Kolom tidak ada di template: ${unknown.join(", ")}`);
@@ -316,8 +329,13 @@ async function main() {
   const wsCheck = XLSX.utils.aoa_to_sheet(checkRows);
   wsCheck["!cols"] = [{ wch: 50 }, { wch: 16 }, { wch: 60 }];
   XLSX.utils.book_append_sheet(wb, wsCheck, "Perlu Dicek");
+  if (zeroPrice.length) {
+    const wsZero = XLSX.utils.aoa_to_sheet([["Nama produk", "Link", "Kategori inaproc"], ...zeroPrice.map((x) => [x.namaProduk, x[LINK_KEY], x._cat])]);
+    wsZero["!cols"] = [{ wch: 60 }, { wch: 70 }, { wch: 40 }];
+    XLSX.utils.book_append_sheet(wb, wsZero, "Harga 0 (dilewati)");
+  }
 
-  const out = path.join(__dirname, "output", `ardit-katalog-${new Date().toISOString().slice(0, 10)}${LIMIT !== Infinity ? `-limit${LIMIT}` : ""}.xlsx`);
+  const out = path.join(__dirname, "output", `${PROVIDER_ID}-katalog-${new Date().toISOString().slice(0, 10)}${LIMIT !== Infinity ? `-limit${LIMIT}` : ""}.xlsx`);
   XLSX.writeFile(wb, out);
 
   const others = rows.filter((r) => r.subKategori === "Others").length;
@@ -329,7 +347,7 @@ async function main() {
     const k = `${r.subKategori}`;
     (audit[k] ??= []).push(`${r._cat} :: ${r.namaProduk.slice(0, 50)}`);
   }
-  fs.writeFileSync(path.join(__dirname, "output", "audit-klasifikasi.json"), JSON.stringify(audit, null, 1));
+  fs.writeFileSync(path.join(__dirname, "output", `audit-klasifikasi-${PROVIDER_ID}.json`), JSON.stringify(audit, null, 1));
 }
 
 main().catch((error) => {

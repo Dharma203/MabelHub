@@ -83,6 +83,8 @@ export function DataTable<T>({
   rowHref,
   expand,
   initialExpanded,
+  foot,
+  noPager,
 }: {
   rows: T[];
   head: string[];
@@ -96,6 +98,10 @@ export function DataTable<T>({
   expand?: (r: T) => React.ReactNode;
   /** Kunci baris yang langsung terbuka saat tabel tampil (halamannya ikut dipilih). */
   initialExpanded?: string;
+  /** Baris terakhir (mis. total), satu isi per kolom `head`; dihitung pemanggil dari semua baris. */
+  foot?: React.ReactNode[];
+  /** Tampilkan semua baris tanpa pagination. */
+  noPager?: boolean;
 }) {
   const [expanded, setExpanded] = useState<string | null>(expand && initialExpanded ? initialExpanded : null);
   const router = useRouter();
@@ -104,14 +110,14 @@ export function DataTable<T>({
   const toggle = (r: T) => setExpanded((k) => (k === rowKey(r) ? null : rowKey(r)));
   const open = onRowClick ?? (rowHref ? (r: T) => router.push(rowHref(r)) : expand ? toggle : undefined);
   if (rows.length === 0) return <EmptyRow text={empty} />;
-  const offset = (pg.page - 1) * pg.pageSize;
+  const offset = noPager ? 0 : (pg.page - 1) * pg.pageSize;
   return (
     <>
       <div className="table-wrap" tabIndex={0} aria-label="Tabel data, geser untuk melihat kolom lain">
         <table className={expand ? "stack expandable" : "stack"}>
           <thead><tr>{expand && <th className="expand-col"><span className="sr-only">Detail</span></th>}{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
-            {pg.slice.map((r, i) => (
+            {(noPager ? rows : pg.slice).map((r, i) => (
               <Fragment key={rowKey(r)}>
               <tr
                 className={[open ? "clickable" : "", expand && expanded === rowKey(r) ? "row-open" : ""].filter(Boolean).join(" ") || undefined}
@@ -136,9 +142,10 @@ export function DataTable<T>({
               </Fragment>
             ))}
           </tbody>
+          {foot && <tfoot><tr>{expand && <th className="expand-col" />}{foot.map((c, j) => <th key={j} scope={j === 0 ? "row" : undefined}>{c}</th>)}</tr></tfoot>}
         </table>
       </div>
-      <Pager {...pg} />
+      {!noPager && <Pager {...pg} />}
     </>
   );
 }

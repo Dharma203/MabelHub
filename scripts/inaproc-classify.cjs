@@ -82,7 +82,7 @@ const NAME_RULES = [
   [/printer/, "PRINTER"],
 
   // ── elektronik rumah tangga
-  [/air conditioner|\bac split|split (ac|non|inverter)/, "AIR CONDITIONER"],
+  [/air conditioner|\bac split|split (ac|non|inverter)|\d(?:[.,]\d)? ?pk\b.*(floor standing|standing|split|cassette|ceiling)|floor standing|ceiling cassette/, "AIR CONDITIONER"],
   [/kulkas|refrigerator|freezer/, "REFRIGERATOR"],
   [/mesin cuci|washing machine/, "WASHING MACHINE"],
   [/kipas|\bfan\b/, "ELECTRIC FAN"],
@@ -112,11 +112,19 @@ const NAME_RULES = [
 function classify(name, inaprocCategory, alias, toKey) {
   const n = String(name || "").toLowerCase();
   for (const [re, sub] of NAME_RULES) {
-    if (re.test(n)) return { sub, by: "nama" };
+    if (re.test(n)) return { sub: refine(sub, n), by: "nama" };
   }
   const viaAlias = alias[toKey(inaprocCategory)];
-  if (viaAlias) return { sub: viaAlias, by: "alias" };
+  if (viaAlias) return { sub: refine(viaAlias, n), by: "alias" };
   return { sub: null, by: "fallback" };
+}
+
+/** "GENSET (GENERATOR SET)" sudah tidak aktif di category_mappings; pecah ke GENSET SILENT / GENSET OPEN. */
+function refine(sub, n) {
+  if (sub !== G) return sub;
+  if (/silent|super silent|\bsst\b|-g?st\b|\bgst-/.test(n)) return "GENSET SILENT";
+  if (/\bopen\b/.test(n)) return "GENSET OPEN";
+  return null;
 }
 
 module.exports = { classify, NAME_RULES };

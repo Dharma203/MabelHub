@@ -1,4 +1,4 @@
-import { PPN_PCT, actualTotal } from "@/lib/qms-tasks";
+import { PPN_PCT, actualTotal, taxDefaultsToPpn, taxOption } from "@/lib/qms-tasks";
 
 export { PPN_PCT };
 
@@ -65,8 +65,8 @@ export function computeFeeMargin(items: ReadonlyArray<CostItem>): FeeMarginResul
   const sum = { hargaTayang: 0, hpp: 0, ongkir: 0, deal: 0, dpp: 0, ppn: 0, pph: 0, nt: 0, margin: 0, feeDinas: 0, feeSales: 0, feeLeaderSales: 0 };
   let invalid = false;
   for (const i of live) {
-    // Belum diatur Leader: ikuti Product Details (harga vendor sudah termasuk pajak -> harga jual dianggap sudah termasuk PPN).
-    const incl = i.hargaJualTermasukPpn ?? i.sudahTermasukPajak === "Sudah";
+    // Belum diatur Leader: ikuti pilihan pajak di Product Details.
+    const incl = i.hargaJualTermasukPpn ?? taxDefaultsToPpn(i.sudahTermasukPajak);
     const hpp = num(actualTotal({ ...i, realisasiPengajuan: i.realisasiPengajuan || i.qty }, i.kategori === "ELEKTRONIK_INSTALASI"));
     const ongkir = num(i.ongkir);
     sum.hargaTayang += num(i.hargaTayangAdmin) * num(i.qty);
@@ -101,4 +101,40 @@ export function computeFeeMargin(items: ReadonlyArray<CostItem>): FeeMarginResul
     hargaJual: r(sum.deal), dpp: r(sum.dpp), ppn: r(sum.ppn), gross: r(sum.dpp + sum.ppn), pph: r(sum.pph), nilaiTerima: r(sum.nt),
     margin: r(sum.margin), marginPct: sum.nt ? Math.round((sum.margin / sum.nt) * 10000) / 100 : 0, feeDinas: r(sum.feeDinas), feeSales: r(sum.feeSales), feeLeaderSales: r(sum.feeLeaderSales), invalid,
   };
+}
+
+export type VendorRecapItem = CostItem & { id?: string; vendorAdminItem?: string; merek?: string; merekAdmin?: string; subKategori?: string; spesifikasi?: string; spesifikasiAdmin?: string };
+export type VendorProduct = { id: string; name: string; spesifikasi: string; qty: number; harga: number; pajak: string; ongkir: number; hpp: number };
+export type VendorRecap = { vendor: string; products: VendorProduct[]; hpp: number; ongkir: number };
+
+/** Barang per vendor utama (vendor alternatif hanya pembanding); barang Cancel tidak ikut. */
+export function recapByVendor(items: ReadonlyArray<VendorRecapItem>): VendorRecap[] {
+  const byVendor = new Map<string, VendorRecap>();
+  for (const i of items) {
+    if (i.statusBarangAdmin?.toLowerCase() === "cancel" || i.statusApprovalItem === "Cancel") continue;
+    const vendor = i.vendorAdminItem?.trim() || "";
+    const row = byVendor.get(vendor) ?? { vendor, products: [], hpp: 0, ongkir: 0 };
+    const { hpp, ongkir } = computeFeeMargin([i]);
+    row.products.push({
+      id: i.id ?? "",
+      name: i.merekAdmin || i.merek || i.subKategori || "-",
+      spesifikasi: i.spesifikasiAdmin || i.spesifikasi || "",
+      qty: num(i.realisasiPengajuan) || num(i.qty),
+      harga: num(i.hargaPenawaran),
+      pajak: taxOption(i.sudahTermasukPajak),
+      ongkir,
+      hpp,
+    });
+    row.hpp += hpp;
+    row.ongkir += ongkir;
+    byVendor.set(vendor, row);
+  }
+  return [...byVendor.values()];
+}
+
+/** Bagi total rupiah rata ke `n` barang; sisa pembulatan masuk ke barang-barang awal. */
+export function splitEvenly(total: number, n: number): number[] {
+  if (n <= 0) return [];
+  const rp = Math.max(0, Math.round(total));
+  return Array.from({ length: n }, (_, i) => Math.floor(rp / n) + (i < rp % n ? 1 : 0));
 }

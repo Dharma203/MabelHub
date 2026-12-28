@@ -16,9 +16,20 @@ import { useQms } from "./qms-context";
 export const STATUS_TONE: Record<TaskStatus, BadgeTone> = {
   "Masuk": "todo",
   "Drafting": "progress",
+  Proses: "processing",
   Hold: "pending",
   Done: "completed",
   Cancel: "cancelled",
+};
+
+/** Ikon kartu ringkasan per status, dipakai dashboard Sales dan Admin Spesialis. */
+export const STATUS_ICON: Record<TaskStatus, string> = {
+  Masuk: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 5v5.4l4 2.4-1 1.7-5-3V7h2Z",
+  Drafting: "M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25ZM20.7 7.04a1 1 0 0 0 0-1.41l-2.33-2.34a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.83-1.83Z",
+  Proses: "M12 4V1L8 5l4 4V6a6 6 0 0 1 5.24 8.91l1.46 1.46A8 8 0 0 0 12 4Zm0 14a6 6 0 0 1-5.24-8.91L5.3 7.63A8 8 0 0 0 12 20v3l4-4-4-4v3Z",
+  Hold: "M6 4h4v16H6V4Zm8 0h4v16h-4V4Z",
+  Done: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-1 15-5-5 1.41-1.41L11 14.17l5.59-5.58L18 10l-7 7Z",
+  Cancel: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm5 13.6L15.6 17 12 13.4 8.4 17 7 15.6 10.6 12 7 8.4 8.4 7l3.6 3.6L15.6 7 17 8.4 13.4 12l3.6 3.6Z",
 };
 
 export const taskHref = (t: QmsTask) => `/qms/new-task/${encodeURIComponent(t.key)}`;

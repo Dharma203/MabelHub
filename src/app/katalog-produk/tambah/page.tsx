@@ -388,6 +388,7 @@ function TambahProdukContent() {
   const [hargaPartner, setHargaPartner] = useState<string>("");
   const [linkMabel, setLinkMabel] = useState("");
   const [linkArdit, setLinkArdit] = useState("");
+  const [linkMekar, setLinkMekar] = useState("");
 
   const [grosirList, setGrosirList] = useState<GrosirItem[]>([]);
 
@@ -680,6 +681,7 @@ function TambahProdukContent() {
           setHargaPartner(p.hargaPartner ? String(p.hargaPartner) : "");
           setLinkMabel(p.linkMabel || "");
           setLinkArdit(p.linkArdit || "");
+          setLinkMekar(p.linkMekar || "");
 
           setJumlahStok(p.jumlahStok !== undefined ? String(p.jumlahStok) : "");
 
@@ -1680,6 +1682,7 @@ function TambahProdukContent() {
         hargaPartner: parseFloat(hargaPartner) || 0,
         linkMabel: linkMabel.trim(),
         linkArdit: linkArdit.trim(),
+        linkMekar: linkMekar.trim(),
 
         labaKotor,
 
@@ -4173,6 +4176,16 @@ function TambahProdukContent() {
                       placeholder="https://..."
                       value={linkArdit}
                       onChange={(e) => setLinkArdit(e.target.value)}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#1D80D9] focus:ring-2 focus:ring-[#1D80D9]/20"
+                    />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Link Produk Mekar</span>
+                    <input
+                      type="url"
+                      placeholder="https://..."
+                      value={linkMekar}
+                      onChange={(e) => setLinkMekar(e.target.value)}
                       className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#1D80D9] focus:ring-2 focus:ring-[#1D80D9]/20"
                     />
                   </label>

@@ -7,6 +7,12 @@ export type AltVendor = {
   hargaPenawaran?: number | string;
   realisasiPengajuan?: number | string;
   sudahTermasukPajak?: string;
+  ongkir?: number | string;
+  marginPct?: number | string;
+  feeDinasPct?: number | string;
+  feeSalesPct?: number | string;
+  feeLeaderSalesPct?: number | string;
+  hargaJualSatuan?: number | string;
 };
 
 /** Produk pengganti per barang: isian produk seperti Form Quotation plus isian Admin Specialist. */
@@ -45,6 +51,14 @@ export const MAX_ALT_PRODUCTS = 5;
 
 const yesNo = (v: unknown) => (v === "Sudah" || v === "Belum" ? v : "");
 
+export const TAX_ADD = "Belum (Otomatis Menambah PPN 11%)";
+/** Pilihan "Sudah Termasuk Pajak?"; hanya TAX_ADD yang menambah PPN ke HPP. */
+export const TAX_OPTIONS: readonly string[] = ["Sudah", TAX_ADD, "Belum (Jangan Otomatis Menambah Pajak)"];
+/** Data lama "Belum" dulu selalu menambah PPN, jadi dibaca sebagai TAX_ADD. */
+export const taxOption = (v: unknown): string => (v === "Belum" ? TAX_ADD : TAX_OPTIONS.includes(String(v)) ? String(v) : "");
+/** Bawaan centang "harga jual termasuk PPN" di tab Margin & Fee. */
+export const taxDefaultsToPpn = (v: unknown) => v === "Sudah" || taxOption(v) === TAX_ADD;
+
 /** Rapikan produk alternatif dari klien: maksimal 5, teks di-trim, angka valid atau kosong. */
 export function cleanAltProducts(raw: unknown): AltProduct[] {
   const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
@@ -61,7 +75,7 @@ export function cleanAltProducts(raw: unknown): AltProduct[] {
     vendorAdminItem: text(a?.vendorAdminItem, 200),
     hargaPenawaran: amount(a?.hargaPenawaran),
     realisasiPengajuan: amount(a?.realisasiPengajuan),
-    sudahTermasukPajak: yesNo(a?.sudahTermasukPajak),
+    sudahTermasukPajak: taxOption(a?.sudahTermasukPajak),
     sudahTermasukInstalasi: yesNo(a?.sudahTermasukInstalasi),
     biayaInstalasi: amount(a?.biayaInstalasi),
     ongkir: amount(a?.ongkir),
@@ -85,7 +99,13 @@ export function cleanAltVendors(raw: unknown): AltVendor[] {
     vendor: String(a?.vendor ?? "").trim().slice(0, 200),
     hargaPenawaran: amount(a?.hargaPenawaran),
     realisasiPengajuan: amount(a?.realisasiPengajuan),
-    sudahTermasukPajak: ["Sudah", "Belum"].includes(String(a?.sudahTermasukPajak)) ? String(a.sudahTermasukPajak) : "",
+    sudahTermasukPajak: taxOption(a?.sudahTermasukPajak),
+    ongkir: amount(a?.ongkir),
+    marginPct: amount(a?.marginPct),
+    feeDinasPct: amount(a?.feeDinasPct),
+    feeSalesPct: amount(a?.feeSalesPct),
+    feeLeaderSalesPct: amount(a?.feeLeaderSalesPct),
+    hargaJualSatuan: amount(a?.hargaJualSatuan),
   }));
 }
 
@@ -166,7 +186,7 @@ export type QmsRequest = {
   nominalPembayaran?: number;
 };
 
-export type TaskStatus = "Masuk" | "Drafting" | "Hold" | "Done" | "Cancel";
+export type TaskStatus = "Masuk" | "Drafting" | "Proses" | "Hold" | "Done" | "Cancel";
 export type TaskPriority = "Normal" | "Urgent";
 
 export type QmsTask = {
@@ -202,8 +222,9 @@ export type QmsTask = {
 export function toTaskStatus(raw: unknown): TaskStatus {
   switch (normalizeStatus(raw)) {
     case "Drafting":
-    case "Proses":
       return "Drafting";
+    case "Proses":
+      return "Proses";
     case "Hold":
       return "Hold";
     case "Done":
@@ -253,13 +274,15 @@ export function taskApprovalStatus(items: ReadonlyArray<{ statusApprovalItem?: s
 export const isCompletedTask = (t: { status: TaskStatus; items: ReadonlyArray<{ statusApprovalItem?: string; statusBarangAdmin?: string }> }) =>
   t.status === "Done" || taskApprovalStatus(t.items) === "Full Approved";
 
-/** Status task: hasil per barang (Done/Cancel) mengalahkan status klaim kategori. */
+/** Status task: hasil per barang (Done/Cancel/sebagian dikerjakan) mengalahkan status klaim kategori. */
 export function taskStatusOf(items: QmsRequestItem[], rawCategoryStatus: unknown): TaskStatus {
   const states = items.map((i) => (i.statusBarangAdmin ?? "").toLowerCase());
   if (states.length > 0 && states.every((x) => x === "cancel")) return "Cancel";
   const live = states.filter((x) => x !== "cancel");
   if (live.length > 0 && live.every((x) => x === "done")) return "Done";
-  return toTaskStatus(rawCategoryStatus);
+  const base = toTaskStatus(rawCategoryStatus);
+  const started = live.some((x) => x === "done" || x === "progress" || x === "partial");
+  return started && (base === "Masuk" || base === "Drafting") ? "Proses" : base;
 }
 
 export const taskKey = (requestNumber: string, category: string) => `${requestNumber}::${category}`;
@@ -334,6 +357,7 @@ export function countByStatus(tasks: QmsTask[]): TaskCounts {
   const out: TaskCounts = {
     "Masuk": 0,
     "Drafting": 0,
+    Proses: 0,
     Hold: 0,
     Done: 0,
     Cancel: 0,
@@ -372,7 +396,7 @@ export function slaRemaining(assignedDate: string | null, nowMs: number): { over
   return left < 0 ? { overdue: true, label: `Overdue ${label}` } : { overdue: false, label };
 }
 
-const OPEN: readonly TaskStatus[] = ["Masuk", "Drafting", "Hold"];
+const OPEN: readonly TaskStatus[] = ["Masuk", "Drafting", "Proses", "Hold"];
 
 export function isOpenTask(t: QmsTask): boolean {
   return OPEN.includes(t.status);
@@ -473,7 +497,7 @@ type ActualInput = {
 };
 
 /**
- * Total harga aktual = realisasi x (harga penawaran + PPN 11% bila Belum termasuk pajak + biaya instalasi bila Belum termasuk).
+ * Total harga aktual = realisasi x (harga penawaran + PPN 11% bila pajaknya TAX_ADD + biaya instalasi bila Belum termasuk).
  * Pajak dan biaya instalasi dihitung per unit, seperti harga penawaran. `instalasi`: hanya barang Elektronik Instalasi.
  * "" bila realisasi atau harga belum diisi.
  */
@@ -482,7 +506,7 @@ export function actualTotal(x: ActualInput, instalasi = false): number | "" {
   if (blank(x.realisasiPengajuan) || blank(x.hargaPenawaran)) return "";
   const unit =
     num(x.hargaPenawaran) +
-    (x.sudahTermasukPajak === "Belum" ? (num(x.hargaPenawaran) * PPN_PCT) / 100 : 0) +
+    (taxOption(x.sudahTermasukPajak) === TAX_ADD ? (num(x.hargaPenawaran) * PPN_PCT) / 100 : 0) +
     (instalasi && x.sudahTermasukInstalasi === "Belum" ? num(x.biayaInstalasi) : 0);
   return num(x.realisasiPengajuan) * unit;
 }

@@ -80,6 +80,7 @@ export async function importKatalogItems(db: Db, items: any[], userName: string)
         hargaPartner: Number(item.hargaPartner) || 0,
         linkMabel: String(item.linkMabel || "").trim(),
         linkArdit: String(item.linkArdit || "").trim(),
+        linkMekar: String(item.linkMekar || "").trim(),
         pajak: "PPN",
         persenPajak,
         hargaSetelahPajak,

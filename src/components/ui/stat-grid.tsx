@@ -1,4 +1,4 @@
-export type StatTone = "navy" | "amber" | "indigo" | "slate" | "green" | "red";
+export type StatTone = "navy" | "amber" | "indigo" | "violet" | "slate" | "green" | "red";
 
 export type StatItem = { label: string; value: React.ReactNode; hint: string; tone: StatTone; icon?: string };
 

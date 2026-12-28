@@ -302,7 +302,7 @@ export default function TaskDetailPage() {
           {task.status === "Hold" && (
             <button className="secondary-button" type="button" disabled={busy} onClick={() => void post("Drafting", "Task dilanjutkan")}>Resume</button>
           )}
-          {task.status === "Drafting" && (
+          {(task.status === "Drafting" || task.status === "Proses") && (
             <>
               <button className="secondary-button" type="button" disabled={busy} onClick={() => setPending({ reason: "", description: "" })}>Hold Task</button>
               <button className="primary-button" type="button" disabled={busy} onClick={onSubmit}>Submit</button>

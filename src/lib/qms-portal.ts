@@ -1,19 +1,22 @@
-import { EPROC_STATUSES, normalizeStatus, type EProcStatus } from '@/lib/e-procurement-status'
+import { normalizeStatus, type EProcStatus } from '@/lib/e-procurement-status'
 
 /** Bentuk minimal baris daftar request untuk ringkasan portal sales/leader. */
 export type PortalRow = { statusUsulan?: string | null }
 
-export type StatusSummary = { total: number } & Record<EProcStatus, number>
+/** "Proses" (sebagian barang sudah dikerjakan admin) dihitung terpisah dari Drafting. */
+export type SummaryStatus = EProcStatus | 'Proses'
+export const SUMMARY_STATUSES: readonly SummaryStatus[] = ['Masuk', 'Drafting', 'Proses', 'Hold', 'Done', 'Cancel']
 
-/** Hitung baris per status (status kosong = Masuk; nilai lama seperti "Proses" ikut Drafting). */
+export type StatusSummary = { total: number } & Record<SummaryStatus, number>
+
+/** Hitung baris per status (status kosong = Masuk). */
 export function summarizeByStatus(rows: readonly PortalRow[]): StatusSummary {
   const summary = { total: rows.length } as StatusSummary
-  for (const status of EPROC_STATUSES) summary[status] = 0
+  for (const status of SUMMARY_STATUSES) summary[status] = 0
   for (const row of rows) {
-    const raw = normalizeStatus(row.statusUsulan)
-    const key = raw === 'Proses' ? 'Drafting' : raw
-    if ((EPROC_STATUSES as readonly string[]).includes(key)) {
-      summary[key as EProcStatus] += 1
+    const key = normalizeStatus(row.statusUsulan)
+    if ((SUMMARY_STATUSES as readonly string[]).includes(key)) {
+      summary[key as SummaryStatus] += 1
     }
   }
   return summary

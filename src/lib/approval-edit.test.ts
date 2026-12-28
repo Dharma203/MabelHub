@@ -111,7 +111,7 @@ describe("vendor alternatif di edit approval", () => {
   it("dirapikan, dan tidak ada di hasil bila tidak dikirim", () => {
     expect(parse({}).vendorAlternatif).toBeUndefined();
     expect(parse({ vendorAlternatif: [{ vendor: " V2 ", hargaPenawaran: "9", realisasiPengajuan: "" }] }).vendorAlternatif).toEqual([
-      { vendor: "V2", hargaPenawaran: 9, realisasiPengajuan: "", sudahTermasukPajak: "" },
+      { vendor: "V2", hargaPenawaran: 9, realisasiPengajuan: "", sudahTermasukPajak: "", ongkir: "", marginPct: "", feeDinasPct: "", feeSalesPct: "", feeLeaderSalesPct: "", hargaJualSatuan: "" },
     ]);
   });
 
@@ -175,3 +175,11 @@ describe("parseApprovalEdit feeMargin", () => {
     expect(parseApprovalEdit({ feeMargin: { items: [{ ...row, hargaJualSatuan: -1 }] } }).ok).toBe(false);
   });
 });
+
+describe('isian Harga Vendor dari Leader', () => {
+  it('menerima pajak, ongkir, dan margin, termasuk dikosongkan', () => {
+    const parsed = parseApprovalEdit({ item: { id: '1', sudahTermasukPajak: 'Belum (Jangan Otomatis Menambah Pajak)', ongkir: 5000, marginPct: '' } })
+    expect(parsed).toMatchObject({ ok: true, value: { item: { sudahTermasukPajak: 'Belum (Jangan Otomatis Menambah Pajak)', ongkir: 5000, marginPct: '' } } })
+    expect(parseApprovalEdit({ item: { id: '1', feeSalesPct: 100 } }).ok).toBe(false)
+  })
+})

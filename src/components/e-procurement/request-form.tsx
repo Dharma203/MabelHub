@@ -2,6 +2,7 @@
 
 import { isLeaderRole } from "@/lib/roles";
 import { ImageIcon, ImagePlus } from 'lucide-react'
+import Link from 'next/link'
 import React, { useMemo, useState, useEffect, useRef } from 'react'
 
 import { useSession } from '@/components/session/SessionProvider'
@@ -161,6 +162,7 @@ export function EProcurementRequestForm({
   embedded = false,
   startEditing = false,
   renderActions,
+  backHref,
 }: {
   detailId?: string
   onSaved?: () => void
@@ -170,6 +172,8 @@ export function EProcurementRequestForm({
   startEditing?: boolean
   /** Tombol tambahan di kepala halaman detail. */
   renderActions?: (statusAkhir: string) => React.ReactNode
+  /** Tombol Kembali di kanan judul, sebaris dengan aksi lain. */
+  backHref?: string
 }) {
   const { user, loading: sessionLoading } = useSession()
   const [editing, setEditing] = useState(false)
@@ -1195,10 +1199,15 @@ export function EProcurementRequestForm({
                   : 'Ajukan Request dan Kelola Permintaan Pengadaan.'}
               </div>
             </div>
-            {detailId && (
-              <div className='flex gap-3'>
-                {renderActions?.(statusAkhir)}
-                {editing ? (
+            {(detailId || backHref) && (
+              <div className='flex items-center gap-3'>
+                {detailId && renderActions?.(statusAkhir)}
+                {backHref && (
+                  <Link href={backHref} className='inline-flex h-10 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50'>
+                    Kembali
+                  </Link>
+                )}
+                {!detailId ? null : editing ? (
                   <button
                     type='button'
                     onClick={() => {

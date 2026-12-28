@@ -1,5 +1,5 @@
 /** Akses dan perubahan di halaman approval e-procurement. */
-import { cleanAltProducts, cleanAltVendors, type AltProduct, type AltVendor } from "@/lib/qms-tasks";
+import { TAX_OPTIONS, cleanAltProducts, cleanAltVendors, taxOption, type AltProduct, type AltVendor } from "@/lib/qms-tasks";
 import { rolesFor } from "@/lib/permissions";
 import type { Role } from "@/lib/roles";
 import { STOCK_STATUSES, type PriceMode, type StockStatus } from "@/lib/sales-proposal";
@@ -14,6 +14,18 @@ const NUMBER_FIELDS = {
   hargaPenawaran: "Harga penawaran",
   hargaTayangAdmin: "Harga tayang (Admin Spesialisasi)",
 } as const;
+
+/** Angka Harga Vendor yang boleh dikosongkan lagi (mis. margin dikosongkan saat harga jual diisi manual). */
+const CLEARABLE_FIELDS = {
+  biayaInstalasi: { label: "Biaya instalasi" },
+  ongkir: { label: "Ongkir" },
+  hargaJualSatuan: { label: "Harga jual satuan" },
+  marginPct: { label: "Margin", pct: true },
+  feeDinasPct: { label: "Fee Dinas", pct: true },
+  feeSalesPct: { label: "Fee Sales", pct: true },
+  feeLeaderSalesPct: { label: "Fee Leader Sales", pct: true },
+} as const;
+type ClearableField = keyof typeof CLEARABLE_FIELDS;
 
 const MAX_TERMS = 60;
 const MAX_TERM_LENGTH = 500;
@@ -38,6 +50,8 @@ const TEXT_FIELDS = {
   statusBarangAdmin: { label: "Status barang", max: 10, options: ["Todo", "Progress", "Hold", "Cancel", "Partial", "Revisi", "Done"] },
   statusApprovalItem: { label: "Status approval", max: 10, options: ["", ...ITEM_APPROVAL_STATUSES] },
   feedbackLeader: { label: "Feedback", max: 2000 },
+  sudahTermasukPajak: { label: "Sudah termasuk pajak", max: 60, options: ["", ...TAX_OPTIONS] },
+  sudahTermasukInstalasi: { label: "Sudah termasuk instalasi", max: 10, options: ["", "Sudah", "Belum"] },
 } as const;
 
 export type TextField = keyof typeof TEXT_FIELDS;
@@ -48,7 +62,7 @@ export type ItemEdit = { id: string; catatanAdminItem: string } & Record<Exclude
   hargaTayangAdmin?: number | "";
   vendorAlternatif?: AltVendor[];
   produkAlternatif?: AltProduct[];
-} & Partial<Record<TextField, string>>;
+} & Partial<Record<TextField, string>> & Partial<Record<ClearableField, number | "">>;
 export type OfferEdit = { id: string; harga: number };
 /** Pengaturan tampilan usulan yang boleh diubah approver; yang tidak dikirim tetap. */
 export type ProposalSettingsEdit = Partial<{ modeHarga: PriceMode; showTkdn: boolean; showLink: boolean; showHargaTayang: boolean }>;
@@ -62,6 +76,7 @@ export type ApprovalEdit =
   | { kind: "offers"; offers: OfferEdit[]; settings: ProposalSettingsEdit; statuses: StockEdit[] }
   | { kind: "terms"; terms: string[] }
   | { kind: "feeMargin"; items: FeeEdit[] }
+  | { kind: "ongkir"; items: { id: string; ongkir: number }[] }
   | { kind: "altShow"; id: string; index: number; show: boolean }
   | { kind: "final"; statusAkhir: string };
 
@@ -147,6 +162,18 @@ export function parseApprovalEdit(body: unknown): Parsed {
     return { ok: true, value: { kind: "feeMargin", items } };
   }
 
+  if (raw.ongkir !== undefined) {
+    if (!Array.isArray(raw.ongkir) || raw.ongkir.length === 0) return fail("Daftar ongkir tidak valid");
+    const items: { id: string; ongkir: number }[] = [];
+    for (const entry of raw.ongkir) {
+      const { id, ongkir } = record(entry);
+      if (!id) return fail("Barang tidak dikenali");
+      if (typeof ongkir !== "number" || !Number.isFinite(ongkir) || ongkir < 0) return fail("Ongkir harus berupa angka 0 atau lebih");
+      items.push({ id: String(id), ongkir });
+    }
+    return { ok: true, value: { kind: "ongkir", items } };
+  }
+
   if (Array.isArray(raw.terms)) {
     const terms = raw.terms.map((t) => String(t ?? "").trim()).filter(Boolean);
     if (terms.length > MAX_TERMS) return fail(`Term & Condition maksimal ${MAX_TERMS} butir`);
@@ -201,7 +228,7 @@ export function parseApprovalEdit(body: unknown): Parsed {
     const raw = input[field];
     if (raw === undefined || raw === null) continue;
     const rule: { label: string; max: number; url?: boolean; options?: readonly string[] } = TEXT_FIELDS[field];
-    const text = String(raw).trim();
+    const text = field === "sudahTermasukPajak" ? taxOption(String(raw).trim()) || String(raw).trim() : String(raw).trim();
     if (text.length > rule.max) return fail(`${rule.label} terlalu panjang`);
     if (rule.options && !rule.options.includes(text)) return fail(`${rule.label} tidak dikenali`);
     if (rule.url && text && !/^https?:\/\//i.test(text)) return fail(`${rule.label} harus diawali http:// atau https://`);
@@ -218,6 +245,16 @@ export function parseApprovalEdit(body: unknown): Parsed {
     }
     item[field] = number;
   }
+  for (const field of Object.keys(CLEARABLE_FIELDS) as ClearableField[]) {
+    const value = input[field];
+    if (value === undefined || value === null) continue;
+    const number = value === "" ? "" : Number(value);
+    const rule: { label: string; pct?: boolean } = CLEARABLE_FIELDS[field];
+    if (number !== "" && (!Number.isFinite(number) || number < 0 || (rule.pct && number >= 100))) {
+      return fail(rule.pct ? `${rule.label} harus berupa persentase 0 sampai kurang dari 100` : `${rule.label} harus berupa angka 0 atau lebih`);
+    }
+    item[field] = number;
+  }
   return { ok: true, value: { kind: "item", item } };
 }
 
@@ -227,6 +264,10 @@ export function describeItemEdit(before: Record<string, unknown>, edit: ItemEdit
   const changes = (Object.keys(NUMBER_FIELDS) as NumberField[])
     .filter((field) => edit[field] !== undefined && show(before[field]) !== show(edit[field]))
     .map((field) => `${NUMBER_FIELDS[field]} ${show(before[field])} -> ${show(edit[field])}`);
+  for (const field of Object.keys(CLEARABLE_FIELDS) as ClearableField[]) {
+    const next = edit[field];
+    if (next !== undefined && show(before[field]) !== show(next)) changes.push(`${CLEARABLE_FIELDS[field].label} ${show(before[field])} -> ${show(next)}`);
+  }
   for (const field of Object.keys(TEXT_FIELDS) as TextField[]) {
     const next = edit[field];
     if (next === undefined || String(before[field] ?? "").trim() === next) continue;

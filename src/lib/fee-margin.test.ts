@@ -1,4 +1,4 @@
-import { computeFeeMargin } from "./fee-margin";
+import { computeFeeMargin, recapByVendor, splitEvenly } from "./fee-margin";
 
 const base = { qty: 1, hargaPenawaran: 1000, realisasiPengajuan: 1 };
 
@@ -52,4 +52,18 @@ describe("computeFeeMargin (rumus kalkulator keuangan proyek)", () => {
     expect(computeFeeMargin([{ ...withMargin, sudahTermasukPajak: "Sudah" }]).ppn).toBeGreaterThan(0);
     expect(computeFeeMargin([{ ...withMargin, sudahTermasukPajak: "Sudah", hargaJualTermasukPpn: false }]).ppn).toBe(0);
   });
+});
+
+describe("recapByVendor", () => {
+  it("mengelompokkan barang per vendor dan menjumlah ongkir, tanpa barang Cancel", () => {
+    const item = { vendorAdminItem: "A", merek: "X", qty: 2, hargaPenawaran: 100, ongkir: 10 };
+    expect(recapByVendor([item, { ...item, merek: "Y" }, { ...item, statusBarangAdmin: "Cancel" }])).toMatchObject([
+      { vendor: "A", products: [{ name: "X", qty: 2, harga: 100, hpp: 200, ongkir: 10 }, { name: "Y", qty: 2 }], hpp: 400, ongkir: 20 },
+    ]);
+  });
+});
+
+it("splitEvenly membagi rata tanpa kehilangan rupiah", () => {
+  expect(splitEvenly(100, 3)).toEqual([34, 33, 33]);
+  expect(splitEvenly(0, 2)).toEqual([0, 0]);
 });

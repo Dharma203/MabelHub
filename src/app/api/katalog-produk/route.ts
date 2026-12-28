@@ -231,6 +231,7 @@ export async function POST(req: Request) {
       hargaPartner: Number(body.hargaPartner) || 0,
       linkMabel: String(body.linkMabel ?? "").trim(),
       linkArdit: String(body.linkArdit ?? "").trim(),
+      linkMekar: String(body.linkMekar ?? "").trim(),
       labaKotor,
       labaBersih,
       persenMargin,

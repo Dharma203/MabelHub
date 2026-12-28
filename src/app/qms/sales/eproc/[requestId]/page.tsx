@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
@@ -20,28 +19,24 @@ export default function RequestDetailPage() {
   const startEditing = searchParams.get("ubah") === "1" || searchParams.get("edit") === "1";
 
   return (
-    <>
-      <div className="form-actions" style={{ justifyContent: "flex-start", border: 0 }}>
-        <Link className="secondary-button" href="/qms/sales/eproc">Kembali</Link>
-      </div>
-      <LegacyEmbed>
-        <EProcurementRequestForm embedded key={`${rid}-${version}`} detailId={rid}
-          startEditing={startEditing}
-          renderActions={(statusAkhir) => (
-            <>
-              <div style={{ textAlign: "right" }}>
-                <p className="figure-label" style={{ margin: 0 }}>Status Akhir</p>
-                <strong>{statusAkhir || "Belum ditentukan"}</strong>
-              </div>
-              {statusAkhir === "RILIS SPH" && <SphDownloadButton requestId={rid} />}
-            </>
-          )}
-          onSaved={() => {
-            router.replace(`/qms/sales/eproc/${encodeURIComponent(rid)}`);
-            setVersion((v) => v + 1);
-          }}
-        />
-      </LegacyEmbed>
-    </>
+    <LegacyEmbed>
+      <EProcurementRequestForm embedded key={`${rid}-${version}`} detailId={rid}
+        startEditing={startEditing}
+        backHref="/qms/sales/eproc"
+        renderActions={(statusAkhir) => (
+          <>
+            <div style={{ textAlign: "right" }}>
+              <p className="figure-label" style={{ margin: 0 }}>Status Akhir</p>
+              <strong>{statusAkhir || "Belum ditentukan"}</strong>
+            </div>
+            {statusAkhir === "RILIS SPH" && <SphDownloadButton requestId={rid} />}
+          </>
+        )}
+        onSaved={() => {
+          router.replace(`/qms/sales/eproc/${encodeURIComponent(rid)}`);
+          setVersion((v) => v + 1);
+        }}
+      />
+    </LegacyEmbed>
   );
 }

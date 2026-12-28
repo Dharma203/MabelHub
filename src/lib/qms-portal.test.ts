@@ -11,7 +11,7 @@ describe('summarizeByStatus', () => {
       { statusUsulan: 'Cancel' },
       { statusUsulan: 'Hold' },
     ])
-    expect(s).toEqual({ total: 7, Masuk: 2, Drafting: 2, Done: 1, Cancel: 1, Hold: 1 })
+    expect(s).toEqual({ total: 7, Masuk: 2, Drafting: 1, Proses: 1, Done: 1, Cancel: 1, Hold: 1 })
   })
 
   it('mengabaikan status asing dari hitungan per status', () => {
