@@ -11,7 +11,7 @@ import { ThousandsInput } from "@/components/ui/thousands-input";
 import { ITEM_APPROVAL_STATUSES } from "@/lib/approval-edit";
 import { normalizeBrandKey } from "@/lib/eproc-product-fields";
 import { computeFeeMargin } from "@/lib/fee-margin";
-import { PPN_PCT, actualTotal, idr, withCurrentOption, type AltProduct, type AltVendor, type QmsRequestItem } from "@/lib/qms-tasks";
+import { PPN_PCT, TAX_ADD, TAX_OPTIONS, taxOption, actualTotal, idr, withCurrentOption, type AltProduct, type AltVendor, type QmsRequestItem } from "@/lib/qms-tasks";
 import { categoryLabel } from "@/lib/roles";
 
 export type BrandPhotos = { full: Record<string, string>; thumb: Record<string, string> };
@@ -128,7 +128,7 @@ function NumberInput({ id, value, disabled, onChange }: { id: string; value: num
 
 type TaxPatch = { sudahTermasukPajak?: string };
 
-/** "Sudah Termasuk Pajak?"; bila Belum, PPN 11% dari harga penawaran ditambahkan ke Total HPP. Isi di dalam `.form-grid`. */
+/** "Sudah Termasuk Pajak?"; bila TAX_ADD, PPN 11% dari harga penawaran ditambahkan ke Total HPP. Isi di dalam `.form-grid`. */
 function TaxFields({ harga, keyId, sudah, required, disabled, onChange }: {
   keyId: string;
   harga: unknown;
@@ -137,7 +137,8 @@ function TaxFields({ harga, keyId, sudah, required, disabled, onChange }: {
   disabled: boolean;
   onChange: (patch: TaxPatch) => void;
 }) {
-  const ppn = sudah === "Belum" ? Math.round(((Number(harga) || 0) * PPN_PCT) / 100) : 0;
+  const pajak = taxOption(sudah);
+  const ppn = pajak === TAX_ADD ? Math.round(((Number(harga) || 0) * PPN_PCT) / 100) : 0;
   return (
     <div className="field">
       <label htmlFor={`spj-${keyId}`}>Sudah Termasuk Pajak?{required ? <Req /> : null}</label>
@@ -148,13 +149,13 @@ function TaxFields({ harga, keyId, sudah, required, disabled, onChange }: {
           isDisabled={disabled}
           isSearchable={false}
           styles={SELECT_STYLES}
-          value={sudah}
+          value={pajak}
           onChange={(v) => onChange({ sudahTermasukPajak: v })}
           placeholder="Belum dipilih"
-          options={["Sudah", "Belum"].map((o) => ({ value: o, label: o }))}
+          options={TAX_OPTIONS.map((o) => ({ value: o, label: o }))}
         />
       </div>
-      {hint(sudah === "Belum" ? `PPN ${PPN_PCT}% ditambahkan: ${idr(ppn)} per unit` : sudah === "Sudah" ? "Harga penawaran sudah memuat PPN, tidak ditambah" : `Pilih Belum untuk menambah PPN ${PPN_PCT}%`)}
+      {hint(pajak === TAX_ADD ? `PPN ${PPN_PCT}% ditambahkan: ${idr(ppn)} per unit` : pajak === "Sudah" ? "Harga penawaran sudah memuat PPN, tidak ditambah" : pajak ? "PPN tidak ditambahkan" : "Pilih status pajak harga penawaran")}
     </div>
   );
 }
@@ -212,12 +213,14 @@ const GroupTitle = ({ children }: { children: React.ReactNode }) => (
 const hint = (t: string) => <small className="mut" style={{ display: "block", marginTop: 4 }}>{t}</small>;
 
 /** Ongkir, PPN, PPh (Rp/%) serta Margin, Fee Dinas, Fee Sales, Fee Leader Sales; semua angka diisi manual, keterangan kecil menjelaskan asal hitungannya. */
-function MarginFields({ keyId, item, view, off, onChange }: {
+function MarginFields({ keyId, item, view, off, onChange, children }: {
   keyId: string;
   item: Partial<Record<"ongkir" | MarginKey, number | string>>;
   view: MarginView;
   off: (f: Field) => boolean;
   onChange: (patch: MarginPatch) => void;
+  /** Total HPP, tampil tepat setelah Ongkir. */
+  children: React.ReactNode;
 }) {
   const pctInput = (f: MarginKey, id: string) => (
     <input id={id} type="number" inputMode="decimal" min={0} max={99.99} step="any" disabled={off(f)} value={item[f] ?? ""} onChange={(e) => onChange({ [f]: e.target.value === "" ? "" : Number(e.target.value) })} />
@@ -229,6 +232,7 @@ function MarginFields({ keyId, item, view, off, onChange }: {
         <NumberInput id={`og-${keyId}`} disabled={off("ongkir")} value={item.ongkir ?? ""} onChange={(v) => onChange({ ongkir: v })} />
         {hint("Menambah biaya: Total HPP + ongkir")}
       </div>
+      {children}
       <GroupTitle>Fee dan margin</GroupTitle>
       {([["feeDinasPct", "Fee Dinas", "fd"], ["feeSalesPct", "Fee Sales", "fs"], ["feeLeaderSalesPct", "Fee Leader Sales", "fl"], ["marginPct", "Margin", "mg"]] as const).map(([f, label, pre]) => (
         <div className="field-pair" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,3fr)" }} key={f}>
@@ -250,7 +254,7 @@ function MarginFields({ keyId, item, view, off, onChange }: {
 }
 
 /** Daftar vendor alternatif (maks 5) untuk satu barang atau satu produk alternatif. */
-function AltVendorList({ keyId, alts, onChange, company, vendors, required, vendorOff, hargaOff, qtyOff, taxOff }: {
+function AltVendorList({ keyId, alts, onChange, company, vendors, required, vendorOff, hargaOff, qtyOff, taxOff, off, viewOf, sale }: {
   keyId: string;
   alts: AltVendor[];
   onChange: (alts: AltVendor[]) => void;
@@ -261,6 +265,9 @@ function AltVendorList({ keyId, alts, onChange, company, vendors, required, vend
   hargaOff: boolean;
   qtyOff: boolean;
   taxOff: boolean;
+  off: (f: Field) => boolean;
+  viewOf: (x: AltVendor) => MarginView;
+  sale: (x: AltVendor) => string;
 }) {
   const R = required ? <Req /> : null;
   const update = (k: number, patch: Partial<AltVendor>) => onChange(alts.map((a, n) => (n === k ? { ...a, ...patch } : a)));
@@ -303,10 +310,23 @@ function AltVendorList({ keyId, alts, onChange, company, vendors, required, vend
             </div>
             </div>
             <TaxFields keyId={`${keyId}-${k}`} harga={a.hargaPenawaran} sudah={a.sudahTermasukPajak ?? ""} required={required} disabled={taxOff} onChange={(patch) => update(k, patch)} />
+            <MarginFields keyId={`${keyId}-${k}`} item={a} view={viewOf(a)} off={off} onChange={(patch) => update(k, patch)}>
+              <div className="field">
+                <label>Total HPP</label>
+                <div className="readonly-value">{actual(a)}</div>
+                {hint(viewOf(a).hppHint)}
+              </div>
+            </MarginFields>
+            <GroupTitle>Harga jual</GroupTitle>
             <div className="field">
-              <label>Total HPP</label>
-              <div className="readonly-value">{actual(a)}</div>
-              {hint("Harga penawaran × realisasi, ditambah pajak bila belum termasuk")}
+              <label htmlFor={`hja-${keyId}-${k}`}>Harga Jual Satuan</label>
+              <NumberInput id={`hja-${keyId}-${k}`} disabled={off("hargaJualSatuan")} value={viewOf(a).unit} onChange={(v) => update(k, { hargaJualSatuan: v, marginPct: "" })} />
+              {hint(viewOf(a).unitHint)}
+            </div>
+            <div className="field">
+              <label>Total Harga Jual</label>
+              <div className="readonly-value">{sale(a)}</div>
+              {hint(viewOf(a).saleHint)}
             </div>
           </div>
         </div>
@@ -714,12 +734,13 @@ export function ProductDetailsTable({
                             onChange={(patch) => setField(id, patch)}
                           />
                         )}
-                        <div className="field">
-                          <label>Total HPP</label>
-                          <div className="readonly-value">{actual({ realisasiPengajuan: value(id, "realisasiPengajuan", it.realisasiPengajuan), hargaPenawaran: value(id, "hargaPenawaran", it.hargaPenawaran), sudahTermasukPajak: value(id, "sudahTermasukPajak", it.sudahTermasukPajak), sudahTermasukInstalasi: value(id, "sudahTermasukInstalasi", it.sudahTermasukInstalasi), biayaInstalasi: value(id, "biayaInstalasi", it.biayaInstalasi) }, it.kategori === "ELEKTRONIK_INSTALASI")}</div>
-                          {hint(viewOf(withEdits(id, it)).hppHint)}
-                        </div>
-                        <MarginFields keyId={id} view={viewOf(withEdits(id, it))} item={{ ongkir: value(id, "ongkir", it.ongkir), marginPct: value(id, "marginPct", it.marginPct), feeDinasPct: value(id, "feeDinasPct", it.feeDinasPct), feeSalesPct: value(id, "feeSalesPct", it.feeSalesPct), feeLeaderSalesPct: value(id, "feeLeaderSalesPct", it.feeLeaderSalesPct) }} off={off} onChange={(patch) => setField(id, patch)} />
+                        <MarginFields keyId={id} view={viewOf(withEdits(id, it))} item={{ ongkir: value(id, "ongkir", it.ongkir), marginPct: value(id, "marginPct", it.marginPct), feeDinasPct: value(id, "feeDinasPct", it.feeDinasPct), feeSalesPct: value(id, "feeSalesPct", it.feeSalesPct), feeLeaderSalesPct: value(id, "feeLeaderSalesPct", it.feeLeaderSalesPct) }} off={off} onChange={(patch) => setField(id, patch)}>
+                          <div className="field">
+                            <label>Total HPP</label>
+                            <div className="readonly-value">{actual({ realisasiPengajuan: value(id, "realisasiPengajuan", it.realisasiPengajuan), hargaPenawaran: value(id, "hargaPenawaran", it.hargaPenawaran), sudahTermasukPajak: value(id, "sudahTermasukPajak", it.sudahTermasukPajak), sudahTermasukInstalasi: value(id, "sudahTermasukInstalasi", it.sudahTermasukInstalasi), biayaInstalasi: value(id, "biayaInstalasi", it.biayaInstalasi) }, it.kategori === "ELEKTRONIK_INSTALASI")}</div>
+                            {hint(viewOf(withEdits(id, it)).hppHint)}
+                          </div>
+                        </MarginFields>
                         <GroupTitle>Harga jual</GroupTitle>
                         <div className="field">
                           <label htmlFor={`hj-${id}`}>Harga Jual Satuan</label>
@@ -744,6 +765,9 @@ export function ProductDetailsTable({
                             hargaOff={off("hargaPenawaran")}
                             qtyOff={off("realisasiPengajuan")}
                     taxOff={off("sudahTermasukPajak")}
+                            off={off}
+                            viewOf={(a) => viewOf({ ...a, kategori: it.kategori })}
+                            sale={(a) => sale({ ...a, kategori: it.kategori })}
                           />
                         )}
                       </section>
@@ -947,12 +971,13 @@ export function ProductDetailsTable({
                     {it.kategori === "ELEKTRONIK_INSTALASI" && (
                       <InstallFields keyId={n} sudah={p.sudahTermasukInstalasi ?? ""} biaya={p.biayaInstalasi ?? ""} required={req} disabled={off("sudahTermasukInstalasi")} onChange={(patch) => update(k, patch)} />
                     )}
-                    <div className="field">
-                      <label>Total HPP</label>
-                      <div className="readonly-value">{actual(p, it.kategori === "ELEKTRONIK_INSTALASI")}</div>
-                      {hint(viewOf({ ...p, kategori: it.kategori }).hppHint)}
-                    </div>
-                    <MarginFields keyId={n} item={p} view={viewOf({ ...p, kategori: it.kategori })} off={off} onChange={(patch) => update(k, patch)} />
+                    <MarginFields keyId={n} item={p} view={viewOf({ ...p, kategori: it.kategori })} off={off} onChange={(patch) => update(k, patch)}>
+                      <div className="field">
+                        <label>Total HPP</label>
+                        <div className="readonly-value">{actual(p, it.kategori === "ELEKTRONIK_INSTALASI")}</div>
+                        {hint(viewOf({ ...p, kategori: it.kategori }).hppHint)}
+                      </div>
+                    </MarginFields>
                     <GroupTitle>Harga jual</GroupTitle>
                     <div className="field">
                       <label htmlFor={`hj-${n}`}>Harga Jual Satuan</label>
@@ -976,6 +1001,9 @@ export function ProductDetailsTable({
                     hargaOff={off("hargaPenawaran")}
                     qtyOff={off("realisasiPengajuan")}
                     taxOff={off("sudahTermasukPajak")}
+                    off={off}
+                    viewOf={(a) => viewOf({ ...a, kategori: it.kategori })}
+                    sale={(a) => sale({ ...a, kategori: it.kategori })}
                   />
                 </section>
 )}

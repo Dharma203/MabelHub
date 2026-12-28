@@ -6,7 +6,7 @@
  *   npx ts-node scripts/import-ardit-katalog.ts <file.xlsx> --apply --limit 5
  *   npx ts-node scripts/import-ardit-katalog.ts <file.xlsx> --apply          # semua yang belum ada
  *
- * Produk yang `linkArdit`-nya sudah ada di database dilewati, jadi aman dijalankan ulang.
+ * Produk yang link penyedianya (linkArdit/linkMabel/linkMekar) sudah ada di database dilewati, jadi aman dijalankan ulang.
  */
 import fs from "fs";
 import path from "path";
@@ -25,8 +25,12 @@ const BATCH = 25;
 async function main() {
   const args = process.argv.slice(2);
   const file = args.find((a) => !a.startsWith("--") && a.endsWith(".xlsx"));
-  if (!file) throw new Error("Pakai: ts-node scripts/import-ardit-katalog.ts <file.xlsx> [--apply] [--limit N]");
+  if (!file) throw new Error("Pakai: ts-node scripts/import-ardit-katalog.ts <file.xlsx> [--provider ardit|mabel|mekar] [--apply] [--limit N]");
   const apply = args.includes("--apply");
+  const pi = args.indexOf("--provider");
+  const provider = pi >= 0 ? args[pi + 1] : "ardit";
+  const linkKey = ({ ardit: "linkArdit", mabel: "linkMabel", mekar: "linkMekar" } as const)[provider as "ardit"];
+  if (!linkKey) throw new Error("--provider harus ardit, mabel, atau mekar");
   const li = args.indexOf("--limit");
   const limit = li >= 0 ? Number(args[li + 1]) : Infinity;
 
@@ -39,9 +43,9 @@ async function main() {
   try {
     const db = client.db(process.env.MONGODB_DB);
     const existing = new Set(
-      (await db.collection("katalog_produk").find({ linkArdit: { $ne: "" } }, { projection: { linkArdit: 1 } }).toArray()).map((d) => d.linkArdit as string),
+      (await db.collection("katalog_produk").find({ [linkKey]: { $ne: "" } }, { projection: { [linkKey]: 1 } }).toArray()).map((d) => d[linkKey] as string),
     );
-    const pending = parsed.validItems.filter((i) => !i.linkArdit || !existing.has(i.linkArdit));
+    const pending = parsed.validItems.filter((i) => !i[linkKey] || !existing.has(i[linkKey]));
     const alreadyThere = parsed.validItems.length - pending.length;
     const todo = pending.slice(0, limit);
     console.log(`DB ${process.env.MONGODB_DB}, storage ${process.env.STORAGE_DRIVER}: sudah ada ${alreadyThere}, akan diimpor ${todo.length}`);
@@ -50,7 +54,7 @@ async function main() {
     let total = 0;
     let fotoGagal = 0;
     for (let i = 0; i < todo.length; i += BATCH) {
-      const r = await importKatalogItems(db, todo.slice(i, i + BATCH), "Import Inaproc (Ardit)");
+      const r = await importKatalogItems(db, todo.slice(i, i + BATCH), `Import Inaproc (${provider})`);
       total += r.count;
       fotoGagal += r.fotoGagal;
       console.log(`  ${total}/${todo.length} masuk, foto gagal ${fotoGagal}`);

@@ -17,12 +17,14 @@ type View = "table" | "kanban" | "calendar";
 const COLUMNS: { status: TaskStatus; hint: string }[] = [
   { status: "Masuk", hint: "Belum dikerjakan" },
   { status: "Drafting", hint: "Sedang dikerjakan" },
+  { status: "Proses", hint: "Sebagian barang selesai" },
   { status: "Hold", hint: "Menunggu informasi" },
   { status: "Done", hint: "Sudah disubmit" },
 ];
 
 const CAL_LEGEND = [
   { tone: STATUS_TONE.Drafting, label: "Drafting" },
+  { tone: STATUS_TONE.Proses, label: "Proses" },
   { tone: STATUS_TONE.Hold, label: "Hold" },
   { tone: STATUS_TONE.Done, label: "Done" },
   { tone: "cancel", label: "Cancel" },

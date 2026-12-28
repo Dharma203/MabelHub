@@ -130,6 +130,13 @@ export const EXCEL_KATALOG_COLUMNS: ExcelKatalogColumn[] = [
     sample2: "",
   },
   {
+    key: "linkMekar",
+    header: "Link Produk Mekar",
+    width: 30,
+    sample1: "",
+    sample2: "",
+  },
+  {
     key: "persenPajak",
     header: "PPN (%)",
     width: 12,
@@ -427,6 +434,7 @@ export interface ParsedProductItem {
   hargaPartner: number;
   linkMabel: string;
   linkArdit: string;
+  linkMekar: string;
   persenPajak: number;
   hargaSetelahPajak: number;
   jumlahStok: number;
@@ -533,6 +541,7 @@ export async function parseKatalogExcelFile(file: File): Promise<ParseExcelResul
     const hargaPartner = parseNumber(getVal("hargapartnerrp", "hargapartner", "partner"));
     const linkMabel = cleanString(getVal("linkprodukmabel", "linkmabel"));
     const linkArdit = cleanString(getVal("linkprodukardit", "linkardit"));
+    const linkMekar = cleanString(getVal("linkprodukmekar", "linkmekar"));
     const jumlahStok = parseNumber(getVal("jumlahstok", "stok", "stock", "qty"), 0);
     const satuanProduk = cleanString(getVal("satuanproduk", "satuan", "unit")) || "Unit";
     const nilaiTkdn = parseNumber(getVal("nilaitkdn", "tkdn"));
@@ -587,6 +596,7 @@ export async function parseKatalogExcelFile(file: File): Promise<ParseExcelResul
       hargaPartner,
       linkMabel,
       linkArdit,
+      linkMekar,
       persenPajak,
       hargaSetelahPajak,
       jumlahStok,
@@ -679,6 +689,7 @@ export function exportKatalogToExcel(
     { header: "Harga Partner (Rp)", width: 18, key: "hargaPartner", align: "right", isMoney: true },
     { header: "Link Produk Mabel", width: 30, key: "linkMabel", align: "left", isMoney: false },
     { header: "Link Produk Ardit", width: 30, key: "linkArdit", align: "left", isMoney: false },
+    { header: "Link Produk Mekar", width: 30, key: "linkMekar", align: "left", isMoney: false },
     { header: "PPN (%)", width: 10, key: "persenPajak", align: "right", isMoney: false },
     { header: "Harga Tayang (Rp)", width: 20, key: "hargaSetelahPajak", align: "right", isMoney: true },
     { header: "Stok", width: 10, key: "jumlahStok", align: "right", isMoney: false },

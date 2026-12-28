@@ -12,11 +12,9 @@ import { LoadState, RequestStatusPill, StatusTiles, useRequestRows } from "./qms
 import { PieChart } from "@/components/ui/pie-chart";
 import { EmptyRow, Panel } from "@/components/ui/panel";
 import { fmtDate } from "@/lib/format-date";
-import { summarizeByStatus, upcomingDeadlines } from "@/lib/qms-portal";
+import { SUMMARY_STATUSES, summarizeByStatus, upcomingDeadlines } from "@/lib/qms-portal";
 import { SpecialistDashboard } from "./qms-specialist-dashboard";
 import { SphChart } from "./sph-chart";
-
-const STATUSES = ["Masuk", "Drafting", "Hold", "Done", "Cancel"] as const;
 
 function SalesDashboard() {
   const state = useRequestRows("request");
@@ -37,7 +35,7 @@ function SalesDashboard() {
                 {summary.total === 0 ? (
                   <EmptyRow text="Belum ada data." />
                 ) : (
-                  <PieChart label="Jumlah request per status" data={STATUSES.filter((k) => summary[k] > 0).map((k) => ({ label: k, total: summary[k] }))} />
+                  <PieChart label="Jumlah request per status" data={SUMMARY_STATUSES.filter((k) => summary[k] > 0).map((k) => ({ label: k, total: summary[k] }))} />
                 )}
               </div>
             </Panel>

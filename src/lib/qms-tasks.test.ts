@@ -258,7 +258,7 @@ describe("produk alternatif: pajak dan instalasi", () => {
   });
 
   it("cleanAltProducts menyimpan field baru dan membuang nilai tak dikenal", () => {
-    expect(cleanAltProducts([{ sudahTermasukPajak: "Belum", sudahTermasukInstalasi: "x", biayaInstalasi: "" }])[0]).toMatchObject({ sudahTermasukPajak: "Belum", sudahTermasukInstalasi: "", biayaInstalasi: "" });
+    expect(cleanAltProducts([{ sudahTermasukPajak: "Belum", sudahTermasukInstalasi: "x", biayaInstalasi: "" }])[0]).toMatchObject({ sudahTermasukPajak: "Belum (Otomatis Menambah PPN 11%)", sudahTermasukInstalasi: "", biayaInstalasi: "" });
   });
 });
 
@@ -271,6 +271,8 @@ describe("actualTotal", () => {
 
   it("Belum: pajak dan biaya instalasi per unit ikut dihitung", () => {
     expect(actualTotal({ ...base, sudahTermasukPajak: "Belum" })).toBe(2220);
+    expect(actualTotal({ ...base, sudahTermasukPajak: "Belum (Otomatis Menambah PPN 11%)" })).toBe(2220);
+    expect(actualTotal({ ...base, sudahTermasukPajak: "Belum (Jangan Otomatis Menambah Pajak)" })).toBe(2000);
     expect(actualTotal({ ...base, sudahTermasukInstalasi: "Belum", biayaInstalasi: 50 }, true)).toBe(2100);
     expect(actualTotal({ ...base, sudahTermasukPajak: "Belum", sudahTermasukInstalasi: "Belum", biayaInstalasi: 50 }, true)).toBe(2320);
   });

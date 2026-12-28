@@ -17,7 +17,7 @@ import { formatRupiah } from "@/lib/format-rupiah";
 import { summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
 import { proposalTotal, type SalesProposal } from "@/lib/sales-proposal";
 
-import { ItemDoneBar } from "./qms-ui";
+import { ItemDoneBar, STATUS_ICON } from "./qms-ui";
 import { RequestRecap } from "./request-recap";
 import { SphDownloadButton } from "./sph-download-button";
 
@@ -132,6 +132,7 @@ export function LoadState({ state, children }: { state: Loaded<unknown>; childre
 const PILL: Record<string, BadgeTone> = {
   Masuk: "todo",
   Drafting: "progress",
+  Proses: "processing",
   Hold: "pending",
   Done: "completed",
   Cancel: "cancelled",
@@ -333,6 +334,7 @@ function ProposalRecap({ proposal, requestId }: { proposal: SalesProposal; reque
 const STAT_TILES = [
   { key: "Masuk", hint: "Belum diproses admin", tone: "amber" },
   { key: "Drafting", hint: "Sedang dikerjakan", tone: "indigo" },
+  { key: "Proses", hint: "Sebagian barang selesai", tone: "violet" },
   { key: "Hold", hint: "Menunggu informasi", tone: "slate" },
   { key: "Done", hint: "Selesai", tone: "green" },
   { key: "Cancel", hint: "Dibatalkan", tone: "red" },
@@ -346,7 +348,7 @@ export function StatusTiles({ summary, label }: { summary: StatusSummary; label:
       label={`Ringkasan ${label}`}
       items={[
         { label: "Total", value: summary.total, hint: label, tone: "navy", icon: TOTAL_ICON },
-        ...STAT_TILES.map((t) => ({ label: t.key, value: summary[t.key], hint: t.hint, tone: t.tone })),
+        ...STAT_TILES.map((t) => ({ label: t.key, value: summary[t.key], hint: t.hint, tone: t.tone, icon: STATUS_ICON[t.key] })),
       ]}
     />
   );

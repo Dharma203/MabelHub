@@ -177,3 +177,11 @@ it("Leader Specialist bisa mengoreksi data Admin Spesialisasi", async () => {
   expect(saved().items[0]).toMatchObject({ merekAdmin: "Axioo", spesifikasiAdmin: "RAM 16", linkInaprocAdmin: "https://a.id", linkEcomAdmin: "https://b.id", hargaTayangAdmin: 2500 });
   expect((await patch({ item: { ...item, linkEcomAdmin: "bukan-url" } })).status).toBe(400);
 });
+
+it("menyimpan ongkir tanpa menyentuh isian lain, dan menolak angka negatif", async () => {
+  const bad = await patch({ ongkir: [{ id: "a", ongkir: -1 }] });
+  expect(bad.status).toBe(400);
+  const res = await patch({ ongkir: [{ id: "a", ongkir: 5000 }] });
+  expect(res.status).toBe(200);
+  expect((await res.json()).data.items).toEqual([{ id: "a", ongkir: 5000 }]);
+});

@@ -94,6 +94,27 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ reques
       return NextResponse.json({ data: { items: changed } });
     }
 
+    if (parsed.value.kind === "ongkir") {
+      const byId = new Map(parsed.value.items.map((e) => [e.id, e.ongkir]));
+      const now = new Date();
+      const changed: { id: string; ongkir: number }[] = [];
+      const items = ((doc.items ?? []) as RequestItem[]).map((it) => {
+        const ongkir = byId.get(String(it.id));
+        if (ongkir === undefined) return it;
+        changed.push({ id: String(it.id), ongkir });
+        return { ...it, ongkir };
+      });
+      if (changed.length === 0) return NextResponse.json({ error: "Barang tidak ditemukan" }, { status: 404 });
+      await col.updateOne({ requestId }, { $set: { items, updatedAt: now } });
+      await db.collection("eproc_history").insertOne({
+        requestId,
+        action: `Ongkir diperbarui untuk ${changed.length} barang`,
+        at: now,
+        by: auth.session.fullName,
+      });
+      return NextResponse.json({ data: { items: changed } });
+    }
+
     if (parsed.value.kind === "offers") {
       const result = await updateOfferPrices(db, auth.session, requestId, parsed.value);
       if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });

@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { ClipText } from "@/components/ui/clip-text";
-import { EPROC_STATUSES, normalizeStatus } from "@/lib/e-procurement-status";
+import { normalizeStatus } from "@/lib/e-procurement-status";
 import { fmtDate } from "@/lib/format-date";
-import { overdueCount, pendingApproval, salesContribution, summarizeByStatus } from "@/lib/qms-portal";
+import { overdueCount, pendingApproval, salesContribution, summarizeByStatus, SUMMARY_STATUSES } from "@/lib/qms-portal";
 
 import { SphChart } from "./sph-chart";
 import { LoadState, RequestStatusPill, useRequestRows, type RequestRow } from "./qms-portal-ui";
@@ -34,6 +34,7 @@ const KIND: Record<Kind, { label: string; detailBase: string; listHref: string; 
 const BAR_TONE: Record<string, string> = {
   Masuk: "#e3a021",
   Drafting: "#4f5bd5",
+  Proses: "#8b5cf6",
   Hold: "#94a3b8",
   Done: "#19a974",
   Cancel: "#dc5a5a",
@@ -99,7 +100,7 @@ export function LeaderDashboard() {
         request: salesContribution(requests.rows.map((r) => ({ name: r.requestor, date: r.tanggalSubmit })), year),
         usulan: salesContribution(usulan.rows.map((r) => ({ name: r.requestor, date: r.tanggalSubmit ?? String(r.usulanSales?.createdAt ?? "") })), year),
       },
-      statusBars: EPROC_STATUSES.map((status) => ({ label: status, count: reqSummary[status], color: BAR_TONE[status] })),
+      statusBars: SUMMARY_STATUSES.map((status) => ({ label: status, count: reqSummary[status], color: BAR_TONE[status] })),
       customerBars: yearBars(requests.rows.map((r) => ({ name: r.pemohon, date: r.tanggalSubmit })), year),
       // Tanpa ", Provinsi X" supaya penulisan lama dan baru terhitung satu lokasi.
       lokasiBars: yearBars(requests.rows.map((r) => ({ name: r.lokasi?.split(",")[0], date: r.tanggalSubmit })), year),
