@@ -32,15 +32,15 @@ export default function RevisionPage() {
           rowKey={(t) => t.key}
           rowHref={taskHref}
           empty="Tidak ada task revisi."
-          head={["Request Number", "Customer", "Product Category", "Total Items", "Last Update", "Approval Status", "Status"]}
+          head={["Request Number", "Customer", "Product Category", "Total Items", "Last Update", "Status", "Status Approval"]}
           row={(t) => [
             <Link key="r" className="mono" href={taskHref(t)}>{t.requestNumber}</Link>,
             <ClipText key="customer">{t.customer}</ClipText>,
             t.categoryLabel,
             `${t.totalItems} item`,
             fmtDate(t.updatedAt),
-            <ApprovalBadge key="a" items={t.items} />,
             <StatusPill key="s" status={t.status} />,
+            <ApprovalBadge key="a" items={t.items} />,
           ]}
         />
       </Panel>

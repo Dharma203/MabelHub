@@ -111,7 +111,7 @@ describe("vendor alternatif di edit approval", () => {
   it("dirapikan, dan tidak ada di hasil bila tidak dikirim", () => {
     expect(parse({}).vendorAlternatif).toBeUndefined();
     expect(parse({ vendorAlternatif: [{ vendor: " V2 ", hargaPenawaran: "9", realisasiPengajuan: "" }] }).vendorAlternatif).toEqual([
-      { vendor: "V2", hargaPenawaran: 9, realisasiPengajuan: "" },
+      { vendor: "V2", hargaPenawaran: 9, realisasiPengajuan: "", sudahTermasukPajak: "" },
     ]);
   });
 
@@ -158,16 +158,20 @@ describe("deriveFinalStatus", () => {
 });
 
 describe("parseApprovalEdit feeMargin", () => {
-  it("menerima margin desimal dan mengosongkan isian kosong", () => {
-    expect(parseApprovalEdit({ feeMargin: { margin: "12.5", feeDinas: 1000, feeSales: "" } })).toEqual({
+  it("menerima margin/fee, harga jual satuan, dan centang PPN per barang; isian kosong tetap kosong", () => {
+    expect(parseApprovalEdit({ feeMargin: { items: [{ id: "a", margin: "12.5", feeDinasPct: 2.5, feeSalesPct: "", feeLeaderSalesPct: 1, hargaJualSatuan: "1500000", hargaJualTermasukPpn: true }] } })).toEqual({
       ok: true,
-      value: { kind: "feeMargin", feeMargin: { margin: 12.5, feeDinas: 1000, feeSales: "" } },
+      value: { kind: "feeMargin", items: [{ id: "a", marginPct: 12.5, feeDinasPct: 2.5, feeSalesPct: "", feeLeaderSalesPct: 1, hargaJualSatuan: 1500000, hargaJualTermasukPpn: true }] },
     });
   });
 
-  it("menolak margin di atas 100, fee negatif, dan bukan angka", () => {
-    expect(parseApprovalEdit({ feeMargin: { margin: 101 } }).ok).toBe(false);
-    expect(parseApprovalEdit({ feeMargin: { feeDinas: -1 } }).ok).toBe(false);
-    expect(parseApprovalEdit({ feeMargin: { feeSales: "abc" } }).ok).toBe(false);
+  it("menolak daftar barang hilang, barang tanpa id, persentase 100 ke atas, dan bukan angka", () => {
+    const row = { id: "a" };
+    expect(parseApprovalEdit({ feeMargin: {} }).ok).toBe(false);
+    expect(parseApprovalEdit({ feeMargin: { items: [{ margin: 5 }] } }).ok).toBe(false);
+    expect(parseApprovalEdit({ feeMargin: { items: [{ ...row, margin: 100 }] } }).ok).toBe(false);
+    expect(parseApprovalEdit({ feeMargin: { items: [{ ...row, feeLeaderSalesPct: 100 }] } }).ok).toBe(false);
+    expect(parseApprovalEdit({ feeMargin: { items: [{ ...row, feeSalesPct: "abc" }] } }).ok).toBe(false);
+    expect(parseApprovalEdit({ feeMargin: { items: [{ ...row, hargaJualSatuan: -1 }] } }).ok).toBe(false);
   });
 });

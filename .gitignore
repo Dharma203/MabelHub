@@ -82,3 +82,6 @@ coverage/
 # hasil scraper inaproc
 /scripts/.cache/
 /scripts/output/
+
+# kredensial testing
+docs/kredensial-testing.md

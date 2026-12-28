@@ -506,7 +506,7 @@ export default function ProdukDetailPage({
                           download={doc.name || true}
                           className={`flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg text-xs font-bold transition-colors ring-1 ${
                             doc.isLocked || !doc.url
-                              ? "bg-gray-50 text-gray-400 ring-gray-200 cursor-not-allowed pointer-events-none"
+                              ? "bg-gray-50 text-gray-400 ring-gray-200 cursor-default pointer-events-none"
                               : "bg-green-50 text-green-700 hover:bg-green-100 ring-green-200"
                           }`}
                           title="Unduh dokumen"

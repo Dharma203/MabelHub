@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipe Kalkulator Fee</title>
+<style>
+  :root { --ink:#1d2433; --mute:#6b7488; --line:#dde2ec; --bg:#f3f5f9; --card:#fff; --brand:#1f4fd8; --brand-soft:#e8eefc; --ok:#12805c; --bad:#c0392b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  main { width:100%; padding:24px clamp(16px, 3vw, 48px) 48px; display:flex; flex-direction:column; gap:16px; }
+  h1 { font-size:20px; margin:0; }
+  h2 { font-size:15px; margin:0; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:8px; }
+  .panel-head { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .panel-body { padding:20px; }
+  .picker { display:flex; gap:8px; flex-wrap:wrap; align-items:end; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--mute); }
+  select, input { height:36px; padding:0 10px; border:1px solid var(--line); border-radius:6px; font:inherit; color:var(--ink); background:#fff; min-width:0; }
+  input:focus, select:focus, button:focus-visible { outline:2px solid var(--brand); outline-offset:1px; }
+  input[readonly] { background:var(--bg); font-weight:600; }
+  button { height:36px; padding:0 16px; border:0; border-radius:6px; background:var(--brand); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button.ghost { background:none; color:var(--bad); padding:0 8px; font-weight:500; }
+  .tablewrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:8px 6px; text-align:right; white-space:nowrap; border-bottom:1px solid var(--line); }
+  th { font-size:12px; color:var(--mute); font-weight:600; }
+  th:first-child, td:first-child { text-align:left; padding-left:20px; }
+  th:last-child, td:last-child { padding-right:20px; }
+  td input { width:110px; text-align:right; }
+  td input.w-sm { width:76px; }
+  th, td { padding:10px 10px; }
+  td.name { white-space:normal; min-width:160px; }
+  td.name small { display:block; color:var(--mute); }
+  tfoot td { font-weight:700; background:var(--brand-soft); border-bottom:0; }
+  .empty { padding:32px 20px; text-align:center; color:var(--mute); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; }
+  .grid4 { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:16px; }
+  .pct { position:relative; } .pct input { width:100%; padding-right:28px; text-align:right; }
+  .pct::after { content:"%"; position:absolute; right:10px; bottom:8px; color:var(--mute); }
+  .rp { font-size:12px; color:var(--mute); }
+  .note { font-size:12px; color:var(--mute); margin:8px 0 0; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  .sum { display:flex; justify-content:space-between; margin-top:16px; padding-top:12px; border-top:1px solid var(--line); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kalkulator fee barang</h1>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Pilih barang</h2></div>
+    <div class="panel-body picker">
+      <label style="flex:1;min-width:240px">Barang
+        <select id="pick" aria-label="Pilih barang"></select>
+      </label>
+      <label>Jumlah <input id="pickQty" type="number" min="1" value="1" style="width:80px"></label>
+      <button id="add" type="button">Tambah barang</button>
+    </div>
+  </section>
+
+  <div id="groups" style="display:flex;flex-direction:column;gap:16px"></div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Total &amp; nilai kontrak</h2></div>
+    <div class="panel-body">
+      <div class="grid">
+        <label>Total semua barang <input id="total" readonly></label>
+        <label>Nilai kontrak <input id="kontrak" readonly></label>
+        <label>Nilai terima <input id="terima" readonly></label>
+      </div>
+      <p class="note">Nilai kontrak = total. Nilai terima = nilai kontrak ÷ 1,11 × 0,985.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Pembagian fee dari nilai terima</h2></div>
+    <div class="panel-body">
+      <div class="grid4" id="splits"></div>
+      <div class="sum"><span>Total fee <span id="splitPct"></span></span><span id="splitRp"></span></div>
+      <div class="sum" style="border:0;margin:0;padding-top:4px"><span>Sisa nilai terima</span><span id="splitSisa"></span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const CATALOG = [
+  { cat:"Alat Tulis", name:"Kertas HVS A4 (rim)", harga:50000 },
+  { cat:"Alat Tulis", name:"Pulpen gel (lusin)", harga:40000 },
+  { cat:"Elektronik", name:"Laptop 14 inci", harga:8000000 },
+  { cat:"Elektronik", name:"Printer laser", harga:3000000 },
+  { cat:"Furnitur", name:"Kursi kerja ergonomis", harga:1500000 },
+  { cat:"Furnitur", name:"Lemari arsip besi", harga:2000000 },
+];
+const SPLITS = [["dinas","Fee dinas"],["marketing","Fee marketing"],["sales","Fee sales"],["leader","Fee leader"]];
+const rp = n => "Rp " + Math.round(n).toLocaleString("id-ID");
+const val = v => Number(v) || 0;
+
+const items = [];
+const split = { dinas:0, marketing:0, sales:0, leader:0 };
+let seq = 0;
+
+function calc(i) {
+  const base = i.harga * i.qty;
+  const pajak = base * i.pajak / 100;
+  const margin = (base + pajak + i.ongkir) * i.margin / 100;
+  return { margin, base, totalPO: base + pajak + i.ongkir, feeUser: (base + pajak + i.ongkir) * i.feeUser / 100, feeIns: (base + pajak + i.ongkir) * i.feeIns / 100, total: base + pajak + i.ongkir + margin };
+}
+const r2 = n => Math.round(n * 100) / 100;
+// fee user + fee kantor = margin %; yang diubah dibatasi maks margin, yang lain mengisi sisanya
+function balance(i, changed) {
+  if (changed === "margin") changed = "feeUser";
+  const other = changed === "feeUser" ? "feeIns" : "feeUser";
+  i[changed] = Math.min(i[changed], i.margin);
+  i[other] = r2(i.margin - i[changed]);
+  for (const k of ["feeUser", "feeIns"]) {
+    const el = document.querySelector(`[data-key="${k}"][data-id="${i.id}"]`);
+    if (el && el !== document.activeElement) el.value = i[k];
+  }
+}
+
+function numInput(i, key, cls = "") {
+  return `<input class="${cls}" type="number" min="0" step="any" value="${i[key]}" data-id="${i.id}" data-key="${key}" aria-label="${key}">`;
+}
+
+function render() {
+  const cats = [...new Set(items.map(i => i.cat))];
+  document.getElementById("groups").innerHTML = items.length ? cats.map(cat => `
+    <section class="panel">
+      <div class="panel-head"><h2>${cat}</h2></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Barang</th><th>Harga</th><th>Jml</th><th>Pajak %</th><th>Ongkir (Rp)</th><th>Margin %</th>
+          <th>Fee user %</th><th>Fee kantor %</th><th>Fee user</th><th>Fee kantor</th><th>Total + pajak &amp; ongkir</th><th>Margin (Rp)</th><th>Total + margin</th><th></th></tr></thead>
+        <tbody>${items.filter(i => i.cat === cat).map(i => `
+          <tr>
+            <td class="name">${i.name}</td>
+            <td>${rp(i.harga)}</td>
+            <td>${numInput(i, "qty", "w-sm")}</td>
+            <td>${numInput(i, "pajak", "w-sm")}</td>
+            <td>${numInput(i, "ongkir")}</td>
+            <td>${numInput(i, "margin", "w-sm")}</td>
+            <td>${numInput(i, "feeUser", "w-sm")}</td>
+            <td>${numInput(i, "feeIns", "w-sm")}</td>
+            <td data-out="feeUser" data-id="${i.id}"></td>
+            <td data-out="feeIns" data-id="${i.id}"></td>
+            <td data-out="totalPO" data-id="${i.id}"></td>
+            <td data-out="margin" data-id="${i.id}"></td>
+            <td data-out="total" data-id="${i.id}"></td>
+            <td><button class="ghost" data-del="${i.id}" title="Hapus ${i.name}" aria-label="Hapus ${i.name}">Hapus</button></td>
+          </tr>`).join("")}
+        </tbody>
+        <tfoot><tr><td colspan="12">Subtotal ${cat}</td><td data-sub="${cat}"></td><td></td></tr></tfoot>
+      </table></div>
+      <p class="note" style="padding:0 20px 12px">Fee user dan fee kantor adalah pembagian margin %: fee user + fee kantor selalu sama dengan margin %. Isi salah satu, yang lain otomatis terisi sisanya.</p>
+    </section>`).join("")
+    : `<section class="panel"><div class="empty">Belum ada barang. Pilih barang di atas, lalu klik Tambah barang.</div></section>`;
+  update();
+}
+
+function update() {
+  let total = 0;
+  const subs = {};
+  for (const i of items) {
+    const c = calc(i);
+    total += c.total;
+    subs[i.cat] = (subs[i.cat] || 0) + c.total;
+    const set = (k, v) => { const el = document.querySelector(`[data-out="${k}"][data-id="${i.id}"]`); if (el) el.textContent = rp(v); };
+    set("feeUser", c.feeUser); set("feeIns", c.feeIns); set("totalPO", c.totalPO); set("margin", c.margin); set("total", c.total);
+  }
+  document.querySelectorAll("[data-sub]").forEach(el => el.textContent = rp(subs[el.dataset.sub] || 0));
+  const terima = total / 1.11 * 0.985;
+  document.getElementById("total").value = rp(total);
+  document.getElementById("kontrak").value = rp(total);
+  document.getElementById("terima").value = rp(terima);
+
+  const pct = Object.values(split).reduce((a, b) => a + b, 0);
+  document.querySelectorAll("[data-rp]").forEach(el => el.textContent = rp(terima * split[el.dataset.rp] / 100));
+  const p = document.getElementById("splitPct");
+  p.textContent = `(${+pct.toFixed(2)}%)`;
+  p.className = pct > 100 ? "bad" : "";
+  document.getElementById("splitRp").textContent = rp(terima * pct / 100);
+  const sisa = document.getElementById("splitSisa");
+  sisa.textContent = rp(terima * (100 - pct) / 100);
+  sisa.className = pct > 100 ? "bad" : "ok";
+}
+
+document.getElementById("splits").innerHTML = SPLITS.map(([k, label]) =>
+  `<div><label>${label}<span class="pct"><input type="number" min="0" step="any" value="0" data-split="${k}" aria-label="${label} dalam persen"></span></label><div class="rp" data-rp="${k}"></div></div>`).join("");
+
+document.getElementById("pick").innerHTML = CATALOG.map((c, n) => `<option value="${n}">${c.cat} — ${c.name} (${rp(c.harga)})</option>`).join("");
+
+document.getElementById("add").onclick = () => {
+  const c = CATALOG[document.getElementById("pick").value];
+  const qty = Math.max(1, val(document.getElementById("pickQty").value));
+  items.push({ id: ++seq, ...c, qty, pajak: 11, ongkir: 0, margin: 0, feeUser: 0, feeIns: 0 });
+  render();
+};
+
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.split) { split[t.dataset.split] = Math.max(0, val(t.value)); update(); }
+  else if (t.dataset.key) {
+    const i = items.find(i => i.id == t.dataset.id);
+    i[t.dataset.key] = Math.max(0, val(t.value));
+    if (["margin", "feeUser", "feeIns"].includes(t.dataset.key)) balance(i, t.dataset.key);
+    update();
+  }
+});
+document.addEventListener("click", e => {
+  const id = e.target.dataset.del;
+  if (id) { items.splice(items.findIndex(i => i.id == id), 1); render(); }
+});
+render();
+</script>
+</body>
+</html>

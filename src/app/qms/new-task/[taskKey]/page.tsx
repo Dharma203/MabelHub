@@ -23,7 +23,7 @@ import { supplierKategoriFor } from "@/lib/supplier";
 import { ProductDetailsTable } from "../../product-details-table";
 import { VendorModal } from "../../vendor-modal";
 import { useBrandPhotos } from "../../use-brand-photos";
-import { PageState, StatusPill } from "../../qms-ui";
+import { ApprovalBadge, PageState, StatusPill } from "../../qms-ui";
 
 const TABS = ["Overview", "Product Details", "Task History"] as const;
 type Tab = (typeof TABS)[number];
@@ -184,8 +184,9 @@ export default function TaskDetailPage() {
                 ["Sisa Waktu", remainingLabel(task.deadline, nowMs)],
                 ["Product Category", task.categoryLabel],
                 ["PIC", task.pic],
+                ["Status Approval", <ApprovalBadge key="a" items={task.items} />],
                 ["Catatan Sales", task.notes || "-"],
-              ].map(([k, v]) => <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              ].map(([k, v]) => <div className="kv" key={String(k)}><dt>{k}</dt><dd>{v}</dd></div>)}
             </dl>
           </div>
         )}
@@ -224,6 +225,7 @@ export default function TaskDetailPage() {
               return ok;
             }}
             canEdit={(f) => f !== "paguPerItem" && f !== "feedbackLeader"}
+            showApprovalStatus
             onStatus={(id, st) => {
               const it = task.items.find((x) => (x.id ?? "") === id);
               const err = st === "Done" && it ? doneError({ ...it, ...edits[id] }, true) : null;

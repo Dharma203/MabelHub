@@ -102,7 +102,7 @@ export default function MultiSelectFilter({
         aria-haspopup="true"
         aria-label={single ? `${label}: ${summary}` : `Filter ${label}`}
         className={cn(
-          "flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2.5 text-left transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2.5 text-left transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-50",
           single
             ? cn("border-input bg-background px-3 text-sm shadow-xs", !value.length && "text-muted-foreground")
             : value.length

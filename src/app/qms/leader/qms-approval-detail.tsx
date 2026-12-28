@@ -8,7 +8,8 @@ import { useSession } from "@/components/session/SessionProvider";
 import { ProposalPreview } from "@/components/sales-proposal/proposal-preview";
 import { ProposalSummary } from "@/components/sales-proposal/proposal-summary";
 import { isLeaderSalesPortal } from "@/lib/roles";
-import { APPROVAL_ROLES, ITEM_APPROVAL_STATUSES, PROPOSAL_STATUS_BY_FINAL, QMS_FINAL_STATUSES, deriveFinalStatus, type FeeMargin } from "@/lib/approval-edit";
+import { APPROVAL_ROLES, ITEM_APPROVAL_STATUSES, PROPOSAL_STATUS_BY_FINAL, QMS_FINAL_STATUSES, deriveFinalStatus } from "@/lib/approval-edit";
+import { PPH_PCT, PPN_PCT, computeFeeMargin } from "@/lib/fee-margin";
 import {
   categoryLabel,
   categoryProgress,
@@ -16,7 +17,7 @@ import {
   orderedCategories,
 } from "@/lib/e-procurement-approval";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
-import { doneError, withCurrentOption, type AltProduct, type AltVendor, type QmsRequestItem } from "@/lib/qms-tasks";
+import { doneError, idr, withCurrentOption, type AltProduct, type AltVendor, type QmsRequestItem } from "@/lib/qms-tasks";
 import { SALES_PROPOSAL_SOURCE, defaultTerms, proposalQuotationItems, type SalesProposal } from "@/lib/sales-proposal";
 import { formatSegmen } from "@/lib/segmen";
 
@@ -31,8 +32,8 @@ import { RequestStatusPill } from "../qms-portal-ui";
 import { pctTone } from "../qms-ui";
 import { LegacyEmbed } from "@/components/ui/legacy-embed";
 import { EmptyRow, Panel } from "@/components/ui/panel";
-import { Tabs } from "@/components/ui/tabs";
 import { ThousandsInput } from "@/components/ui/thousands-input";
+import { Tabs } from "@/components/ui/tabs";
 
 type Item = {
   id?: string;
@@ -44,6 +45,14 @@ type Item = {
   paguPerItem?: number | string;
   hargaTayang?: number | string;
   hargaTayangAdmin?: number | string;
+  merekAdmin?: string;
+  marginPct?: number | string;
+  feeDinasPct?: number | string;
+  feeSalesPct?: number | string;
+  feeLeaderSalesPct?: number | string;
+  hargaJualSatuan?: number | string;
+  hargaJualTermasukPpn?: boolean;
+  sudahTermasukPajak?: string;
   hargaPenawaran?: number | string;
   linkInaproc?: string;
   linkEcom?: string;
@@ -81,7 +90,6 @@ type Detail = {
   brandPhotos?: Record<string, string>;
   brandThumbs?: Record<string, string>;
   termsSph?: string[];
-  feeMargin?: FeeMargin;
 };
 
 /** Tanggal status kategori; klaim lama belum mencatatnya: Done memakai barang Done terakhir, Drafting memakai awal pengerjaan. */
@@ -96,7 +104,7 @@ function statusDateOf(claim: Claim | undefined, status: string | undefined, item
 
 const dash = (v: unknown) => (v === undefined || v === null || v === "" ? "-" : String(v));
 
-type EditValue = string | number | AltVendor[] | AltProduct[];
+type EditValue = string | number | boolean | AltVendor[] | AltProduct[];
 
 const TEXT_FIELDS = ["spesifikasi", "perusahaanAdminItem", "vendorAdminItem", "linkInaproc", "linkEcom", "tayangInaprocAdmin", "statusBarangAdmin", "statusApprovalItem", "feedbackLeader", "spesifikasiAdmin", "merekAdmin", "linkInaprocAdmin", "linkEcomAdmin"];
 
@@ -164,14 +172,80 @@ function ApprovalTab({
   );
 }
 
-/** Margin (persen, boleh desimal), Fee Dinas, dan Fee Sales per request. */
-function MarginFeeTab({ detail, readOnly, onSaved, notify }: { detail: Detail; readOnly: boolean; onSaved: (v: FeeMargin) => void; notify: (m: string) => void }) {
-  const saved = detail.feeMargin;
-  const [form, setForm] = useState<FeeMargin>({ margin: saved?.margin ?? "", feeDinas: saved?.feeDinas ?? "", feeSales: saved?.feeSales ?? "" });
+const itemName = (it: Item) => it.merekAdmin || it.merek || it.subKategori || "-";
+
+type PriceRow = { key?: string; name: string; vendor?: string; qty: number; price?: number | string };
+
+/** Tabel barang, qty, harga satuan, dan subtotal; dipakai Harga Penayangan, Harga Vendor, dan Vendor Alternatif. */
+function PriceTable({ rows, total, totalLabel, priceHead, withVendor = false }: { rows: PriceRow[]; total: number; totalLabel: string; priceHead: string; withVendor?: boolean }) {
+  const head = ["Barang", ...(withVendor ? ["Vendor"] : []), "Qty", priceHead, "Subtotal"];
+  return (
+    <div className="table-wrap" tabIndex={0}>
+      <table className="stack">
+        <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>
+          {rows.length === 0 ? (
+            <tr><td colSpan={head.length}>Belum ada barang.</td></tr>
+          ) : rows.map((r, i) => (
+            <tr key={r.key ?? i}>
+              <td data-label="Barang" data-primary="">{r.name}</td>
+              {withVendor && <td data-label="Vendor">{dash(r.vendor)}</td>}
+              <td data-label="Qty">{r.qty || "-"}</td>
+              <td data-label={priceHead}>{r.price ? idr(r.price) : "-"}</td>
+              <td data-label="Subtotal">{r.price ? idr(Number(r.price) * r.qty) : "-"}</td>
+            </tr>
+          ))}
+        </tbody>
+        {rows.length > 0 && <tfoot><tr><th colSpan={head.length - 1} scope="row">{totalLabel}</th><th>{idr(total)}</th></tr></tfoot>}
+      </table>
+    </div>
+  );
+}
+
+/** Garis tepi input di dalam tabel dibuat terlihat jelas. */
+const INPUT_BORDER = { border: "1px solid #94a3b8", borderRadius: 6, background: "#fff" } as const;
+const PCT_INPUT = { type: "number", inputMode: "decimal", min: 0, max: 100, step: "any" } as const;
+
+type PctKey = "feeDinasPct" | "feeSalesPct" | "feeLeaderSalesPct" | "marginPct";
+type Row = Record<PctKey, number | ""> & { hargaJualSatuan: number | ""; hargaJualTermasukPpn: boolean };
+/** Urutan kolom sama dengan Product Details: fee dahulu, margin terakhir. */
+const PCT_COLS: [PctKey, string][] = [["feeDinasPct", "Fee Dinas (%)"], ["feeSalesPct", "Fee Sales (%)"], ["feeLeaderSalesPct", "Fee Leader Sales (%)"], ["marginPct", "Margin (%)"]];
+const pctOf = (v: unknown): number | "" => (v === "" || v == null || !Number.isFinite(Number(v)) ? "" : Number(v));
+const isLive = (it: Item) => it.statusBarangAdmin?.toLowerCase() !== "cancel";
+const BAR: [string, string][] = [["Pajak / potongan", "#8799b8"], ["Biaya proyek", "#d5deec"], ["Fee Dinas", "#9cc3f2"], ["Fee Sales", "#6aa6ec"], ["Fee Leader Sales", "#3f7fd0"], ["Laba", "#48d597"]];
+const LABA = BAR.length - 1;
+const LIGHT = "#566176";
+
+/** Preview margin & fee; Leader mengatur margin, fee, harga jual, dan centang PPN tiap barang, hasilnya menggantikan isian Admin Spesialis. */
+function MarginFeeTab({ detail, items, overview, readOnly, onSaved, notify }: { detail: Detail; items: Item[]; overview: [string, React.ReactNode][]; readOnly: boolean; onSaved: (rows: Record<string, number | string | boolean>[]) => void; notify: (m: string) => void }) {
+  const saved = useMemo<Record<string, Row>>(() => Object.fromEntries(items.filter(isLive).map((it) => [it.id ?? "", {
+    feeDinasPct: pctOf(it.feeDinasPct), feeSalesPct: pctOf(it.feeSalesPct), feeLeaderSalesPct: pctOf(it.feeLeaderSalesPct), marginPct: pctOf(it.marginPct),
+    hargaJualSatuan: pctOf(it.hargaJualSatuan), hargaJualTermasukPpn: it.hargaJualTermasukPpn ?? it.sudahTermasukPajak === "Sudah",
+  }])), [items]);
+  const [rows, setRows] = useState<Record<string, Row>>(saved);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const dirty = form.margin !== (saved?.margin ?? "") || form.feeDinas !== (saved?.feeDinas ?? "") || form.feeSales !== (saved?.feeSales ?? "");
-  const setFee = (k: "feeDinas" | "feeSales") => (v: number | "") => setForm((f) => ({ ...f, [k]: v }));
+  const dirty = JSON.stringify(rows) !== JSON.stringify(saved);
+  const patchRow = (id: string, patch: Partial<Row>) => setRows((f) => ({ ...f, [id]: { ...f[id], ...patch } }));
+  const preview = useMemo(() => items.map((it) => (rows[it.id ?? ""] ? { ...it, ...rows[it.id ?? ""] } : it)), [items, rows]);
+  const calc = useMemo(() => computeFeeMargin(preview), [preview]);
+  const live = items.filter(isLive);
+  const nt = calc.nilaiTerima;
+  const feeTotal = calc.feeDinas + calc.feeSales + calc.feeLeaderSales;
+  const share = (rp: number) => (nt ? Math.round((rp / nt) * 10000) / 100 : 0);
+  const feeRows: [string, number][] = [["Fee Dinas", calc.feeDinas], ["Fee Sales", calc.feeSales], ["Fee Leader Sales", calc.feeLeaderSales]];
+  const sisa = nt - feeTotal;
+  // Aliran total tagihan seperti kalkulator: pajak/potongan, biaya, fee, laba.
+  const seg = [calc.gross - nt, calc.biaya, calc.feeDinas, calc.feeSales, calc.feeLeaderSales, Math.max(0, calc.margin)];
+  // Deal bila semua barang dihitung dari margin yang diatur (tanpa harga jual satuan manual).
+  const minDeal = useMemo(() => computeFeeMargin(preview.map((x) => ({ ...x, hargaJualSatuan: "" }))).hargaJual, [preview]);
+  const incomplete = live.some((it) => !(computeFeeMargin([it]).hpp > 0));
+  const status = incomplete
+    ? { text: "Sementara, data belum lengkap", bg: "#f5c84f", fg: "#332400" }
+    : calc.margin < 0 ? { text: "Rugi", bg: "#ff8d8d", fg: "#3b0508" }
+    : calc.hargaJual < minDeal - 0.5 ? { text: "Di bawah target margin", bg: "#f5c84f", fg: "#332400" }
+    : { text: "Margin sehat", bg: "#48d597", fg: "#06281a" };
+  const segSum = seg.reduce((n, v) => n + Math.max(0, v), 0);
 
   async function save() {
     setSaving(true);
@@ -181,11 +255,11 @@ function MarginFeeTab({ detail, readOnly, onSaved, notify }: { detail: Detail; r
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ feeMargin: form }),
+        body: JSON.stringify({ feeMargin: { items: Object.entries(rows).map(([id, r]) => ({ id, margin: r.marginPct, feeDinasPct: r.feeDinasPct, feeSalesPct: r.feeSalesPct, feeLeaderSalesPct: r.feeLeaderSalesPct, hargaJualSatuan: r.hargaJualSatuan, hargaJualTermasukPpn: r.hargaJualTermasukPpn })) } }),
       });
-      const json = (await res.json().catch(() => ({}))) as { data?: { feeMargin: FeeMargin }; error?: string };
+      const json = (await res.json().catch(() => ({}))) as { data?: { items: Record<string, number | string | boolean>[] }; error?: string };
       if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal menyimpan margin & fee");
-      onSaved(json.data.feeMargin);
+      onSaved(json.data.items);
       notify("Margin & fee disimpan");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal menyimpan margin & fee");
@@ -194,31 +268,128 @@ function MarginFeeTab({ detail, readOnly, onSaved, notify }: { detail: Detail; r
     }
   }
 
+  const off = saving || readOnly;
   return (
-    <div className="panel-body">
-      <h3 className="form-section">Margin & Fee</h3>
-      <div className="form-grid">
-        <div className="field">
-          <label htmlFor="mf-margin">Margin (%)</label>
-          <input id="mf-margin" type={readOnly ? "text" : "number"} inputMode="decimal" min={0} max={100} step="any" disabled={saving || readOnly} value={form.margin} onChange={(e) => setForm((f) => ({ ...f, margin: e.target.value === "" ? "" : Number(e.target.value) }))} />
-        </div>
-        <div className="field">
-          <label htmlFor="mf-fee-dinas">Fee Dinas</label>
-          <ThousandsInput id="mf-fee-dinas" disabled={saving || readOnly} value={form.feeDinas} onValueChange={setFee("feeDinas")} />
-        </div>
-        <div className="field">
-          <label htmlFor="mf-fee-sales">Fee Sales</label>
-          <ThousandsInput id="mf-fee-sales" disabled={saving || readOnly} value={form.feeSales} onValueChange={setFee("feeSales")} />
-        </div>
+    <div className="sph-tab">
+      <div className="panel-body">
+        <h3 className="form-section">Overview Request</h3>
+        <dl className="kv-grid">
+          {overview.map(([k, v]) => <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
       </div>
-      {error && <div className="error-box" role="alert" style={{ marginTop: 16, marginBottom: 0 }}>{error}</div>}
-      {!readOnly && (
-        <div className="form-actions" style={{ padding: "20px 0 0", border: 0 }}>
-          <button type="button" className="primary-button" disabled={saving || !dirty} onClick={() => void save()}>
-            {saving ? "Menyimpan…" : "Simpan"}
-          </button>
+      <div className="panel-body section-divider">
+        <h3 className="form-section">Harga Penayangan</h3>
+        <PriceTable rows={live.map((it) => ({ key: it.id, name: itemName(it), qty: Number(it.qty) || 0, price: it.hargaTayangAdmin }))} total={calc.hargaTayang} totalLabel="Total harga penayangan" priceHead="Harga Tayang" />
+      </div>
+      <div className="panel-body section-divider">
+        <h3 className="form-section">Margin & Fee</h3>
+        <p className="section-note">Atur margin, fee, dan harga jual tiap barang; angka awal dari Product Details (Admin Spesialis). Margin dan fee adalah persen dari nilai terima. Mengisi margin menghitung harga jual, mengisi harga jual satuan menghitung margin. Centang PPN bila harga jual sudah termasuk PPN.</p>
+        <div className="table-wrap" tabIndex={0} style={{ marginTop: 16 }}>
+          <table className="stack">
+            <thead><tr><th>Barang</th><th>Qty</th><th>Sudah Termasuk Pajak?</th><th>Total HPP</th>{PCT_COLS.map(([, h]) => <th key={h}>{h}</th>)}<th>Harga Jual Satuan</th><th>Total Harga Jual</th></tr></thead>
+            <tbody>
+              {live.length === 0 ? <tr><td colSpan={PCT_COLS.length + 6}>Belum ada barang.</td></tr> : live.map((it) => {
+                const id = it.id ?? "";
+                const r = rows[id];
+                const prev = preview.filter((x) => x.id === it.id);
+                const one = computeFeeMargin(prev);
+                const qty = Number(it.realisasiPengajuan) || Number(it.qty) || 0;
+                const manual = Number(r?.hargaJualSatuan) > 0;
+                const unit: number | "" = manual ? Number(r?.hargaJualSatuan) : one.hargaJual && qty ? Math.round(one.hargaJual / qty) : "";
+                return (
+                  <tr key={id}>
+                    <td data-label="Barang" data-primary="">{itemName(it)}</td>
+                    <td data-label="Qty">{qty || "-"}</td>
+                    <td data-label="Sudah Termasuk Pajak?"><input type="checkbox" aria-label={`Harga jual sudah termasuk PPN ${itemName(it)}`} disabled={off} checked={r?.hargaJualTermasukPpn === true} onChange={(e) => patchRow(id, { hargaJualTermasukPpn: e.target.checked })} /></td>
+                    <td data-label="Total HPP">{idr(one.hpp + one.ongkir)}</td>
+                    {PCT_COLS.map(([k, h]) => (
+                      <td data-label={h} key={k}>
+                        <input aria-label={`${h} ${itemName(it)}`} {...PCT_INPUT} style={{ width: 88, ...INPUT_BORDER }} disabled={off}
+                          value={k === "marginPct" && r?.marginPct === "" && manual ? one.marginPct : (r?.[k] ?? "")}
+                          onChange={(e) => {
+                            const v = e.target.value === "" ? "" : Number(e.target.value);
+                            patchRow(id, k === "marginPct" ? { marginPct: v, ...(v !== "" && { hargaJualSatuan: "" }) } : { [k]: v });
+                          }} />
+                      </td>
+                    ))}
+                    <td data-label="Harga Jual Satuan">
+                      <ThousandsInput aria-label={`Harga Jual Satuan ${itemName(it)}`} style={{ minWidth: 120, ...INPUT_BORDER }} disabled={off} value={unit} onValueChange={(v) => patchRow(id, { hargaJualSatuan: v, marginPct: "" })} />
+                    </td>
+                    <td data-label="Total Harga Jual">{one.invalid || !one.hargaJual ? "-" : idr(one.hargaJual)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-      )}
+        {calc.invalid && <div className="error-box" role="alert" style={{ marginTop: 16, marginBottom: 0 }}>Margin + semua fee (dan PPh) harus kurang dari 100%. Barang yang melebihi tidak ikut dihitung.</div>}
+      </div>
+      <div className="panel-body section-divider">
+        <h3 className="form-section">Total & Nilai Kontrak</h3>
+        <dl className="kv-grid">
+          <div className="kv"><dt>Total semua barang</dt><dd><strong>{idr(calc.hargaJual)}</strong></dd></div>
+          <div className="kv"><dt>Nilai kontrak</dt><dd><strong>{idr(calc.hargaJual)}</strong></dd></div>
+          <div className="kv"><dt>Nilai terima</dt><dd><strong>{idr(nt)}</strong></dd></div>
+        </dl>
+        <p className="section-note">Nilai kontrak = total harga jual semua barang. Nilai terima = DPP − PPh {PPH_PCT}%; DPP = harga jual ÷ {1 + PPN_PCT / 100} bila dicentang sudah termasuk PPN, selain itu = harga jual.</p>
+      </div>
+      <div className="panel-body section-divider">
+        <h3 className="form-section">Pembagian Fee dari Nilai Terima</h3>
+        <dl className="kv-grid">
+          {feeRows.map(([k, v]) => <div className="kv" key={k}><dt>{k} ({share(v)}%)</dt><dd>{idr(v)}</dd></div>)}
+          <div className="kv"><dt>Total fee ({share(feeTotal)}%)</dt><dd><strong>{idr(feeTotal)}</strong></dd></div>
+          <div className="kv"><dt>Sisa nilai terima</dt><dd><strong style={{ color: sisa < 0 ? "var(--bad, #b91c1c)" : undefined }}>{idr(sisa)}</strong></dd></div>
+        </dl>
+        <p className="section-note">Sisa nilai terima menutup biaya {idr(calc.biaya)} (HPP + ongkir) dan margin bersih {idr(calc.margin)}.</p>
+      </div>
+      <div className="panel-body section-divider">
+        <div style={{ color: "#14233d" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "20px 40px" }}>
+            <div style={{ flex: "1 1 240px" }}>
+              <span style={{ fontSize: 14, color: LIGHT }}>Laba bersih proyek</span>
+              <b style={{ display: "block", fontSize: "clamp(24px,3.3vw,38px)", lineHeight: 1.1, fontWeight: 600, overflowWrap: "anywhere" }}>{idr(calc.margin)}</b>
+              <span style={{ display: "inline-block", marginTop: 10, padding: "6px 12px", borderRadius: 6, fontSize: 14, fontWeight: 700, background: status.bg, color: status.fg }}>{status.text}</span>
+            </div>
+            <div style={{ flex: "2 1 360px", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: "12px 28px", alignContent: "start" }}>
+              {([
+                ["Net project margin", `${share(calc.margin)}%`],
+                ["Nilai terima", idr(nt)],
+                ["Deal kontrak", idr(calc.hargaJual)],
+                ["Total biaya proyek", idr(calc.biaya)],
+                ["Total fee dan insentif", idr(feeTotal)],
+                ["Harga deal minimum untuk target", idr(minDeal)],
+              ] as const).map(([k, v]) => (
+                <div key={k} style={{ borderTop: "1px solid #d9dde4", paddingTop: 8 }}>
+                  <span style={{ fontSize: 14, color: LIGHT }}>{k}</span>
+                  <b style={{ display: "block", fontSize: "clamp(17px,2.4vw,22px)", fontWeight: 600 }}>{v}</b>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div style={{ marginTop: 22 }}>
+            <p style={{ margin: "0 0 8px", fontSize: 14, color: LIGHT }}>Pembagian total tagihan {idr(calc.gross)}</p>
+            <div role="img" aria-label={BAR.map(([n], i) => `${n} ${idr(seg[i])}`).join(", ")} style={{ display: "flex", height: 34, borderRadius: 4, overflow: "hidden", background: "#e2e8f0" }}>
+              {seg.map((v, i) => <i key={BAR[i][0]} style={{ display: "block", width: `${segSum ? (Math.max(0, v) / segSum) * 100 : 0}%`, background: BAR[i][1] }} />)}
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 22px", marginTop: 8, fontSize: 14 }}>
+              {BAR.map(([n, c], i) => (
+                <span key={n} style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                  <span aria-hidden="true" style={{ width: 11, height: 11, borderRadius: 2, background: i === LABA && calc.margin < 0 ? "#ff8d8d" : c }} />
+                  {i === LABA && calc.margin < 0 ? `Rugi ${idr(-calc.margin)}` : `${n} ${idr(seg[i])}`}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+        {error && <div className="error-box" role="alert" style={{ marginTop: 16, marginBottom: 0 }}>{error}</div>}
+        {!readOnly && (
+          <div className="form-actions" style={{ padding: "20px 0 0", border: 0 }}>
+            <button type="button" className="primary-button" disabled={saving || !dirty} onClick={() => void save()}>
+              {saving ? "Menyimpan…" : "Simpan"}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -604,7 +775,7 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
           onSaveProducts={saveProducts}
           hideVendorPrice={isLeaderSalesPortal(user?.role)}
           setField={(id, patch) => setEdits((e) => ({ ...e, [id]: { ...e[id], ...patch } }))}
-          canEdit={(f) => !viewOnly && f !== "paguPerItem" && (f !== "feedbackLeader" || user?.role === "LEADER_SPECIALIST")}
+          canEdit={(f) => !viewOnly && f !== "paguPerItem" && f !== "sudahTermasukPajak" && f !== "sudahTermasukInstalasi" && f !== "biayaInstalasi" && f !== "ongkir" && f !== "marginPct" && f !== "feeDinasPct" && f !== "feeSalesPct" && f !== "feeLeaderSalesPct" && f !== "hargaJualSatuan" && (f !== "feedbackLeader" || user?.role === "LEADER_SPECIALIST")}
           showApprovalStatus
           onApprovalStatus={viewOnly ? undefined : (id, st) => {
             // Disimpan lewat tombol Simpan di form barang, seperti Status Barang.
@@ -655,7 +826,7 @@ export function QmsApprovalDetail({ listHref, listLabel, viewOnly = false }: { l
       )}
 
       {tab === "Margin & Fee" && (
-        <MarginFeeTab detail={detail} readOnly={viewOnly} onSaved={(feeMargin) => patch(() => ({ feeMargin }))} notify={notify} />
+        <MarginFeeTab detail={detail} items={items} overview={overview} readOnly={viewOnly} onSaved={(rows) => patch((d) => ({ items: d.items?.map((x) => ({ ...x, ...rows.find((r) => r.id === x.id) })) }))} notify={notify} />
       )}
 
       {tab === "Generate SPH" && (

@@ -31,7 +31,7 @@ export default function PendingPage() {
           rowKey={(t) => t.key}
           rowHref={taskHref}
           empty="Tidak ada task pending."
-          head={["Request Number", "Customer", "Product Category", "Pending Reason", "Pending With", "Last Update", "Approval Status", "Status"]}
+          head={["Request Number", "Customer", "Product Category", "Pending Reason", "Pending With", "Last Update", "Status", "Status Approval"]}
           row={(t) => [
             <Link key="r" className="mono" href={taskHref(t)}>{t.requestNumber}</Link>,
             <ClipText key="customer">{t.customer}</ClipText>,
@@ -39,8 +39,8 @@ export default function PendingPage() {
             pendingReasonOf(t.items),
             t.requestor,
             fmtDate(t.updatedAt),
-            <ApprovalBadge key="a" items={t.items} />,
             <StatusPill key="s" status={t.status} />,
+            <ApprovalBadge key="a" items={t.items} />,
           ]}
         />
       </Panel>

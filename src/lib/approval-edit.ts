@@ -54,11 +54,14 @@ export type OfferEdit = { id: string; harga: number };
 export type ProposalSettingsEdit = Partial<{ modeHarga: PriceMode; showTkdn: boolean; showLink: boolean; showHargaTayang: boolean }>;
 export type StockEdit = { id: string; statusStok: StockStatus; indentHari: number | "" };
 
+/** Margin dan fee satu barang (persen dari nilai terima); "" = kosong. Margin terisi menggantikan harga jual satuan manual; harga jual satuan manual menggantikan margin. */
+export type FeeEdit = { id: string; marginPct: number | ""; feeDinasPct: number | ""; feeSalesPct: number | ""; feeLeaderSalesPct: number | ""; hargaJualSatuan: number | ""; hargaJualTermasukPpn: boolean };
+
 export type ApprovalEdit =
   | { kind: "item"; item: ItemEdit }
   | { kind: "offers"; offers: OfferEdit[]; settings: ProposalSettingsEdit; statuses: StockEdit[] }
   | { kind: "terms"; terms: string[] }
-  | { kind: "feeMargin"; feeMargin: FeeMargin }
+  | { kind: "feeMargin"; items: FeeEdit[] }
   | { kind: "altShow"; id: string; index: number; show: boolean }
   | { kind: "final"; statusAkhir: string };
 
@@ -98,8 +101,6 @@ export const isFinalStatus = (value: string) =>
   (QMS_FINAL_STATUSES as readonly string[]).includes(value) ||
   ["rilis kontrak", "barang terkirim ke user", "terbit bast"].some((s) => value.toLowerCase().includes(s));
 
-/** Margin dalam persen (boleh desimal); fee dalam rupiah. Kosong = belum diisi. */
-export type FeeMargin = { margin: number | ""; feeDinas: number | ""; feeSales: number | "" };
 
 type Parsed = { ok: true; value: ApprovalEdit } | { ok: false; error: string };
 
@@ -125,18 +126,25 @@ export function parseApprovalEdit(body: unknown): Parsed {
 
   if (raw.feeMargin !== undefined) {
     const input = record(raw.feeMargin);
-    const read = (v: unknown, max: number): number | "" | null => {
+    const read = (v: unknown): number | "" | null => {
       if (v === "" || v == null) return "";
       const n = Number(v);
-      return Number.isFinite(n) && n >= 0 && n <= max ? n : null;
+      return Number.isFinite(n) && n >= 0 && n < 100 ? n : null;
     };
-    const margin = read(input.margin, 100);
-    const feeDinas = read(input.feeDinas, 1e12);
-    const feeSales = read(input.feeSales, 1e12);
-    if (margin === null) return fail("Margin harus berupa angka 0 sampai 100");
-    if (feeDinas === null) return fail("Fee Dinas harus berupa angka tidak negatif");
-    if (feeSales === null) return fail("Fee Sales harus berupa angka tidak negatif");
-    return { ok: true, value: { kind: "feeMargin", feeMargin: { margin, feeDinas, feeSales } } };
+    if (!Array.isArray(input.items)) return fail("Daftar barang tidak valid");
+    const items: FeeEdit[] = [];
+    for (const entry of input.items) {
+      const e = record(entry);
+      if (!e.id) return fail("Barang tidak dikenali");
+      const row = { marginPct: read(e.margin), feeDinasPct: read(e.feeDinasPct), feeSalesPct: read(e.feeSalesPct), feeLeaderSalesPct: read(e.feeLeaderSalesPct) };
+      const hargaJualSatuan = e.hargaJualSatuan === "" || e.hargaJualSatuan == null ? "" : Number(e.hargaJualSatuan);
+      if (hargaJualSatuan !== "" && (!Number.isFinite(hargaJualSatuan) || hargaJualSatuan < 0)) return fail("Harga Jual Satuan harus berupa angka 0 atau lebih");
+      for (const [k, label] of [["feeDinasPct", "Fee Dinas"], ["feeSalesPct", "Fee Sales"], ["feeLeaderSalesPct", "Fee Leader Sales"], ["marginPct", "Margin"]] as const) {
+        if (row[k] === null) return fail(`${label} harus berupa persentase 0 sampai kurang dari 100`);
+      }
+      items.push({ id: String(e.id), ...(row as Pick<FeeEdit, "marginPct" | "feeDinasPct" | "feeSalesPct" | "feeLeaderSalesPct">), hargaJualSatuan, hargaJualTermasukPpn: e.hargaJualTermasukPpn === true });
+    }
+    return { ok: true, value: { kind: "feeMargin", items } };
   }
 
   if (Array.isArray(raw.terms)) {

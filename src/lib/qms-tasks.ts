@@ -6,6 +6,7 @@ export type AltVendor = {
   vendor?: string;
   hargaPenawaran?: number | string;
   realisasiPengajuan?: number | string;
+  sudahTermasukPajak?: string;
 };
 
 /** Produk pengganti per barang: isian produk seperti Form Quotation plus isian Admin Specialist. */
@@ -21,6 +22,19 @@ export type AltProduct = {
   vendorAdminItem?: string;
   hargaPenawaran?: number | string;
   realisasiPengajuan?: number | string;
+  sudahTermasukPajak?: string;
+  /** Hanya bila barang induknya Elektronik Instalasi. */
+  sudahTermasukInstalasi?: string;
+  biayaInstalasi?: number | string;
+  ongkir?: number | string;
+  marginPct?: number | string;
+  feeDinasPct?: number | string;
+  feeSalesPct?: number | string;
+  feeLeaderSalesPct?: number | string;
+  /** Harga jual satuan manual; bila terisi, margin dihitung balik dan marginPct dikosongkan. */
+  hargaJualSatuan?: number | string;
+  /** Harga jual (bukan harga vendor) sudah termasuk PPN; dicentang Leader di tab Margin & Fee. */
+  hargaJualTermasukPpn?: boolean;
   vendorAlternatif?: AltVendor[];
   catatanAdminItem?: string;
   /** Dipilih Leader di tab Generate SPH: produk ini ikut tampil di surat penawaran. */
@@ -28,6 +42,8 @@ export type AltProduct = {
 };
 
 export const MAX_ALT_PRODUCTS = 5;
+
+const yesNo = (v: unknown) => (v === "Sudah" || v === "Belum" ? v : "");
 
 /** Rapikan produk alternatif dari klien: maksimal 5, teks di-trim, angka valid atau kosong. */
 export function cleanAltProducts(raw: unknown): AltProduct[] {
@@ -45,6 +61,15 @@ export function cleanAltProducts(raw: unknown): AltProduct[] {
     vendorAdminItem: text(a?.vendorAdminItem, 200),
     hargaPenawaran: amount(a?.hargaPenawaran),
     realisasiPengajuan: amount(a?.realisasiPengajuan),
+    sudahTermasukPajak: yesNo(a?.sudahTermasukPajak),
+    sudahTermasukInstalasi: yesNo(a?.sudahTermasukInstalasi),
+    biayaInstalasi: amount(a?.biayaInstalasi),
+    ongkir: amount(a?.ongkir),
+    marginPct: amount(a?.marginPct),
+    feeDinasPct: amount(a?.feeDinasPct),
+    feeSalesPct: amount(a?.feeSalesPct),
+    feeLeaderSalesPct: amount(a?.feeLeaderSalesPct),
+    hargaJualSatuan: amount(a?.hargaJualSatuan),
     vendorAlternatif: cleanAltVendors(a?.vendorAlternatif),
     catatanAdminItem: text(a?.catatanAdminItem, 2000),
     tampilkanSph: a?.tampilkanSph === true,
@@ -60,6 +85,7 @@ export function cleanAltVendors(raw: unknown): AltVendor[] {
     vendor: String(a?.vendor ?? "").trim().slice(0, 200),
     hargaPenawaran: amount(a?.hargaPenawaran),
     realisasiPengajuan: amount(a?.realisasiPengajuan),
+    sudahTermasukPajak: ["Sudah", "Belum"].includes(String(a?.sudahTermasukPajak)) ? String(a.sudahTermasukPajak) : "",
   }));
 }
 
@@ -83,6 +109,19 @@ export type QmsRequestItem = {
   merekAdmin?: string;
   realisasiPengajuan?: number | string;
   hargaPenawaran?: number | string;
+  /** "Sudah" / "Belum": harga penawaran sudah termasuk pajak. Bila Belum, nominal dan persentase pajak wajib terisi. */
+  sudahTermasukPajak?: string;
+  /** Ongkir (Rp) dan persentase dari nilai terima, diisi Admin Spesialis; Leader dapat mengubah persentasenya di tab Margin & Fee. */
+  ongkir?: number | string;
+  marginPct?: number | string;
+  feeDinasPct?: number | string;
+  feeSalesPct?: number | string;
+  feeLeaderSalesPct?: number | string;
+  /** Harga jual satuan manual; bila terisi, margin dihitung balik dan marginPct dikosongkan. */
+  hargaJualSatuan?: number | string;
+  /** Hanya kategori Elektronik Instalasi: "Sudah" / "Belum" termasuk biaya instalasi; bila Belum, biayaInstalasi (Rp) wajib. */
+  sudahTermasukInstalasi?: string;
+  biayaInstalasi?: number | string;
   statusBarangAdmin?: string;
   statusApprovalItem?: string;
   tayangInaprocAdmin?: string;
@@ -188,17 +227,31 @@ export const isRevisionTask = (t: { request: { statusAkhir?: string }; items?: R
 export const isPendingTask = (t: { items?: ReadonlyArray<{ statusApprovalItem?: string; statusBarangAdmin?: string }> }) =>
   (t.items ?? []).some((i) => i.statusApprovalItem === "Hold" && (i.statusBarangAdmin ?? "").toLowerCase() !== "cancel");
 
-/** Task yang tampil di halaman New Task (sudah diambil dan belum dibatalkan); dipakai juga untuk badge sidebar. */
-export const isNewTask = (t: { status: TaskStatus }) => t.status !== "Masuk" && t.status !== "Cancel";
+/** Task yang tampil di halaman New Task (sudah diambil, belum dibatalkan, dan belum Full Approved: yang itu pindah ke Completed); dipakai juga untuk badge sidebar. */
+export const isNewTask = (t: { status: TaskStatus; items: ReadonlyArray<{ statusApprovalItem?: string; statusBarangAdmin?: string }> }) =>
+  t.status !== "Masuk" && t.status !== "Cancel" && taskApprovalStatus(t.items) !== "Full Approved";
 
-/** Ringkasan status approval barang: "Revisi" bila seragam, "Revisi (1) · Approve (2)" bila beragam, "-" bila belum ada. */
-export function approvalSummary(items: ReadonlyArray<{ statusApprovalItem?: string }>): string {
-  const counts = new Map<string, number>();
-  for (const i of items) if (i.statusApprovalItem) counts.set(i.statusApprovalItem, (counts.get(i.statusApprovalItem) ?? 0) + 1);
-  if (counts.size === 0) return "-";
-  if (counts.size === 1) return [...counts.keys()][0];
-  return [...counts].map(([s, n]) => `${s} (${n})`).join(" · ");
+/** Tarif PPN tetap (persen); ditambahkan ke harga penawaran bila Belum termasuk pajak. */
+export const PPN_PCT = 11;
+
+/**
+ * Status approval satu task dari penilaian Leader per barang (barang Cancel diabaikan):
+ * ada yang Revisi -> Revisi; semua Approve -> Full Approved; sebagian Approve -> Partial Approved;
+ * belum ada yang Approve tapi ada yang Hold -> Hold; selain itu kosong.
+ */
+export type TaskApprovalStatus = "Revisi" | "Full Approved" | "Partial Approved" | "Hold" | "";
+
+export function taskApprovalStatus(items: ReadonlyArray<{ statusApprovalItem?: string; statusBarangAdmin?: string }>): TaskApprovalStatus {
+  const live = items.filter((i) => (i.statusBarangAdmin ?? "").toLowerCase() !== "cancel");
+  const count = (st: string) => live.filter((i) => i.statusApprovalItem === st).length;
+  if (count("Revisi") > 0) return "Revisi";
+  if (count("Approve") > 0) return count("Approve") === live.length ? "Full Approved" : "Partial Approved";
+  return count("Hold") > 0 ? "Hold" : "";
 }
+
+/** Completed Tasks: task Done, atau semua barangnya sudah Full Approved oleh Leader. */
+export const isCompletedTask = (t: { status: TaskStatus; items: ReadonlyArray<{ statusApprovalItem?: string; statusBarangAdmin?: string }> }) =>
+  t.status === "Done" || taskApprovalStatus(t.items) === "Full Approved";
 
 /** Status task: hasil per barang (Done/Cancel) mengalahkan status klaim kategori. */
 export function taskStatusOf(items: QmsRequestItem[], rawCategoryStatus: unknown): TaskStatus {
@@ -368,6 +421,15 @@ export type ItemEdit = Partial<
     | "merekAdmin"
     | "realisasiPengajuan"
     | "hargaPenawaran"
+    | "sudahTermasukPajak"
+    | "sudahTermasukInstalasi"
+    | "biayaInstalasi"
+    | "ongkir"
+    | "marginPct"
+    | "feeDinasPct"
+    | "feeSalesPct"
+    | "feeLeaderSalesPct"
+    | "hargaJualSatuan"
   >
 >;
 
@@ -399,7 +461,31 @@ const altVendorGaps = (alts: AltVendor[] | undefined, suffix: string) =>
     !String(a.vendor ?? "").trim() && `Vendor Alternatif ${k + 1}${suffix}`,
     !(num(a.hargaPenawaran) > 0) && `Harga Penawaran Alternatif ${k + 1}${suffix}`,
     !(num(a.realisasiPengajuan) > 0) && `Realisasi Alternatif ${k + 1}${suffix}`,
+    !String(a.sudahTermasukPajak ?? "").trim() && `Sudah Termasuk Pajak Alternatif ${k + 1}${suffix}`,
   ]);
+
+type ActualInput = {
+  realisasiPengajuan?: unknown;
+  hargaPenawaran?: unknown;
+  sudahTermasukPajak?: unknown;
+  sudahTermasukInstalasi?: unknown;
+  biayaInstalasi?: unknown;
+};
+
+/**
+ * Total harga aktual = realisasi x (harga penawaran + PPN 11% bila Belum termasuk pajak + biaya instalasi bila Belum termasuk).
+ * Pajak dan biaya instalasi dihitung per unit, seperti harga penawaran. `instalasi`: hanya barang Elektronik Instalasi.
+ * "" bila realisasi atau harga belum diisi.
+ */
+export function actualTotal(x: ActualInput, instalasi = false): number | "" {
+  const blank = (v: unknown) => v === "" || v == null;
+  if (blank(x.realisasiPengajuan) || blank(x.hargaPenawaran)) return "";
+  const unit =
+    num(x.hargaPenawaran) +
+    (x.sudahTermasukPajak === "Belum" ? (num(x.hargaPenawaran) * PPN_PCT) / 100 : 0) +
+    (instalasi && x.sudahTermasukInstalasi === "Belum" ? num(x.biayaInstalasi) : 0);
+  return num(x.realisasiPengajuan) * unit;
+}
 
 /** Realisasi pengajuan sama persis dengan qty yang diajukan. */
 export const realisasiMatchesQty = (it: { qty?: unknown; realisasiPengajuan?: unknown }) =>
@@ -420,6 +506,9 @@ export function doneError(it: Partial<QmsRequestItem>, fullRealisasi = false): s
     blank(it.tayangInaprocAdmin) && "Sudah Tayang di Inaproc",
     blank(it.vendorAdminItem) && "Vendor / Supplier",
     !(num(it.hargaPenawaran) > 0) && "Harga Penawaran",
+    blank(it.sudahTermasukPajak) && "Sudah Termasuk Pajak",
+    it.kategori === "ELEKTRONIK_INSTALASI" && blank(it.sudahTermasukInstalasi) && "Sudah Termasuk Biaya Instalasi",
+    it.kategori === "ELEKTRONIK_INSTALASI" && it.sudahTermasukInstalasi === "Belum" && !(num(it.biayaInstalasi) > 0) && "Biaya Instalasi (Rp)",
     !(num(it.realisasiPengajuan) > 0) && "Realisasi Pengajuan",
     fullRealisasi && num(it.realisasiPengajuan) > 0 && !realisasiMatchesQty(it) && `Realisasi Pengajuan (harus sama dengan Qty ${num(it.qty)})`,
     ...altVendorGaps(it.vendorAlternatif, ""),
@@ -436,6 +525,9 @@ export function doneError(it: Partial<QmsRequestItem>, fullRealisasi = false): s
         blank(p.vendorAdminItem) && `Vendor Produk Alternatif ${n}`,
         !(num(p.hargaPenawaran) > 0) && `Harga Penawaran Produk Alternatif ${n}`,
         !(num(p.realisasiPengajuan) > 0) && `Realisasi Produk Alternatif ${n}`,
+        blank(p.sudahTermasukPajak) && `Sudah Termasuk Pajak Produk Alternatif ${n}`,
+        it.kategori === "ELEKTRONIK_INSTALASI" && blank(p.sudahTermasukInstalasi) && `Sudah Termasuk Biaya Instalasi Produk Alternatif ${n}`,
+        it.kategori === "ELEKTRONIK_INSTALASI" && p.sudahTermasukInstalasi === "Belum" && !(num(p.biayaInstalasi) > 0) && `Biaya Instalasi (Rp) Produk Alternatif ${n}`,
         ...altVendorGaps(p.vendorAlternatif, ` Produk Alternatif ${n}`),
       ];
     }),

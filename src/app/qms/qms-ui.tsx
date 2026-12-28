@@ -9,7 +9,7 @@ import { SearchBox } from "@/components/ui/search-box";
 import { ToneBadge, type BadgeTone } from "@/components/ui/tone-badge";
 import { ClipText } from "@/components/ui/clip-text";
 import { fmtDate } from "@/lib/format-date";
-import { approvalSummary, slaRemaining, type QmsTask, type TaskStatus } from "@/lib/qms-tasks";
+import { slaRemaining, taskApprovalStatus, type QmsTask, type TaskStatus } from "@/lib/qms-tasks";
 
 import { useQms } from "./qms-context";
 
@@ -38,19 +38,12 @@ export function ItemDoneBar({ items }: { items: { statusBarangAdmin?: string }[]
   );
 }
 
-const APPROVAL_TONE: Record<string, BadgeTone> = { Approve: "completed", Revisi: "progress", Hold: "pending", Cancel: "cancelled" };
+const APPROVAL_TONE: Record<string, BadgeTone> = { "Full Approved": "completed", "Partial Approved": "progress", Revisi: "urgent", Hold: "pending" };
 
-/** Status approval Leader untuk satu task: satu lencana per status (dengan jumlah bila beragam). */
-export function ApprovalBadge({ items }: { items: ReadonlyArray<{ statusApprovalItem?: string }> }) {
-  const text = approvalSummary(items);
-  if (text === "-") return <>-</>;
-  return (
-    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 4 }}>
-      {text.split(" · ").map((part) => (
-        <ToneBadge key={part} tone={APPROVAL_TONE[part.replace(/ \(\d+\)$/, "")] ?? "todo"}>{part}</ToneBadge>
-      ))}
-    </span>
-  );
+/** Status approval Leader untuk satu task (Full/Partial Approved, Revisi, Hold); "-" bila belum dinilai. */
+export function ApprovalBadge({ items }: { items: ReadonlyArray<{ statusApprovalItem?: string; statusBarangAdmin?: string }> }) {
+  const status = taskApprovalStatus(items);
+  return status ? <ToneBadge tone={APPROVAL_TONE[status]}>{status}</ToneBadge> : <>-</>;
 }
 
 export function StatusPill({ status }: { status: TaskStatus }) {
@@ -62,7 +55,7 @@ export function PageState({ children }: { children: React.ReactNode }) {
   return <AsyncState loading={loading} error={error} onRetry={reload}>{children}</AsyncState>;
 }
 
-type Col = "request" | "customer" | "requestor" | "category" | "items" | "progress" | "assigned" | "start" | "deadline" | "sla" | "status" | "action";
+type Col = "request" | "customer" | "requestor" | "category" | "items" | "progress" | "assigned" | "start" | "deadline" | "sla" | "status" | "approval" | "action";
 
 const HEAD: Record<Col, string> = {
   request: "Request Number",
@@ -76,6 +69,7 @@ const HEAD: Record<Col, string> = {
   deadline: "Deadline",
   sla: "Remaining Time",
   status: "Status",
+  approval: "Status Approval",
   action: "Action",
 };
 
@@ -124,6 +118,7 @@ export function TaskTable({
       case "deadline": return fmtDate(t.deadline);
       case "sla": return t.status === "Done" ? "-" : <SlaTimer assignedDate={t.assignedDate} />;
       case "status": return <StatusPill status={t.status} />;
+      case "approval": return <ApprovalBadge items={t.items} />;
       case "action":
         return (
           <div style={{ display: "flex", gap: 12 }}>
