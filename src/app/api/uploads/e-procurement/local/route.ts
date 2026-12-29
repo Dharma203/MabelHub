@@ -1,6 +1,6 @@
 import { readFile } from "fs/promises";
 import { NextResponse } from "next/server";
-import { detectImageType } from "@/lib/image-bytes";
+import { detectScanType } from "@/lib/image-bytes";
 import { localFilePath, verifyLocalSignature } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   }
 
   const file = await readFile(localFilePath(key)).catch(() => null);
-  const type = file && detectImageType(file);
+  const type = file && detectScanType(file);
   if (!file || !type) return new NextResponse("Not found", { status: 404 });
   return new NextResponse(file, {
     headers: {

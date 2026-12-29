@@ -67,7 +67,7 @@ export default function MpmsDashboardPage() {
                       <span className="list-dot" />
                       <div>
                         <Link href={projectHref(d._id, "deal")}><strong>{d.code}</strong></Link>
-                        <p>{d.instansi || d.sphNumber || "-"}</p>
+                        <p>{d.judul}</p>
                       </div>
                       <StatusBadge status={d.status} />
                     </div>

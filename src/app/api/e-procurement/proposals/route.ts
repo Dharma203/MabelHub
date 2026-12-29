@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertRole } from "@/lib/auth-server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
+import { projectsByRequest } from "@/lib/procurement-sph";
 import { PROPOSAL_ROLES, parseProposalInput } from "@/lib/sales-proposal";
 import { listProposalRequests, listProposals, listSalesOptions, saveProposal } from "@/lib/sales-proposal-store";
 
@@ -19,7 +20,9 @@ export async function GET(req: Request) {
     const db = (await clientPromise).db(getDbName());
     const { searchParams } = new URL(req.url);
     if (searchParams.get("paginated") === "1") {
-      return NextResponse.json(await listProposals(db, auth.session, searchParams));
+      const page = await listProposals(db, auth.session, searchParams);
+      const projects = await projectsByRequest(db, page.data.map((r) => String(r.requestId)));
+      return NextResponse.json({ ...page, data: page.data.map((r) => ({ ...r, projects: projects.get(String(r.requestId)) })) });
     }
     const [list, sales] = await Promise.all([
       listProposalRequests(db, auth.session),

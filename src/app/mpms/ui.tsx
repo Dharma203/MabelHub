@@ -50,11 +50,11 @@ export function ProjectTable({
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
   const filtered = needle
-    ? rows.filter((r) => [r.code, r.instansi, r.sphNumber ?? ""].some((v) => v.toLowerCase().includes(needle)))
+    ? rows.filter((r) => [r.code, r.judul, r.instansi, ...r.sphNumbers].some((v) => v.toLowerCase().includes(needle)))
     : rows;
   return (
     <>
-      <SearchBox value={q} onChange={setQ} placeholder="Cari kode, instansi, nomor SPH" />
+      <SearchBox value={q} onChange={setQ} placeholder="Cari kode, nama proyek, instansi, nomor SPH" />
       <DataTable
         rows={filtered}
         rowKey={(p) => p._id}
@@ -62,10 +62,13 @@ export function ProjectTable({
         empty={empty}
         head={["Proyek", "Instansi / SPH", ...head]}
         row={(p) => [
-          <ProjectLink key="id" id={p._id} code={p.code} tab={tab} />,
+          <span key="id">
+            <ProjectLink id={p._id} code={p.code} tab={tab} />
+            <span className="cell-note">{p.judul}</span>
+          </span>,
           <span key="i">
             {p.instansi || "-"}
-            <span className="cell-note">{p.sphNumber || "Tanpa SPH"}</span>
+            <span className="cell-note">{p.sphNumbers.join(", ") || "Tanpa SPH"}</span>
           </span>,
           ...cells(p),
         ]}

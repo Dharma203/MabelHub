@@ -26,6 +26,7 @@ export type Project = Omit<Json<Procurement>, "history"> & { _id: string; costin
 export type ProjectDetail = Json<Procurement> & { _id: string; costing: Costing };
 export type Config = { minMarginPct: number | null };
 export type Source = {
+  number: string;
   requestId: string;
   requestor: string;
   pemohon: string;
@@ -39,6 +40,8 @@ export type SphRow = {
   number: string;
   issuedAt: string;
   instansi: string;
+  /** SPH dengan nilai sama boleh digabung dalam satu proyek. */
+  group: string;
   released: boolean;
   procurementId: string | null;
 };

@@ -20,7 +20,8 @@ import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 type Session = { userId: string; role: string };
 
 /** Leader hanya menjangkau proyek dari request miliknya dan timnya, sama seperti approval e-procurement. */
-async function canApprove(db: Db, session: Session, sphNumber: string | null) {
+// Semua SPH dalam satu proyek milik sales yang sama, jadi cukup periksa SPH pertama.
+async function canApprove(db: Db, session: Session, sphNumber: string | undefined) {
   if (session.role === "SUPERADMIN") return true;
   if (!sphNumber) return false;
   const quotation = await db.collection<SphDoc>(QUOTATION_COLLECTION).findOne({ number: sphNumber });
@@ -90,7 +91,7 @@ export async function GET(req: Request) {
     for (const doc of docs) {
       const view = approvalView(String(doc._id), normalizeProcurement(doc));
       if (view.khusus.length + view.pr.length === 0) continue;
-      if (await canApprove(db, gate.session, doc.sphNumber)) views.push(view);
+      if (await canApprove(db, gate.session, normalizeProcurement(doc).sphNumbers[0])) views.push(view);
     }
     return NextResponse.json({
       sph: await sphQueue(db, gate.session),
@@ -121,7 +122,7 @@ export async function POST(req: Request) {
     const col = db.collection<Procurement>(PROCUREMENT_COLLECTION);
     const found = await col.findOne({ _id: new ObjectId(id) });
     if (!found) return NextResponse.json({ error: "Pengadaan tidak ditemukan" }, { status: 404 });
-    if (!(await canApprove(db, gate.session, found.sphNumber))) {
+    if (!(await canApprove(db, gate.session, normalizeProcurement(found).sphNumbers[0]))) {
       return NextResponse.json({ error: "Proyek ini di luar akses Anda" }, { status: 403 });
     }
 

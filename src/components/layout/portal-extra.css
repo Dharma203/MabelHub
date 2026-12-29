@@ -744,3 +744,31 @@ body:has(.qms){
 .qms .field>*{min-width:0}
 .qms .field button[aria-haspopup="true"],.qms .field button[role=combobox]{max-width:100%;overflow:hidden}
 .qms .field button[aria-haspopup="true"] span,.qms .field button[role=combobox] span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Rekap kelengkapan dokumen kontrak (MPMS) */
+.qms .doc-recap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.qms .doc-recap section{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--slate-200);border-radius:12px}
+.qms .doc-recap header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.qms .doc-recap h3{margin:0;font-size:14px}
+.qms .doc-recap header p{margin:0;font-size:13px;color:var(--slate-500)}
+.qms .doc-recap header strong{font-size:28px;color:var(--slate-700)}
+.qms .doc-recap progress{width:100%;height:8px;border:0;border-radius:99px;overflow:hidden;appearance:none;background:var(--slate-200)}
+.qms .doc-recap progress::-webkit-progress-bar{background:var(--slate-200)}
+.qms .doc-recap progress::-webkit-progress-value{background:#16a34a}
+.qms .doc-recap progress::-moz-progress-bar{background:#16a34a}
+.qms .doc-recap h4{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--slate-500)}
+.qms .doc-recap ul{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.qms .doc-recap div>p{margin:0;font-size:12px;color:var(--slate-500)}
+@media (max-width:600px){.qms .doc-recap{grid-template-columns:1fr}}
+
+/* Daftar centang SPH saat membuat proyek (MPMS) */
+.qms .check-list{margin:0;padding:0;border:0;max-height:220px;overflow-y:auto}
+.qms .check-list label{display:flex;align-items:center;gap:8px;padding:6px 0}
+.qms .check-list label input{width:16px;height:16px;flex:none}
+
+/* Sel Timestamp Klik: status, waktu, lalu aksi dalam satu kolom rata kiri (MPMS) */
+.qms .klik-cell{display:flex;flex-direction:column;align-items:flex-start;gap:6px;white-space:nowrap}
+.qms .klik-cell time{font-size:12px;color:var(--slate-700)}
+.qms .klik-cell>div{display:flex;align-items:center;gap:16px}
+.qms .klik-cell>div>*{padding:4px 0}
+.qms .klik-cell button:disabled{opacity:.5;cursor:not-allowed}

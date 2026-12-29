@@ -32,7 +32,7 @@ const SPECIALIST_API_ALLOW = [
 ]
 
 // /api/supplier: hanya dibaca; tulis dibatasi assertSuperadmin di route.
-const PROCUREMENT_API_ALLOW = ['/api/mpms', '/api/supplier']
+const PROCUREMENT_API_ALLOW = ['/api/mpms', '/api/supplier', '/api/uploads/e-procurement/local']
 
 function isPathUnder(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`)

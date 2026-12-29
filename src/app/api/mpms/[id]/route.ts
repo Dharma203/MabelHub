@@ -15,12 +15,11 @@ import {
   parseMinMargin,
   parsePrInput,
   prBlocker,
-  sphItemInputs,
+  withItemLinks,
   type ItemInput,
   type Procurement,
-  type SphDoc,
-  type SphSourceItems,
 } from "@/lib/procurement";
+import { allReleased, itemsOfSph, loadSph, projectsUsing, sphGroupKey, type LoadedSph } from "@/lib/procurement-sph";
 import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 
 type Context = { params: Promise<{ id: string }> };
@@ -32,27 +31,32 @@ const present = (id: string, doc: Procurement) => ({
   config: { minMarginPct: parseMinMargin(process.env.MPMS_MIN_MARGIN_PCT) },
 });
 
-async function findQuotation(db: Db, sphNumber: string | null) {
-  if (!sphNumber) return null;
-  return db.collection<SphDoc>(QUOTATION_COLLECTION).findOne({ number: sphNumber });
-}
-
 /** Ringkasan request dan SPH asal, supaya proyek bisa ditelusuri tanpa membuka modul e-procurement. */
-async function findSource(db: Db, sphNumber: string | null) {
-  const quotation = await findQuotation(db, sphNumber);
-  if (!quotation) return null;
-  const request = await db.collection("eproc_requests").findOne({ requestId: quotation.requestId });
-  const field = (name: string) => String(request?.[name] ?? "");
-  return {
-    requestId: quotation.requestId,
-    requestor: field("requestor"),
-    pemohon: field("pemohon"),
-    lokasi: field("lokasi"),
-    tanggalSubmit: field("tanggalSubmit"),
-    deadlineUsulan: field("deadlineUsulan"),
-    sphIssuedAt: quotation.issuedAt,
-    released: isSphReleased(quotation),
-  };
+const toSource = ({ quotation, source }: LoadedSph) => ({
+  number: quotation.number,
+  requestId: quotation.requestId,
+  requestor: source?.requestor ?? "",
+  pemohon: source?.pemohon ?? "",
+  lokasi: source?.lokasi ?? "",
+  tanggalSubmit: String(source?.tanggalSubmit ?? ""),
+  deadlineUsulan: String(source?.deadlineUsulan ?? ""),
+  sphIssuedAt: quotation.issuedAt,
+  released: isSphReleased(quotation),
+});
+
+/** SPH Released yang belum diproses dan satu kelompok dengan SPH proyek. */
+async function addableSph(db: Db, loaded: LoadedSph[]): Promise<string[]> {
+  if (!loaded.length) return [];
+  const group = sphGroupKey(loaded[0].quotation.perusahaan, loaded[0].source);
+  const quotations = await db.collection(QUOTATION_COLLECTION).find({}).toArray();
+  const all = await loadSph(db, quotations.map((q) => String(q.number)));
+  const candidates = all.filter((s) => isSphReleased(s.quotation) && s.source && sphGroupKey(s.quotation.perusahaan, s.source) === group);
+  const used = await db
+    .collection<Procurement & { sphNumber?: string }>(PROCUREMENT_COLLECTION)
+    .find(projectsUsing(candidates.map((s) => s.quotation.number)))
+    .toArray();
+  const taken = new Set(used.flatMap((d) => normalizeProcurement(d).sphNumbers));
+  return candidates.map((s) => s.quotation.number).filter((n) => !taken.has(n));
 }
 
 export async function GET(req: Request, { params }: Context) {
@@ -66,9 +70,13 @@ export async function GET(req: Request, { params }: Context) {
     const db = client.db(getDbName());
     const doc = await db.collection<Procurement>(PROCUREMENT_COLLECTION).findOne({ _id: new ObjectId(id) });
     if (!doc) return notFound();
+    const current = normalizeProcurement(doc);
+    const loaded = await loadSph(db, current.sphNumbers);
     return NextResponse.json({
-      ...present(id, normalizeProcurement(doc)),
-      source: await findSource(db, doc.sphNumber),
+      ...present(id, withItemLinks(current, itemsOfSph(loaded))),
+      sources: loaded.map(toSource),
+      released: allReleased(current.sphNumbers, loaded),
+      addable: await addableSph(db, loaded),
     });
   } catch (e) {
     console.error("Gagal memuat pengadaan", e);
@@ -93,23 +101,24 @@ export async function PATCH(req: Request, { params }: Context) {
     const col = db.collection<Procurement>(PROCUREMENT_COLLECTION);
     const found = await col.findOne({ _id: new ObjectId(id) });
     if (!found) return notFound();
-    const current = normalizeProcurement(found);
+    const normalized = normalizeProcurement(found);
+    const current = withItemLinks(normalized, itemsOfSph(await loadSph(db, normalized.sphNumbers)));
 
     let sphReleased = false;
     let prNumber: string | undefined;
     let sphItems: ItemInput[] | undefined;
     const now = new Date();
+    let addSph: { number: string; items: ItemInput[] } | undefined;
     if (body.action === "syncItems") {
-      const quotation = await findQuotation(db, current.sphNumber);
-      if (quotation) {
-        const source = await db
-          .collection<SphSourceItems & { requestId: string }>("eproc_requests")
-          .findOne({ requestId: quotation.requestId });
-        sphItems = sphItemInputs(quotation.perusahaan, source);
-      }
+      sphItems = itemsOfSph(await loadSph(db, current.sphNumbers));
+    }
+    if (body.action === "addSph") {
+      const number = String(body.sphNumber ?? "");
+      const loaded = await loadSph(db, current.sphNumbers);
+      if ((await addableSph(db, loaded)).includes(number)) addSph = { number, items: itemsOfSph(await loadSph(db, [number])) };
     }
     if (body.action === "createPr") {
-      sphReleased = isSphReleased(await findQuotation(db, current.sphNumber));
+      sphReleased = allReleased(current.sphNumbers, await loadSph(db, current.sphNumbers));
       // Nomor PR baru diambil bila syaratnya terpenuhi, supaya urutan tidak bolong.
       if (!prBlocker(current, sphReleased) && parsePrInput(body)) {
         const counter = await db
@@ -131,6 +140,7 @@ export async function PATCH(req: Request, { params }: Context) {
       sphReleased,
       prNumber,
       sphItems,
+      addSph,
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 

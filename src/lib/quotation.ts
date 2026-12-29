@@ -96,6 +96,7 @@ export type QuotationItem = CostItem & {
   perusahaanAdminItem?: string;
   hargaTayang?: number | string;
   linkInaproc?: string;
+  linkInaprocAdmin?: string;
   tayangInaprocAdmin?: string;
   /** Isian siap pakai (usulan sales); menimpa turunan dari Inaproc. */
   extra?: Partial<QuotationLine>;
@@ -113,6 +114,8 @@ export type QuotationLine = {
   status?: string;
   tkdn?: string;
   link?: string;
+  /** Link InaProc barang untuk penelusuran internal, tayang atau tidak; tidak dicetak di surat. */
+  refLink?: string;
   listPrice?: number;
 };
 
@@ -167,6 +170,7 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
     const tayang = String(item.tayangInaprocAdmin ?? "").trim().toLowerCase() === "ya";
     const link = tayang ? String(item.linkInaproc ?? "").trim() : "";
     const listPrice = tayang ? Number(item.hargaTayang) || 0 : 0;
+    const refLink = String(item.linkInaprocAdmin || item.linkInaproc || "").trim();
     group.lines.push({
       name,
       spec: String(item.spesifikasi ?? "").trim(),
@@ -174,6 +178,7 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
       price,
       subtotal: total,
       ...(link ? { link } : {}),
+      ...(refLink ? { refLink } : {}),
       ...(listPrice > 0 ? { listPrice } : {}),
       ...item.extra,
     });

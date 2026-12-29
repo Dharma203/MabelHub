@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { ErrorBox } from "@/components/ui/async-state";
 import { DataTable } from "@/components/ui/data-table";
+import { Modal } from "@/components/ui/modal";
 import { Panel } from "@/components/ui/panel";
 import { SearchBox } from "@/components/ui/search-box";
 import { ToneBadge } from "@/components/ui/tone-badge";
@@ -23,17 +24,23 @@ function Inbox({ sph }: { sph: SphRow[] }) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [creating, setCreating] = useState<SphRow | null>(null);
+  const [nama, setNama] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
 
   const needle = q.trim().toLowerCase();
   const rows = sph
     .filter((s) => filter === "semua" || !s.procurementId)
     .filter((s) => !needle || [s.number, s.instansi].some((v) => v.toLowerCase().includes(needle)));
 
-  async function process(sphNumber: string) {
-    setBusy(sphNumber);
+  const companions = creating ? sph.filter((s) => s.released && !s.procurementId && s.group === creating.group) : [];
+
+  async function process(first: string) {
+    if (busy || !nama.trim() || !picked.length) return;
+    setBusy(first);
     setError("");
     try {
-      const json = await api<{ data: { _id: string } }>("/api/mpms", send("POST", { sphNumber }));
+      const json = await api<{ data: { _id: string } }>("/api/mpms", send("POST", { sphNumbers: picked, nama }));
       router.push(projectHref(json.data._id));
     } catch (e) {
       setError((e as Error).message);
@@ -57,7 +64,7 @@ function Inbox({ sph }: { sph: SphRow[] }) {
         />
       }
     >
-      {error && <ErrorBox message={error} />}
+      {error && !creating && <ErrorBox message={error} />}
       <SearchBox value={q} onChange={setQ} placeholder="Cari nomor SPH, instansi" />
       <DataTable
         rows={rows}
@@ -76,12 +83,44 @@ function Inbox({ sph }: { sph: SphRow[] }) {
           ) : !s.released ? (
             "-"
           ) : (
-            <button key="a" type="button" className="primary-button" disabled={!!busy} onClick={() => void process(s.number)}>
-              {busy === s.number ? "Memproses…" : "Proses"}
+            <button key="a" type="button" className="primary-button" onClick={() => { setCreating(s); setNama(""); setPicked([s.number]); setError(""); }}>
+              Proses
             </button>
           ),
         ]}
       />
+      {creating && (
+        <Modal title="Buat proyek" kicker={creating.instansi} onClose={() => setCreating(null)} busy={!!busy}>
+          <form onSubmit={(e) => { e.preventDefault(); void process(creating.number); }}>
+            {error && <ErrorBox message={error} />}
+            <div className="form-grid">
+              <div className="field wide">
+                <label htmlFor="p-nama">Nama proyek</label>
+                <input id="p-nama" value={nama} maxLength={200} required onChange={(e) => setNama(e.target.value)} />
+              </div>
+              <fieldset className="field wide check-list">
+                <legend>SPH dalam proyek ({picked.length} dipilih)</legend>
+                {companions.map((s) => (
+                  <label key={s.number}>
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(s.number)}
+                      onChange={(e) => setPicked((p) => (e.target.checked ? [...p, s.number] : p.filter((n) => n !== s.number)))}
+                    />
+                    <span className="mono">{s.number}</span>
+                    <span className="cell-note">{fmtDate(s.issuedAt)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            </div>
+            <p className="section-note">Yang bisa digabung: SPH Released dari perusahaan, instansi, dan sales yang sama.</p>
+            <div className="form-actions">
+              <button type="button" className="secondary-button" disabled={!!busy} onClick={() => setCreating(null)}>Batal</button>
+              <button type="submit" className="primary-button" disabled={!!busy || !nama.trim() || !picked.length}>{busy ? "Memproses…" : "Buat proyek"}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </Panel>
   );
 }
