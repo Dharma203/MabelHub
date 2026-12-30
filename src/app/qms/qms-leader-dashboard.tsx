@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { ClipText } from "@/components/ui/clip-text";
 import { normalizeStatus } from "@/lib/e-procurement-status";
 import { fmtDate } from "@/lib/format-date";
-import { overdueCount, pendingApproval, salesContribution, summarizeByStatus, SUMMARY_STATUSES } from "@/lib/qms-portal";
+import { isPastDeadline, overdueCount, pendingApproval, salesContribution, summarizeByStatus, SUMMARY_STATUSES } from "@/lib/qms-portal";
 
 import { SphChart } from "./sph-chart";
 import { LoadState, RequestStatusPill, useRequestRows, type RequestRow } from "./qms-portal-ui";
@@ -153,7 +153,7 @@ export function LeaderDashboard() {
             empty={active.empty}
             head={["Request", "Sales", "Customer", "Barang", "Deadline", "Status"]}
             row={(r) => {
-              const late = dueMs(r) < nowMs;
+              const late = isPastDeadline(r.deadlineUsulan, nowMs);
               return [
                 <span key="id" className="mono">{r.requestId}</span>,
                 <ClipText key="rq">{r.requestor}</ClipText>,

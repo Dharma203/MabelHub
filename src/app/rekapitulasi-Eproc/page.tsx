@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, Fragment, useCallback } from "react";
 
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
-import { normalizeBrandKey } from "@/lib/eproc-product-fields";
+import { photoKeyOf } from "@/lib/eproc-product-fields";
 import HistoryEprocModal from "@/components/modals/HistoryEprocModal";
 import { useSession } from "@/components/session/SessionProvider";
 import { loadXLSX } from "@/lib/xlsx-loader";
@@ -396,19 +396,19 @@ export default function RekapitulasiEProcurementPage() {
     };
   }, [photoRequestId, loadedPhotoId]);
 
-  function renderPhoto(merek: string | undefined) {
+  function renderPhoto(item: { fotoId?: string; merek?: string }) {
     if (!photos || photos.requestId !== selected?.requestId) {
       return <span className="text-slate-500">Memuat foto...</span>;
     }
     if (photos.failed) {
       return <span className="text-slate-500">Foto tidak dapat dimuat</span>;
     }
-    const brand = normalizeBrandKey(merek ?? "");
+    const brand = photoKeyOf(item);
     return (
       <ProductPhotoThumb
         full={photos.brandPhotos?.[brand]}
         thumb={photos.brandThumbs?.[brand]}
-        alt={`foto produk ${merek ?? ""}`}
+        alt={`foto produk ${item.merek ?? ""}`}
       />
     );
   }
@@ -1615,7 +1615,7 @@ export default function RekapitulasiEProcurementPage() {
                                             Foto Produk
                                           </div>
                                           <div className="mt-1 pl-2 text-md">
-                                            {renderPhoto(it.merek)}
+                                            {renderPhoto(it)}
                                           </div>
                                         </div>
 
@@ -1758,7 +1758,7 @@ export default function RekapitulasiEProcurementPage() {
                                   <div className="font-bold text-blue-600 mb-1">
                                     Foto Produk
                                   </div>
-                                  {renderPhoto(it.merek)}
+                                  {renderPhoto(it)}
                                 </div>
 
                                 <div className="grid grid-cols-1 gap-3 border-t border-black/10 pt-3">

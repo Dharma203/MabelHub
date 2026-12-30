@@ -35,6 +35,7 @@ import {
   type CatalogInfo,
   type PriceMode,
   attachmentThumbUrl,
+  extraCatalogPhoto,
   type ProposalItem,
   type StockStatus,
 } from "@/lib/sales-proposal";
@@ -56,6 +57,7 @@ function Cell({ className, children }: { className: string; children: React.Reac
 /** Urutan isian mengikuti keranjang aplikasi lama: identitas produk di kiri, transaksi di kanan. */
 export function CartItem({
   item,
+  errors = {},
   index,
   catalog,
   mode,
@@ -63,6 +65,8 @@ export function CartItem({
   onRemove,
 }: {
   item: ProposalItem;
+  /** Pesan per kolom setelah "Generate Surat" ditolak. */
+  errors?: Record<string, string>;
   index: number;
   catalog: CatalogInfo | undefined;
   mode: PriceMode;
@@ -87,6 +91,7 @@ export function CartItem({
   const discount = base > 0 && item.harga > 0 ? Math.round(((base - item.harga) / base) * 10000) / 100 : 0;
   const belowFloor = catalog !== undefined && item.harga < catalog.partner;
   const name = item.nama || `produk ${index + 1}`;
+  const catalogPhoto = extraCatalogPhoto(item);
   const indent = item.statusStok === "Indent";
   const indentValue = customIndent ? CUSTOM_INDENT : item.indentHari === "" ? "" : String(item.indentHari);
   const id = (field: string) => `cart-${item.id}-${field}`;
@@ -125,8 +130,8 @@ export function CartItem({
       <div className="grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-border">
         <div className={COLUMN}>
           <Cell className="col-span-6">
-            <DrawerFormRow label="Nama Produk" htmlFor={id("nama")} required>
-              <Input id={id("nama")} value={item.nama} onChange={(e) => onChange({ nama: e.target.value })} />
+            <DrawerFormRow label="Nama Produk" htmlFor={id("nama")} required error={errors.nama}>
+              <Input id={id("nama")} value={item.nama} aria-invalid={!!errors.nama} onChange={(e) => onChange({ nama: e.target.value })} />
             </DrawerFormRow>
           </Cell>
           <Cell className="col-span-6">
@@ -168,10 +173,10 @@ export function CartItem({
           </Cell>
           ) : null}
           <div className="col-span-6 flex flex-col items-start gap-2">
-            {item.foto ? (
+            {catalogPhoto ? (
               <ProductPhotoThumb
-                full={item.foto.url}
-                thumb={catalogThumbUrl(attachmentThumbUrl(item.foto.url))}
+                full={catalogPhoto.url}
+                thumb={catalogThumbUrl(attachmentThumbUrl(catalogPhoto.url))}
                 alt={`foto katalog ${name}`}
                 caption="Foto dari katalog"
               />
@@ -235,7 +240,7 @@ export function CartItem({
 
         <div className={cn(COLUMN, "border-t border-border md:border-t-0")}>
           <Cell className="col-span-3">
-            <DrawerFormRow label="Jumlah" htmlFor={id("qty")} required>
+            <DrawerFormRow label="Jumlah" htmlFor={id("qty")} required error={errors.qty}>
               <NumberField
                 id={id("qty")}
                 size="lg"
@@ -243,20 +248,21 @@ export function CartItem({
                 value={item.qty || null}
                 onValueChange={(qty) => onChange({ qty: Math.floor(qty ?? 0) })}
               >
-                <NumberFieldGroup className="rounded-md bg-background">
+                <NumberFieldGroup className={cn("rounded-md bg-background", errors.qty && "*:!border-red-500")}>
                   <NumberFieldDecrement aria-label={`Kurangi jumlah ${name}`} className="rounded-s-md" />
-                  <NumberFieldInput />
+                  <NumberFieldInput aria-invalid={!!errors.qty} />
                   <NumberFieldIncrement aria-label={`Tambah jumlah ${name}`} className="rounded-e-md" />
                 </NumberFieldGroup>
               </NumberField>
             </DrawerFormRow>
           </Cell>
           <Cell className="col-span-3">
-            <DrawerFormRow label="Satuan (UoM)" htmlFor={id("uom")} required>
+            <DrawerFormRow label="Satuan (UoM)" htmlFor={id("uom")} required error={errors.uom}>
               <SelectField
                 id={id("uom")}
                 placeholder="-- UoM --"
                 value={item.uom}
+                aria-invalid={!!errors.uom}
                 onChange={(uom) => onChange({ uom })}
                 options={toOptions(PROPOSAL_UOMS)}
               />
@@ -275,11 +281,12 @@ export function CartItem({
           </Cell>
 
           <Cell className={!indent ? "col-span-6" : "col-span-2"}>
-            <DrawerFormRow label="Status" htmlFor={id("status")} required>
+            <DrawerFormRow label="Status" htmlFor={id("status")} required error={errors.statusStok}>
               <SelectField
                 id={id("status")}
                 placeholder="-- Pilih Status --"
                 value={item.statusStok}
+                aria-invalid={!!errors.statusStok}
                 onChange={(status) => {
                   setCustomIndent(false);
                   onChange({ statusStok: status as StockStatus, indentHari: "" });
@@ -290,11 +297,12 @@ export function CartItem({
           </Cell>
           {indent ? (
             <Cell className={customIndent ? "col-span-2" : "col-span-4"}>
-              <DrawerFormRow label="Indent" htmlFor={id("indent")} required>
+              <DrawerFormRow label="Indent" htmlFor={id("indent")} required error={errors.indentHari}>
                 <SelectField
                   id={id("indent")}
                   placeholder="-- Pilih Indent --"
                   value={indentValue}
+                  aria-invalid={!!errors.indentHari}
                   onChange={(value) => {
                     setCustomIndent(value === CUSTOM_INDENT);
                     onChange({ indentHari: value === CUSTOM_INDENT ? "" : Number(value) });
@@ -306,12 +314,13 @@ export function CartItem({
           ) : null}
           {indent && customIndent ? (
             <Cell className="col-span-2">
-              <DrawerFormRow label="Jml Hari" htmlFor={id("hari")} required>
+              <DrawerFormRow label="Jml Hari" htmlFor={id("hari")} required error={errors.indentHari}>
                 <Input
                   id={id("hari")}
                   type="number"
                   min={1}
                   value={item.indentHari}
+                  aria-invalid={!!errors.indentHari}
                   onChange={(e) => onChange({ indentHari: e.target.value ? Number(e.target.value) : "" })}
                 />
               </DrawerFormRow>
@@ -358,14 +367,14 @@ export function CartItem({
               htmlFor={id("harga")}
               required
               error={
-                belowFloor ? `Harga tidak boleh di bawah Harga Partner (${formatRupiah(catalog.partner)}).` : undefined
+                belowFloor ? `Harga tidak boleh di bawah Harga Partner (${formatRupiah(catalog.partner)}).` : errors.harga
               }
             >
               <MoneyInput
                 id={id("harga")}
                 value={item.harga}
                 onChange={(harga) => onChange({ harga: harga || 0 })}
-                aria-invalid={belowFloor}
+                aria-invalid={belowFloor || !!errors.harga}
               />
             </DrawerFormRow>
           </Cell>

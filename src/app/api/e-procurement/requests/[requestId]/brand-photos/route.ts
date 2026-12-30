@@ -4,16 +4,19 @@ import { assertLoggedIn, assertRole } from "@/lib/auth-server";
 import { rolesFor } from "@/lib/permissions";
 import { canViewRequest } from "@/lib/eproc-access";
 import { notifyRequestParties } from "@/lib/qms-notifications";
-import { normalizeBrandKey } from "@/lib/eproc-product-fields";
+import { normalizeBrandKey, photoKeyOf } from "@/lib/eproc-product-fields";
 import { adminPhotoView, deletePhotos, isOwnUpload, photoView, type PhotoKeys } from "@/lib/eproc-photos";
+import type { ProposalItem } from "@/lib/sales-proposal";
+import { unusedByProposal } from "@/lib/sales-proposal-photos";
 
 type RequestPhotoAccess = {
+  usulanSales?: { items?: ProposalItem[] };
   brandPhotos?: Record<string, string>;
   brandPhotoKeys?: Record<string, PhotoKeys>;
   adminPhotoKeys?: Record<string, PhotoKeys>;
   createdBy?: { userId?: string };
   assignedTo?: { userId?: string };
-  items?: Array<{ subKategori?: string; merek?: string; produkAlternatif?: Array<{ merek?: string }> }>;
+  items?: Array<{ fotoId?: string; subKategori?: string; merek?: string; produkAlternatif?: Array<{ merek?: string }> }>;
 };
 
 export async function GET(
@@ -89,7 +92,7 @@ export async function PUT(
     {
       projection: {
         _id: 0, brandPhotos: 1, brandPhotoKeys: 1, adminPhotoKeys: 1, createdBy: 1, assignedTo: 1,
-        items: 1, claims: 1, statusUsulan: 1, tanggalSubmit: 1,
+        items: 1, claims: 1, statusUsulan: 1, tanggalSubmit: 1, "usulanSales.items": 1,
       },
     },
   );
@@ -97,7 +100,8 @@ export async function PUT(
   if (!(await canViewRequest(db, auth.session, doc))) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
-  const known = (doc.items ?? []).some(
+  const owner = (doc.items ?? []).find((it) => photoKeyOf(it) === brand);
+  const known = !!owner || (doc.items ?? []).some(
     (it) => [it.merek, ...(it.produkAlternatif ?? []).map((p) => p.merek)].some((m) => normalizeBrandKey(m ?? "") === brand),
   );
   // Merek produk alternatif yang belum tersimpan boleh diunggah fotonya bila ada di katalog (sumber dropdown merek).
@@ -116,10 +120,10 @@ export async function PUT(
       ? { $set: { [`adminPhotoKeys.${brand}`]: keys, updatedAt: new Date() } }
       : { $set: { [`brandPhotoKeys.${brand}`]: keys, updatedAt: new Date() }, $unset: { [`brandPhotos.${brand}`]: "" } },
   );
-  if (old) await deletePhotos([old]);
+  if (old) await deletePhotos(unusedByProposal([old], doc.usulanSales?.items));
   await notifyRequestParties(db, doc, auth.session.userId, {
     title: "Foto Produk Diperbarui",
-    message: `${rid} · foto merek ${body.brand} diganti oleh ${auth.session.fullName || "User"}`,
+    message: `${rid} · foto ${owner?.merek || body.brand} diganti oleh ${auth.session.fullName || "User"}`,
     link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,
     requestId: rid,
   });

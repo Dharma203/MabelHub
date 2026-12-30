@@ -7,7 +7,7 @@ import { useSession } from "@/components/session/SessionProvider";
 import { useRouter } from "next/navigation";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { loadXLSX } from "@/lib/xlsx-loader";
-import { normalizeBrandKey } from "@/lib/eproc-product-fields";
+import { photoKeyOf } from "@/lib/eproc-product-fields";
 import { PhotoThumb } from "@/components/ui/photo-thumb";
 import ExportExcelModal, {
   ExportColumn,
@@ -1012,17 +1012,17 @@ function FragmentRow({
                                 {it.merek || "-"}
                               </td>
                               <td className="px-3 py-3">
-                                {brandPhotos[normalizeBrandKey(it.merek)] ? (
+                                {brandPhotos[photoKeyOf(it)] ? (
                                   <a
-                                    href={brandPhotos[normalizeBrandKey(it.merek)]}
+                                    href={brandPhotos[photoKeyOf(it)]}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     aria-label={`Buka foto merek ${it.merek}`}
                                   >
                                     <PhotoThumb
                                       src={
-                                        brandThumbs[normalizeBrandKey(it.merek)] ??
-                                        brandPhotos[normalizeBrandKey(it.merek)]
+                                        brandThumbs[photoKeyOf(it)] ??
+                                        brandPhotos[photoKeyOf(it)]
                                       }
                                       alt={`Foto merek ${it.merek}`}
                                       className="h-12 w-12 rounded-lg border border-slate-200"

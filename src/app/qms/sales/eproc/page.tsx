@@ -20,6 +20,7 @@ export default function SalesEprocPage() {
       detailBase="/qms/sales/eproc"
       approvalStatusColumn={leaderSales}
       sphDownload
+      flow
       viewHref={leaderSales ? (r) => `/qms/sales/eproc/${encodeURIComponent(r.requestId)}/detail` : undefined}
       editHref={
         leaderSales

@@ -18,6 +18,8 @@ export type SphEmailInput = {
   total: number;
   /** Tautan unduh PDF; tanpa ini tombol tidak tampil (PDF tetap terlampir). */
   downloadUrl?: string;
+  /** SPH Mandiri (usulan Sales), bukan SPH dari request. */
+  mandiri?: boolean;
 };
 
 export function buildSphEmail(input: SphEmailInput) {
@@ -30,10 +32,12 @@ export function buildSphEmail(input: SphEmailInput) {
     ["Diterbitkan oleh", input.issuedBy || "-"],
     ["Tanggal Terbit", fmtDate(input.issuedAt.toISOString())],
   ];
+  const kind = input.mandiri ? "SPH MANDIRI" : "SPH";
+  const heading = input.mandiri ? "NOTIFIKASI SPH MANDIRI" : "NOTIFIKASI E-PROCUREMENT";
   const footer = "Email ini dikirim otomatis oleh Sistem E-Procurement MabelHub. Mohon tidak membalas email ini.";
 
   const text = [
-    "NOTIFIKASI E-PROCUREMENT: SPH TERBIT",
+    `${heading}: ${kind} TERBIT`,
     "",
     ...facts.map(([label, value]) => `${label}: ${value}`),
     "",
@@ -50,9 +54,9 @@ export function buildSphEmail(input: SphEmailInput) {
   const html = `<div style="background:#f3f4f6;padding:16px;font-family:'Segoe UI',Arial,sans-serif;color:#111827">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:10px;overflow:hidden;border-collapse:separate">
 <tr><td style="padding:20px 22px;background:#5b45e6;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#ffffff">
-<div style="font-size:11px;font-weight:700;color:#e0e7ff">NOTIFIKASI E-PROCUREMENT</div>
+<div style="font-size:11px;font-weight:700;color:#e0e7ff">${heading}</div>
 <div style="font-size:18px;font-weight:700;margin:6px 0 10px">${escapeHtml(pemohon)}</div>
-<span style="display:inline-block;background:#16a34a;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700">&#128196; SPH TERBIT</span>
+<span style="display:inline-block;background:#16a34a;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700">&#128196; ${kind} TERBIT</span>
 </td></tr>
 <tr><td style="padding:22px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -82,5 +86,5 @@ ${input.downloadUrl ? `<div style="text-align:center;margin-top:22px"><a href="$
 </table>
 </div>`;
 
-  return { subject: `SPH_E-Procurement: ${pemohon} (${input.number})`, text, html };
+  return { subject: `${input.mandiri ? "SPH_Mandiri" : "SPH_E-Procurement"}: ${pemohon} (${input.number})`, text, html };
 }

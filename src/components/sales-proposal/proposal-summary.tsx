@@ -19,7 +19,7 @@ import {
   PRICE_MODES,
   parsePriceMode,
   STOCK_STATUSES,
-  attachmentThumbUrl,
+  attachmentThumbUrl, extraCatalogPhoto,
   proposalTotal,
   toQuotationLine,
   type PriceMode,
@@ -235,9 +235,9 @@ export function ProposalSummary({
                         Alternatif
                       </Badge>
                     ) : null}
-                    {item.lampiran.length > 0 || item.foto ? (
+                    {item.lampiran.length > 0 || extraCatalogPhoto(item) ? (
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {[...(item.foto ? [item.foto] : []), ...item.lampiran].map((image, i) => (
+                        {[extraCatalogPhoto(item), ...item.lampiran].filter((image) => !!image).map((image, i) => (
                           <ProductPhotoThumb
                             key={i}
                             full={image.url}

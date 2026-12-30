@@ -12,7 +12,7 @@ import { LoadState, RequestStatusPill, StatusTiles, useRequestRows } from "./qms
 import { PieChart } from "@/components/ui/pie-chart";
 import { EmptyRow, Panel } from "@/components/ui/panel";
 import { fmtDate } from "@/lib/format-date";
-import { SUMMARY_STATUSES, summarizeByStatus, upcomingDeadlines } from "@/lib/qms-portal";
+import { SUMMARY_STATUSES, isPastDeadline, summarizeByStatus, upcomingDeadlines } from "@/lib/qms-portal";
 import { SpecialistDashboard } from "./qms-specialist-dashboard";
 import { SphChart } from "./sph-chart";
 
@@ -68,7 +68,7 @@ function SalesDashboard() {
               <EmptyRow text="Tidak ada request yang menunggu deadline." />
             ) : (
               upcoming.map((r) => {
-                const late = new Date(r.deadlineUsulan ?? "").getTime() < now;
+                const late = isPastDeadline(r.deadlineUsulan, now);
                 return (
                   <div className="list-row" key={r.requestId}>
                     <span className="list-dot" />

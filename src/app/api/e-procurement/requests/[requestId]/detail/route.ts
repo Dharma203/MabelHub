@@ -5,6 +5,7 @@ import { rolesFor } from "@/lib/permissions";
 import { backupActions, scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 import { canViewRequest } from "@/lib/eproc-access";
 import { photoViewForItems } from "@/lib/eproc-photos";
+import { withProductNames } from "@/lib/product-names";
 import { visibleGroups } from "@/lib/e-procurement-backup";
 import { specialistScope } from "@/lib/specialist-scope";
 
@@ -59,6 +60,7 @@ export async function GET(
     {
       data: {
         ...data,
+        ...("items" in data && Array.isArray(data.items) ? { items: await withProductNames(db, data.items) } : {}),
         ...photoViewForItems({ ...doc, requestId: rid }, data.items),
         brandPhotoKeys: undefined,
         adminPhotoKeys: undefined,

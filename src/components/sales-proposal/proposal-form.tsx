@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Loader2, ShoppingCart } from "lucide-react";
 
@@ -8,7 +7,7 @@ import { Sortable, SortableItem } from "@/components/reui/sortable";
 import { ActionButton, CartDialog, FormHeader, FormRow, FormSection, FormUiProvider, StickyBar, useQmsUi } from "@/components/sales-proposal/form-ui";
 import { CartItem } from "@/components/sales-proposal/cart-item";
 import { CatalogPicker, ManualProductForm, type CatalogProduct } from "@/components/sales-proposal/product-picker";
-import { ProposalPreview } from "@/components/sales-proposal/proposal-preview";
+import { ProposalPreview, emailProposalPdf } from "@/components/sales-proposal/proposal-preview";
 import { SelectField } from "@/components/sales-proposal/select-field";
 import { TermsPicker } from "@/components/sales-proposal/terms-picker";
 import { useSession } from "@/components/session/SessionProvider";
@@ -22,7 +21,7 @@ import MultiSelectFilter from "@/components/ui/MultiSelectFilter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiah } from "@/lib/format-rupiah";
-import { isPlaceholderPhoto } from "@/lib/katalog-photos";
+import { isPlaceholderPhoto, catalogPhotoKeyOf } from "@/lib/katalog-photos";
 import { QUOTATION_COMPANIES } from "@/lib/quotation";
 import { CATALOG_MAIN_LABEL, ROLE_LABELS, SPECIALIST_CATEGORIES, isRole } from "@/lib/roles";
 import {
@@ -38,6 +37,7 @@ import {
   modeForSegment,
   parsePriceMode,
   parseProposalInput,
+  proposalFieldErrors,
   proposalTotal,
   toCatalogInfo,
   type CatalogInfo,
@@ -60,7 +60,7 @@ type InitData = {
 };
 
 type Detail = {
-  request: { requestId: string; pemohon: string; lokasi: string; catatan: string; segmen: string; salesUserId: string };
+  request: { requestId: string; pemohon: string; lokasi: string; catatan: string; segmen: string; perusahaan: Draft["perusahaan"]; salesUserId: string };
   proposal: SalesProposal | null;
   prefill: ProposalItem[];
   prices: Record<string, CatalogInfo>;
@@ -127,7 +127,7 @@ function newDraft(): Draft {
     showLink: true,
     showHargaTayang: true,
     showTotal: true,
-    lokasiGambar: "",
+    lokasiGambar: "lampiran",
     kolomLampiran: 1,
     terms: defaultTerms(),
     items: [],
@@ -176,7 +176,6 @@ function FormSkeleton() {
 
 /** editId diisi pada halaman Ubah; kosong berarti Tambah. */
 function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string; listHref?: string }) {
-  const router = useRouter();
   const listHref = explicitList ?? "/usulan-sales";
   const qms = useQmsUi();
   const docName = qms ? "SPH Mandiri" : "Usulan Sales";
@@ -197,6 +196,10 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
   const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [showErrors, setShowErrors] = useState(false);
+  // id baru tiap penolakan supaya toast muncul lagi walau pesannya sama.
+  const [invalid, setInvalid] = useState<{ id: number; message: string } | null>(null);
+  const clearInvalid = useCallback(() => setInvalid(null), []);
   const [toast, setToast] = useState("");
 
   // Nomor section QMS bergeser satu bila section Mode Harga disembunyikan (role Sales).
@@ -248,6 +251,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
       setDraft(newDraft());
       return;
     }
+    setShowErrors(false);
     setLoadingRequest(true);
     try {
       const res = await fetch(`/api/e-procurement/proposals/${encodeURIComponent(id)}`, { cache: "no-store" });
@@ -265,6 +269,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
               pemohon: request.pemohon,
               lokasi: request.lokasi,
               segmen: request.segmen,
+              perusahaan: request.perusahaan,
               modeHarga: modeForSegment(request.segmen),
               items: prefill,
             },
@@ -303,8 +308,12 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
           uom: PROPOSAL_UOMS.find((u) => u.toLowerCase() === product.satuanProduk?.toLowerCase()) ?? "",
           harga: price,
           hargaTayang: price || "",
-          // Pratinjau saja; server mengisi foto yang disimpan dari katalog.
-          ...(isPlaceholderPhoto(product.fotoUtama) ? {} : { foto: { url: product.fotoUtama!, caption: "" } }),
+          // Foto di storage langsung jadi lampiran; tautan luar/lama hanya bisa jadi pratinjau.
+          ...(isPlaceholderPhoto(product.fotoUtama)
+            ? {}
+            : catalogPhotoKeyOf(product.fotoUtama!)
+              ? { lampiran: [{ url: product.fotoUtama!, caption: "" }] }
+              : { foto: { url: product.fotoUtama!, caption: "" } }),
         },
       ];
     });
@@ -344,14 +353,26 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
       }),
     }));
 
+  // Dihitung ulang tiap render: pesan hilang sendiri begitu kolomnya diisi.
+  const fieldErrors = showErrors ? proposalFieldErrors(draft) : null;
+  const headerErrors = fieldErrors?.header ?? {};
+  const reject = (message: string) => setInvalid((previous) => ({ id: (previous?.id ?? 0) + 1, message }));
+
   const save = async () => {
+    setShowErrors(true);
+    setError("");
     const parsed = parseProposalInput(draft);
-    if (!parsed.ok) return setError(parsed.error);
+    if (!parsed.ok) {
+      // Kolom header ada di belakang keranjang; tutup supaya pesan merahnya terlihat.
+      const { lokasiGambar: _inCart, ...onPage } = proposalFieldErrors(draft).header;
+      if (Object.keys(onPage).length) setCartOpen(false);
+      return reject(parsed.error);
+    }
     const priceError = belowPartnerPrice(
       parsed.value.items,
       new Map(Object.entries(catalog).map(([id, info]) => [id, info.partner])),
     );
-    if (priceError) return setError(priceError);
+    if (priceError) return reject(priceError);
 
     setSaving(true);
     setError("");
@@ -365,17 +386,15 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
         body: JSON.stringify(parsed.value),
       });
       const result = await readJson<{ requestId: string; proposal: SalesProposal }>(res, "Gagal menyimpan usulan");
-      // Portal QMS (listHref eksplisit): setelah tersimpan langsung ke daftar, tanpa pratinjau.
-      if (explicitList) {
-        router.push(explicitList);
-        return;
-      }
+      const mail = await emailProposalPdf(result.requestId, result.proposal);
+      const message = `Usulan ${result.proposal.noSurat} tersimpan. ${mail.ok ? mail.message : `Email gagal: ${mail.message}`}`;
+      if (mail.ok) setToast(message);
+      else reject(message);
       setRequestId(result.requestId);
       setSaved(result.proposal);
       setDraft(draftFrom(result.proposal));
       setCartOpen(false);
       setPreview(true);
-      setToast(`Usulan ${result.proposal.noSurat} tersimpan`);
       void loadInit();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal menyimpan usulan");
@@ -488,20 +507,22 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
               ]}
             />
           </FormRow>
-          <FormRow label={qms ? "Bendera" : "Perusahaan Penerbit"} htmlFor="proposal-perusahaan" required>
+          <FormRow label={qms ? "Bendera" : "Perusahaan Penerbit"} htmlFor="proposal-perusahaan" required error={headerErrors.perusahaan}>
             <SelectField
               id="proposal-perusahaan"
               placeholder={qms ? "Pilih bendera" : "Pilih perusahaan"}
               value={draft.perusahaan}
+              aria-invalid={!!headerErrors.perusahaan}
               onChange={(key) => changeCompany(key as Draft["perusahaan"])}
               options={QUOTATION_COMPANIES.filter((c) => qms || c.key !== "efisien").map((c) => ({ value: c.key, label: c.name }))}
             />
           </FormRow>
-          <FormRow label="Segmen" htmlFor="proposal-segmen" required>
+          <FormRow label="Segmen" htmlFor="proposal-segmen" required error={headerErrors.segmen}>
             <SelectField
               id="proposal-segmen"
               placeholder="Pilih segmen"
               value={draft.segmen}
+              aria-invalid={!!headerErrors.segmen}
               onChange={(segmen) => {
                 set({ segmen });
                 if (!activeSalesSegment(salesSegments, segmen)) changeMode(modeForSegment(segmen));
@@ -509,20 +530,22 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
               options={PROPOSAL_SEGMENTS.map((s) => ({ value: s.key, label: s.key }))}
             />
           </FormRow>
-          <FormRow label="Tanggal Surat" htmlFor="proposal-tanggal" required>
+          <FormRow label="Tanggal Surat" htmlFor="proposal-tanggal" required error={headerErrors.tanggalSurat}>
             <DateField
               ariaLabel="Tanggal surat"
+              invalid={!!headerErrors.tanggalSurat}
               value={draft.tanggalSurat}
               onChange={(tanggalSurat) => set({ tanggalSurat })}
               className="text-sm font-normal rounded-xl"
             />
           </FormRow>
           <div className={qms ? undefined : "sm:col-span-2"}>
-            <FormRow label="Nama Pemohon (Entity)" htmlFor="proposal-pemohon" required>
+            <FormRow label="Nama Pemohon (Entity)" htmlFor="proposal-pemohon" required error={headerErrors.pemohon}>
               <Input
                 id="proposal-pemohon"
                 placeholder="PT Contoh Sejahtera"
                 value={draft.pemohon}
+                aria-invalid={!!headerErrors.pemohon}
                 onChange={(e) => set({ pemohon: e.target.value })}
               />
             </FormRow>
@@ -699,6 +722,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
                   <SortableItem key={item.id} value={item.id} role="listitem" tabIndex={-1}>
                     <CartItem
                       item={item}
+                      errors={fieldErrors?.items[item.id]}
                       index={index}
                       catalog={item.produkId ? catalog[item.produkId] : undefined}
                       mode={draft.modeHarga}
@@ -718,11 +742,12 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
                     <span className="tabular-nums">{formatRupiah(total)}</span>
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <FormRow label="Lokasi Gambar" htmlFor="proposal-lokasi-gambar">
+                    <FormRow label="Lokasi Gambar" htmlFor="proposal-lokasi-gambar" error={headerErrors.lokasiGambar}>
                       <SelectField
                         id="proposal-lokasi-gambar"
                         disabled={attachments === 0}
                         value={attachments ? draft.lokasiGambar : ""}
+                        aria-invalid={!!headerErrors.lokasiGambar}
                         onChange={(v) => set({ lokasiGambar: v as Draft["lokasiGambar"] })}
                         options={IMAGE_PLACEMENTS}
                       />
@@ -768,6 +793,7 @@ function ProposalForm({ editId = "", listHref: explicitList }: { editId?: string
         <ProposalPreview requestId={requestId} proposal={saved} onClose={() => setPreview(false)} />
       ) : null}
       {toast ? <Toast key={toast} message={toast} onDone={() => setToast("")} /> : null}
+      {invalid ? <Toast key={invalid.id} tone="error" duration={4000} message={invalid.message} onDone={clearInvalid} /> : null}
     </div>
   );
 }

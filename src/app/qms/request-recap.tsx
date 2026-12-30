@@ -25,7 +25,7 @@ export function RequestRecap({ row }: { row: RequestRow }) {
   ] as const;
   return (
     <div style={{ whiteSpace: "normal" }}>
-      <dl className="kv-grid">
+      <dl className="kv-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
         {info.map(([label, value]) => (
           <div className="kv" key={label}><dt>{label}</dt><dd>{value || "-"}</dd></div>
         ))}

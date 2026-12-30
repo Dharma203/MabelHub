@@ -10,6 +10,7 @@ export const MAX_BRAND_PHOTO_BYTES = 2 * 1024 * 1024;
 export const MAX_TOTAL_BRAND_PHOTO_BYTES = 4 * 1024 * 1024;
 
 type ProductFields = {
+  fotoId?: string;
   kategori?: unknown;
   merek?: unknown;
   qty?: unknown;
@@ -69,6 +70,14 @@ export function normalizeBrandKey(brand: string) {
   return brand.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+/** Kunci foto satu barang: `fotoId` miliknya; barang lama tanpa `fotoId` berbagi foto per merek. */
+export function photoKeyOf(item: { fotoId?: string; merek?: unknown }) {
+  if (/^foto-[a-z0-9]+$/.test(item.fotoId ?? "")) return item.fotoId!;
+  return typeof item.merek === "string" ? normalizeBrandKey(item.merek) : "";
+}
+
+export const newPhotoId = () => `foto-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
 export function subcategoriesForGroup(
   mappings: readonly SubCategoryMapping[],
   group: string,
@@ -126,9 +135,7 @@ export function validateBrandPhotos(
   const activeBrands = new Set(
     items
       .filter((item) => typeof item.qty === "number" && item.qty > 0)
-      .map((item) =>
-        typeof item.merek === "string" ? normalizeBrandKey(item.merek) : "",
-      )
+      .map(photoKeyOf)
       .filter(Boolean),
   );
   const photos: Array<[string, string]> = [];
@@ -136,7 +143,7 @@ export function validateBrandPhotos(
   let totalBytes = 0;
   // File lama di server, atau URL foto yang sudah tersimpan di storage.
   const uploadedPhotoPath =
-    /^\/api\/(?:uploads\/e-procurement\/[a-z0-9_-]+\.(?:jpe?g|png|webp)|e-procurement\/requests\/[^/?\s]+\/photo\?[^\s]+)$/i;
+    /^\/api\/(?:uploads\/e-procurement\/[a-z0-9_-]+\.(?:jpe?g|png|webp)|e-procurement\/requests\/[^/?\s]+\/photo\?[^\s]+|katalog-produk\/photo\?[^\s]+)$/i;
 
   for (const [rawBrand, value] of Object.entries(input)) {
     const brand = normalizeBrandKey(rawBrand);
@@ -247,6 +254,7 @@ export function catalogProductToItemFields(
     subcategoriesForGroup(mappings, kategori).find((s) => s.trim().toLowerCase() === sub) ?? "";
   const merek = (product.merek ?? "").trim();
   return {
+    namaProduk: (product.namaProduk ?? "").trim(),
     merek: merek === "Tanpa Merek" ? "" : merek,
     kategori,
     mainGroup,
@@ -264,4 +272,94 @@ export function catalogProductToItemFields(
 export function penyediaForBendera(bendera: string) {
   const name = bendera.trim();
   return /ardit/i.test(name) ? "ardit" : /mabel/i.test(name) ? "mabel" : name;
+}
+
+type RequestFormValues = {
+  /** Form Quotation (QMS); form lama punya aturan sendiri (Status Ring, harga & link wajib). */
+  embedded: boolean;
+  requestor: string;
+  klpdSelected: boolean;
+  statusRingValid: boolean;
+  swasta: boolean;
+  pemohon: string;
+  institusiSelected: boolean;
+  satuanKerjaSelected: boolean;
+  deadline: string;
+  lokasi: string;
+  bendera: string;
+  items: ReadonlyArray<{
+    id: string;
+    kategori: string;
+    subKategori: string;
+    merek: string;
+    qty: number;
+    spesifikasi: string;
+    paguPerItem: number | "";
+    hargaTayang: number | "";
+    linkInaproc: string;
+    linkEcom: string;
+  }>;
+};
+
+const ITEM_FIELD_LABELS: Record<string, string> = {
+  kategori: "Kategori",
+  subKategori: "Sub Kategori",
+  merek: "Merek",
+  qty: "Qty",
+  spesifikasi: "Spesifikasi",
+  paguPerItem: "Pagu",
+  hargaTayang: "Harga Tayang",
+  linkInaproc: "Link Inaproc",
+  linkEcom: "Link E-com",
+};
+
+/** "Data produk ke-2 belum lengkap: Merek, Pagu." untuk produk pertama yang bermasalah, atau null. */
+export function incompleteProductMessage(items: ReadonlyArray<{ id: string }>, errors: Record<string, Record<string, string>>) {
+  for (const [index, { id }] of items.entries()) {
+    const missing = Object.keys(errors[id] ?? {}).map((field) => ITEM_FIELD_LABELS[field]);
+    if (missing.length) return `Data produk ke-${index + 1} belum lengkap: ${missing.join(", ")}.`;
+  }
+  return null;
+}
+
+/** Pesan salah/kosong per kolom form request; objek kosong berarti kolomnya sudah benar. */
+export function requestFieldErrors(v: RequestFormValues, categories: readonly string[] = SPECIALIST_CATEGORIES) {
+  const header: Record<string, string> = {};
+  const require = (target: Record<string, string>, field: string, ok: unknown, message: string) => {
+    if (!ok) target[field] = message;
+  };
+
+  if (v.embedded) {
+    require(header, "requestor", v.requestor.trim(), "Requestor wajib diisi.");
+    require(header, "bendera", v.bendera, "Pilih bendera.");
+    require(header, "lokasi", v.lokasi, "Pilih lokasi.");
+  } else {
+    require(header, "statusRing", v.statusRingValid, "Pilih Status Ring yang sesuai dengan KLPD.");
+  }
+  require(header, "klpd", v.klpdSelected, "Pilih KLPD dari daftar.");
+  if (v.swasta) {
+    require(header, "pemohon", v.pemohon.trim(), "Pilih nama entitas Swasta.");
+  } else {
+    require(header, "institusi", v.institusiSelected, "Pilih institusi kerja dari daftar.");
+    require(header, "satuanKerja", v.satuanKerjaSelected, "Pilih satuan kerja dari daftar.");
+  }
+  require(header, "deadline", v.deadline, "Deadline usulan wajib diisi.");
+
+  const items: Record<string, Record<string, string>> = {};
+  for (const item of v.items) {
+    const errors: Record<string, string> = {};
+    require(errors, "kategori", categories.includes(item.kategori), "Pilih kategori.");
+    require(errors, "subKategori", String(item.subKategori).trim(), "Pilih sub-kategori.");
+    require(errors, "merek", String(item.merek).trim(), "Merek wajib diisi.");
+    require(errors, "qty", item.qty > 0, "Qty minimal 1.");
+    require(errors, "spesifikasi", String(item.spesifikasi).trim(), "Spesifikasi wajib diisi.");
+    require(errors, "paguPerItem", item.paguPerItem !== "", "Pagu per item wajib diisi.");
+    if (!v.embedded) {
+      require(errors, "hargaTayang", item.hargaTayang !== "", "Harga tayang wajib diisi.");
+      require(errors, "linkInaproc", String(item.linkInaproc).trim(), "Link Inaproc wajib diisi.");
+      require(errors, "linkEcom", String(item.linkEcom).trim(), "Link E-com wajib diisi.");
+    }
+    items[item.id] = errors;
+  }
+  return { header, items };
 }

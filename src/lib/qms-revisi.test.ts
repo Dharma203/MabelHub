@@ -37,6 +37,10 @@ it("Admin Sales boleh membuka halaman pengajuan, Admin Specialist tidak", () => 
   expect(canAccessQmsPath("ADMIN_SALES", "/qms/sales/eproc/baru")).toBe(true);
   expect(canAccessQmsPath("ADMIN_SALES", "/qms/leader/eproc-inbox")).toBe(true);
   expect(portalOf("ADMIN_SALES")).toBe("leader");
-  expect(getQmsMenu("ADMIN_SALES")).toBe(getQmsMenu("LEADER_SALES"));
+  // Sama dengan Leader Sales, kecuali menu Kontrak.
+  expect(getQmsMenu("ADMIN_SALES")).toEqual(getQmsMenu("LEADER_SALES").filter((g) => g.title !== "Kontrak"));
+  expect(canAccessQmsPath("ADMIN_SALES", "/qms/kontrak")).toBe(false);
+  expect(canAccessQmsPath("SUPERADMIN", "/qms/kontrak")).toBe(false);
+  expect(canAccessQmsPath("SALES", "/qms/kontrak")).toBe(true);
   expect(canAccessQmsPath("ADMIN_SPECIALIST", "/qms/sales/eproc")).toBe(false);
 });

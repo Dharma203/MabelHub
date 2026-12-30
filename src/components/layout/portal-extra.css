@@ -745,6 +745,41 @@ body:has(.qms){
 .qms .field button[aria-haspopup="true"],.qms .field button[role=combobox]{max-width:100%;overflow:hidden}
 .qms .field button[aria-haspopup="true"] span,.qms .field button[role=combobox] span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* Diagram alur (components/ui/flow-chart) */
+.qms .flow-chart{ height: min(560px, 65vh); background: var(--slate-100); border: 1px solid var(--slate-200); border-radius: 8px; }
+.qms .flow-chart .react-flow__handle{ opacity: 0; }
+.qms .flow-chart .react-flow__edge-path{ stroke: var(--slate-400); }
+.qms .flow-chart .flow-passed .react-flow__edge-path{ stroke: var(--green); stroke-width: 2; }
+.qms .flow-step{ --tone: var(--slate-400); background: var(--surface); border: 1px solid var(--slate-200); border-left: 4px solid var(--tone); border-radius: 8px; padding: 12px 14px; text-align: left; line-height: 18px; }
+.qms .flow-step.done{ --tone: var(--green); }
+.qms .flow-step.active{ --tone: var(--blue-600); border-color: var(--blue-600); }
+.qms .flow-step.hold{ --tone: var(--amber); }
+.qms .flow-step.stopped{ --tone: var(--red); }
+.qms .flow-step.todo{ border-style: dashed; border-left-style: solid; }
+.qms .flow-step-head{ display: flex; justify-content: space-between; gap: 8px; }
+.qms .flow-step-title{ font-size: 12px; color: var(--slate-500); }
+.qms .flow-step-state{ font-size: 11px; color: var(--slate-700); white-space: nowrap; }
+.qms .flow-step strong{ display: block; margin-top: 4px; font-size: 13px; overflow-wrap: anywhere; color: var(--navy-950); }
+.qms .flow-step p{ margin: 4px 0 0; font-size: 12px; line-height: 14px; color: var(--slate-500); }
+
+/* Ikon di kolom Actions: satu warna per jenis aksi */
+.qms .icon-button.act-flow{ color: var(--blue-600); }
+.qms .icon-button.act-edit{ color: #b45309; }
+.qms .icon-button.act-delete{ color: #c0262d; }
+.qms .icon-button:disabled{ color: var(--slate-400); cursor: not-allowed; }
+
+/* Kolom Actions (selalu kolom terakhir): ikon rapat dan di tengah, segaris dengan judulnya */
+.qms .row-actions{ display: flex; justify-content: center; align-items: center; gap: 4px; }
+.qms .row-actions .icon-button{ display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; }
+.qms table:has(.row-actions) > thead > tr > th:last-child,
+.qms table:has(.row-sph) > thead > tr > th:nth-last-child(2){ text-align: center; }
+.qms .icon-button.act-download{ color: #0f7a55; }
+.qms .icon-button.act-download:disabled{ color: var(--slate-400); }
+/* Ukuran ikon sama di semua tabel dan role; `table` menaikkan spesifisitas di atas aturan .expandable. */
+.qms table .row-actions .icon-button svg{ width: 18px; height: 18px; }
+.qms table .row-actions .icon-button svg.animate-spin{ fill: none; }
+@media (max-width:720px){ .qms .row-actions{ justify-content: flex-start; } .qms .row-actions .icon-button{ width: 38px; height: 38px; } }
+
 /* Rekap kelengkapan dokumen kontrak (MPMS) */
 .qms .doc-recap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .qms .doc-recap section{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--slate-200);border-radius:12px}

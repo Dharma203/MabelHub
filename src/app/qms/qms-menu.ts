@@ -1,3 +1,4 @@
+import { canSeeKontrak } from "@/lib/kontrak";
 import { portalOf } from "@/lib/qms-access";
 import { isLeaderSalesPortal, type Role } from "@/lib/roles";
 
@@ -25,6 +26,7 @@ const I = {
   proposal: "M4 4h16v12H8l-4 4V4Zm4 4v2h8V8H8Zm0 4v2h5v-2H8Z",
   approval: "M12 1 3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4Zm-1 14-4-4 1.4-1.4L11 12.2l4.6-4.6L17 9l-6 6Z",
   vendor: "M3 21V9l9-6 9 6v12h-7v-6h-4v6H3Zm2-2h3v-6h8v6h3v-9l-7-4.7L5 10v9Z",
+  contract: "M6 2h9l5 5v15H4V2h2Zm8 1.5V8h4.5L14 3.5ZM8 17l2-2 2 2 4-4-1.4-1.4L12 14.2l-2-2L6.6 15.6 8 17Z",
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 11h4a2 2 0 0 1-4 0Z",
 };
 
@@ -84,11 +86,18 @@ const PENGAJUAN: QmsMenuGroup = {
 
 const CATALOG_ONLY: QmsMenuGroup = { ...PRODUCT_DATA, items: PRODUCT_DATA.items.filter((i) => i.href === "/qms/catalog") };
 
+/** Hanya Sales dan Leader Sales (lihat `canSeeKontrak`). */
+const KONTRAK: QmsMenuGroup = {
+  title: "Kontrak",
+  items: [{ label: "Kontrak", href: "/qms/kontrak", title: "Kontrak", icon: I.contract }],
+};
+
 const SALES_MENU: QmsMenuGroup[] = [
   DASHBOARD,
   PENGAJUAN,
   CATALOG_ONLY,
   ACTIVITY,
+  KONTRAK,
   SPH,
 ];
 
@@ -123,13 +132,16 @@ const LEADER_SALES_MENU: QmsMenuGroup[] = [
   PENGAJUAN,
   CATALOG_ONLY,
   ACTIVITY,
+  KONTRAK,
   SPH,
 ];
 
 /** Menu sidebar sesuai role; Login As superadmin ada di footer sidebar sebagai modal. */
 export function getQmsMenu(role: Role | undefined | null): QmsMenuGroup[] {
   if (role === "SUPERADMIN") return SUPERADMIN_MENU;
-  if (isLeaderSalesPortal(role)) return LEADER_SALES_MENU;
+  if (isLeaderSalesPortal(role)) {
+    return canSeeKontrak(role) ? LEADER_SALES_MENU : LEADER_SALES_MENU.filter((g) => g !== KONTRAK);
+  }
   switch (portalOf(role)) {
     case "sales":
       return SALES_MENU;

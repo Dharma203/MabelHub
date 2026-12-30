@@ -41,7 +41,8 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
   const [loginAsOpen, setLoginAsOpen] = useState(false);
   const [portalOpen, setPortalOpen] = useState(false);
   const role = user?.role;
-  const menu = useMemo(() => getQmsMenu(role), [role]);
+  // Selama sesi dimuat menu dikosongkan, supaya menu role lain tidak sempat tampil.
+  const menu = useMemo(() => (role ? getQmsMenu(role) : []), [role]);
   const allowed = !sessionLoading && !!user && canAccessQmsPath(role, pathname);
 
   useEffect(() => {
@@ -106,7 +107,7 @@ export function QmsShell({ children }: { children: React.ReactNode }) {
             <div className="brand-mark" aria-hidden="true">Q</div>
             <div className="brand-text">
               <strong>QMS ONE</strong>
-              <span>{role === "SUPERADMIN" ? "Superadmin Workspace" : SUBTITLE[portalOf(role)]}</span>
+              <span>{role === "SUPERADMIN" ? "Superadmin Workspace" : role && SUBTITLE[portalOf(role)]}</span>
             </div>
           </div>
           <nav className="nav-menu" aria-label="Menu QMS">

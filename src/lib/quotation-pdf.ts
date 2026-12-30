@@ -175,7 +175,6 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
   // Carlito memuat simbol datasheet, jadi tidak perlu diganti teks.
   const clean = letter.fonts ? stripInvisible : pdfText;
   let y = 0;
-  const blue = letter.tableColor ?? BLUE;
   const footerHeight = letter.footer ? (PAGE_WIDTH * letter.footer.height) / letter.footer.width : 0;
   const bottom = Math.min(BOTTOM, 297 - footerHeight - 6);
   const addImage = (image: PdfImage, x: number, top: number, width: number, height: number) =>
@@ -309,7 +308,8 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
       startY: y,
       margin: { left: MARGIN, right: MARGIN, top: 18, bottom: 297 - bottom },
       theme: "grid",
-      rowPageBreak: "auto",
+      // Satu produk tidak dipotong antar halaman; hanya baris yang lebih tinggi dari halaman yang tetap dipecah.
+      rowPageBreak: "avoid",
       head: [head],
       body: lines.map((line, index) => [
         String(index),
@@ -330,7 +330,7 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
         valign: "middle",
         ...(letter.watermark ? { fillColor: false as const } : {}),
       },
-      headStyles: { fillColor: blue, textColor: 255, fontStyle: "bold", cellPadding: style.headPadding },
+      headStyles: { fillColor: letter.tableColor ?? BLUE, textColor: 255, fontStyle: "bold", cellPadding: style.headPadding },
       columnStyles: Object.fromEntries(
         widths.map((cellWidth, i) => [i, { cellWidth, ...(i === 0 ? { halign: "left" as const } : {}) }]),
       ),
@@ -404,7 +404,7 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
 
   if (letter.showTotal !== false && letter.lines.length > 0) {
     ensureSpace(12);
-    font("bold", style.totalSize, blue);
+    font("bold", style.totalSize, BLUE);
     doc.text(`Total Harga Penawaran Produk Utama: ${formatRupiah(letter.total)}`, RIGHT, y, { align: "right" });
     y += style.totalGap;
   }
@@ -472,7 +472,7 @@ export function buildQuotationPdf(letter: QuotationLetter): jsPDF {
       );
   if (attachments.length > 0) {
     doc.addPage();
-    font("bold", 12, blue);
+    font("bold", 12, BLUE);
     doc.text("LAMPIRAN", MARGIN, style.attachmentTitleY);
     y = 20;
     const columns = attachments.length === 1 ? 1 : (letter.images?.columns ?? 1);

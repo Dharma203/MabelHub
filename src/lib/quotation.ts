@@ -2,6 +2,7 @@
  * Surat Penawaran Harga dari request e-procurement: satu surat per penyedia.
  * Murni (tanpa I/O) agar dipakai API, halaman, dan penyusun PDF.
  */
+import { photoKeyOf } from "@/lib/eproc-product-fields";
 import { computeFeeMargin, type CostItem } from "@/lib/fee-margin";
 
 export type Signer = { name: string; title: string };
@@ -32,12 +33,14 @@ export const QUOTATION_COMPANIES: readonly QuotationCompany[] = [
     code: "ARD",
     name: "Ardit Solusi Nusantara",
     kopPath: "/images/kop/Kop Ardit.png",
+    tableColor: [76, 76, 76], // #4C4C4C
   },
   {
     key: "mekar",
     code: "MKM",
     name: "Mekar Kreasi Mandiri",
     kopPath: "/images/kop/Mekar Kreasi Mandiri.png",
+    tableColor: [125, 110, 173], // #7D6EAD
   },
   // Harus di atas "bahtera": findQuotationCompany mencocokkan key pertama yang terkandung di nama.
   {
@@ -51,6 +54,7 @@ export const QUOTATION_COMPANIES: readonly QuotationCompany[] = [
     code: "BAN",
     name: "Bahtera Arta Niaga",
     kopPath: "/images/kop/Bahtera Arta Niaga.png",
+    tableColor: [20, 77, 140], // #144D8C
   },
 ];
 
@@ -71,6 +75,7 @@ export const QUOTATION_TERMS: readonly string[] = [
 
 /** Produk pengganti yang dipilih Leader untuk tampil di surat (lihat `alternativeLines`). */
 export type QuotationAlt = CostItem & {
+  namaProduk?: string;
   merek?: string;
   spesifikasi?: string;
   qty?: number | string;
@@ -85,6 +90,8 @@ export type QuotationAlt = CostItem & {
 
 export type QuotationItem = CostItem & {
   id?: string;
+  fotoId?: string;
+  namaProduk?: string;
   produkAlternatif?: QuotationAlt[];
   merek?: string;
   subKategori?: string;
@@ -95,7 +102,10 @@ export type QuotationItem = CostItem & {
   statusBarangAdmin?: string;
   perusahaanAdminItem?: string;
   hargaTayang?: number | string;
+  /** Harga tayang isian Admin Specialist; didahulukan dari isian Sales. */
+  hargaTayangAdmin?: number | string;
   linkInaproc?: string;
+  /** Link tayang isian Admin Specialist; didahulukan dari isian Sales. */
   linkInaprocAdmin?: string;
   tayangInaprocAdmin?: string;
   /** Isian siap pakai (usulan sales); menimpa turunan dari Inaproc. */
@@ -108,6 +118,8 @@ export type QuotationLine = {
   qty: number;
   price: number;
   subtotal: number;
+  /** Kunci foto barang; kosong = per merek. */
+  photoKey?: string;
   /** Default "unit". */
   unit?: string;
   /** Default "Ready". */
@@ -157,7 +169,7 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
       groups.set(key, group);
     }
 
-    const name = String(item.merek || item.subKategori || "Barang tanpa nama").trim();
+    const name = String(item.namaProduk || item.merek || item.subKategori || "Barang tanpa nama").trim();
     const realisasi = item.realisasiPengajuan;
     const qty = Number(realisasi === "" || realisasi == null ? item.qty : realisasi) || 0;
     const { total, price } = sellingPrice(item, qty);
@@ -168,15 +180,16 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
 
     // Barang yang sudah tayang di Inaproc menampilkan link dan harga tayangnya di surat.
     const tayang = String(item.tayangInaprocAdmin ?? "").trim().toLowerCase() === "ya";
-    const link = tayang ? String(item.linkInaproc ?? "").trim() : "";
-    const listPrice = tayang ? Number(item.hargaTayang) || 0 : 0;
     const refLink = String(item.linkInaprocAdmin || item.linkInaproc || "").trim();
+    const link = tayang ? refLink : "";
+    const listPrice = tayang ? Number(item.hargaTayangAdmin) || Number(item.hargaTayang) || 0 : 0;
     group.lines.push({
       name,
       spec: String(item.spesifikasi ?? "").trim(),
       qty,
       price,
       subtotal: total,
+      ...(item.fotoId || item.namaProduk ? { photoKey: photoKeyOf(item) } : {}),
       ...(link ? { link } : {}),
       ...(refLink ? { refLink } : {}),
       ...(listPrice > 0 ? { listPrice } : {}),
@@ -205,7 +218,8 @@ export function alternativeLines(items: readonly QuotationItem[], group: Quotati
       const link = tayang ? String(alt.linkInaproc ?? "").trim() : "";
       const listPrice = tayang ? Number(alt.hargaTayang) || 0 : 0;
       lines.push({
-        name: String(alt.merek || item.subKategori || "Produk alternatif").trim(),
+        name: String(alt.namaProduk || alt.merek || item.subKategori || "Produk alternatif").trim(),
+        ...(alt.namaProduk ? { photoKey: photoKeyOf(alt) } : {}),
         spec: String(alt.spesifikasi ?? "").trim(),
         qty,
         price,

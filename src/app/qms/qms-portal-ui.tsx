@@ -1,9 +1,10 @@
 "use client";
 
-import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { BsFillDiagram2Fill, BsPencilSquare } from "react-icons/bs";
 
+import { downloadProposalPdf } from "@/components/sales-proposal/proposal-preview";
 import { AsyncState } from "@/components/ui/async-state";
 import { DataTable } from "@/components/ui/data-table";
 import { ClipText } from "@/components/ui/clip-text";
@@ -19,6 +20,7 @@ import { summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
 import { proposalTotal, type SalesProposal } from "@/lib/sales-proposal";
 
 import { ItemDoneBar, STATUS_ICON } from "./qms-ui";
+import { RequestFlowModal } from "./request-flow-modal";
 import { RequestRecap } from "./request-recap";
 import { SphDownloadButton } from "./sph-download-button";
 
@@ -132,9 +134,19 @@ export function useProposalRows() {
   );
 }
 
-function EditAction({ href }: { href: string | null }) {
-  if (!href) return <button type="button" className="secondary-button" disabled title="Request sudah diambil admin, tidak bisa diubah">Edit</button>;
-  return <Link className="secondary-button" href={href}>Edit</Link>;
+function EditAction({ href, requestId }: { href: string | null; requestId: string }) {
+  if (!href) {
+    return (
+      <button type="button" className="icon-button" disabled aria-label={`Edit ${requestId}`} title="Request sudah diambil admin, tidak bisa diubah">
+        <BsPencilSquare className="size-4" aria-hidden />
+      </button>
+    );
+  }
+  return (
+    <Link className="icon-button act-edit" href={href} aria-label={`Edit ${requestId}`} title="Edit">
+      <BsPencilSquare className="size-4" aria-hidden />
+    </Link>
+  );
 }
 
 export function LoadState({ state, children }: { state: Loaded<unknown>; children: React.ReactNode }) {
@@ -201,6 +213,7 @@ export function RequestListPanel({
   hideStatus,
   expandable,
   sphDownload,
+  flow,
 }: {
   tipe: "request" | "usulan";
   kicker: string;
@@ -224,10 +237,14 @@ export function RequestListPanel({
   expandable?: boolean;
   /** Kolom "SPH" berisi tombol unduh PDF untuk request yang SPH-nya sudah digenerate. */
   sphDownload?: boolean;
+  /** Ikon diagram di kolom aksi yang membuka alur pengerjaan request. */
+  flow?: boolean;
 }) {
   const state = useRequestRows(tipe);
   const hrefOf = viewHref ?? (detailBase ? (r: RequestRow) => `${detailBase}/${encodeURIComponent(r.requestId)}` : undefined);
   const [q, setQ] = useState("");
+  const [flowRow, setFlowRow] = useState<RequestRow | null>(null);
+  const hasActions = !!(flow || editHref || expandable);
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const base = filter ? state.rows.filter(filter) : state.rows;
@@ -250,7 +267,7 @@ export function RequestListPanel({
           expand={expandable ? (r) => <RequestRecap row={r} /> : undefined}
           initialExpanded={expandable ? openParam() : undefined}
           empty={empty}
-          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), "Tanggal Masuk", ...(hideStatus ? [] : [approvalColumns ? "Status Usulan" : "Status"]), ...(approvalColumns ? ["Status Akhir"] : []), ...(approvalStatusColumn ? ["Status Approval"] : []), ...(sphDownload ? ["SPH"] : []), ...(editHref ? ["Actions"] : []), ...(expandable ? ["Aksi"] : [])]}
+          head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), "Tanggal Masuk", ...(hideStatus ? [] : [approvalColumns ? "Status Usulan" : "Status"]), ...(approvalColumns ? ["Status Akhir"] : []), ...(approvalStatusColumn ? ["Status Approval"] : []), ...(sphDownload ? ["SPH"] : []), ...(hasActions ? ["Actions"] : [])]}
           row={(r) => [
             <span key="id">
               {hrefOf && !expandable ? (
@@ -270,18 +287,28 @@ export function RequestListPanel({
             ...(hideStatus ? [] : [<RequestStatusPill key="st" status={r.statusUsulan} />]),
             ...(approvalColumns ? [<FinalStatusPill key="fa" status={r.statusAkhir} />] : []),
             ...(approvalStatusColumn ? [<FinalStatusPill key="ap" status={r.statusAkhir} />] : []),
-            ...(sphDownload ? [canDownloadSph(r) ? <SphDownloadButton key="sph" requestId={r.requestId} /> : "-"] : []),
-            ...(editHref ? [<EditAction key="edit" href={editHref(r)} />] : []),
-            ...(expandable && detailBase
+            ...(sphDownload ? [<div key="sph" className="row-actions row-sph">{canDownloadSph(r) ? <SphDownloadButton requestId={r.requestId} iconOnly /> : "-"}</div>] : []),
+            ...(hasActions
               ? [
-                  <Link key="revisi" className="icon-button" href={`${detailBase}/${encodeURIComponent(r.requestId)}?ubah=1`} aria-label={`Revisi data ${r.requestId}`} title="Revisi data">
-                    <Pencil className="size-4" aria-hidden />
-                  </Link>,
+                  <div key="actions" className="row-actions">
+                    {flow && (
+                      <button type="button" className="icon-button act-flow" onClick={() => setFlowRow(r)} aria-label={`Alur pengerjaan ${r.requestId}`} title="Alur pengerjaan">
+                        <BsFillDiagram2Fill className="size-4" aria-hidden />
+                      </button>
+                    )}
+                    {editHref && <EditAction href={editHref(r)} requestId={r.requestId} />}
+                    {expandable && detailBase && (
+                      <Link className="icon-button act-edit" href={`${detailBase}/${encodeURIComponent(r.requestId)}?ubah=1`} aria-label={`Revisi data ${r.requestId}`} title="Revisi data">
+                        <BsPencilSquare className="size-4" aria-hidden />
+                      </Link>
+                    )}
+                  </div>,
                 ]
               : []),
           ]}
         />
       </LoadState>
+      {flowRow && <RequestFlowModal row={flowRow} onClose={() => setFlowRow(null)} />}
     </Panel>
   );
 }
@@ -307,7 +334,7 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
           expand={(r) => <ProposalRecap proposal={r.proposal} requestId={r.requestId} />}
           initialExpanded={openParam()}
           empty="Belum ada SPH Mandiri."
-          head={["No. Request", "No. Surat", "Pemohon", "Sales", "Produk", "Total", "Diubah"]}
+          head={["No. Request", "No. Surat", "Pemohon", "Sales", "Produk", "Total", "Diubah", "Download"]}
           row={(r) => [
             <span key="id">
               <Link className="mono" href={`/qms/sales/usulan/${encodeURIComponent(r.requestId)}`}>{r.requestId}</Link>
@@ -319,6 +346,9 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
             r.proposal.items.length,
             formatRupiah(proposalTotal(r.proposal.items)),
             fmtDate(r.proposal.updatedAt ? String(r.proposal.updatedAt) : null),
+            <div key="dl" className="row-actions">
+              <SphDownloadButton requestId={r.requestId} iconOnly onDownload={() => downloadProposalPdf(r.requestId, r.proposal)} />
+            </div>,
           ]}
         />
       </LoadState>

@@ -76,7 +76,7 @@ export function FormRow({
   }
   return (
     <div className="field">
-      <label htmlFor={htmlFor}>{label}{required ? " *" : ""}</label>
+      <label htmlFor={htmlFor}>{label}{required ? <span style={{ color: "var(--red)" }}> *</span> : null}</label>
       {children}
       {error && <p id={`${htmlFor}-error`} role="alert" className="field-hint" style={{ color: "var(--red)" }}>{error}</p>}
     </div>

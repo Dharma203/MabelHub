@@ -9,6 +9,7 @@ export default function LeaderApprovalMenungguPage() {
     <RequestListPanel
       tipe="request"
       approvalColumns
+      flow
       kicker="Approval"
       title="Menunggu Approval"
       detailBase="/qms/leader/approval-request"

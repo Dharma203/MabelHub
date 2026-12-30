@@ -8,17 +8,17 @@ import { photoView } from "@/lib/eproc-photos";
 import { canViewRequest } from "@/lib/eproc-access";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import { quotationItemsOf } from "@/lib/sales-proposal";
+import { withProductNames } from "@/lib/product-names";
 import { formatLetterNumber, groupQuotationItems, isIssuable, type QuotationCompany } from "@/lib/quotation";
-import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
+import { ensureQuotationIndexes, getOrIssueQuotation, QUOTATION_COLLECTION, type QuotationDoc } from "@/lib/quotation-store";
 
-/** Sales dan Admin Sales hanya boleh mengunduh SPH setelah Leader menetapkan RILIS SPH atau PARTIAL SPH. */
-const DOWNLOAD_ONLY: readonly string[] = ["SALES", "ADMIN_SALES"];
-const SPH_ROLES = rolesFor("sph.quotation");
+const DOWNLOAD_ROLES = rolesFor("sph.quotation");
+const ISSUE_ROLES = rolesFor("sph.issue");
 const released = (doc: Record<string, unknown>) => doc.statusAkhir === "RILIS SPH" || doc.statusAkhir === "PARTIAL SPH";
 
-/** Bahan surat penawaran untuk tombol Download PDF; hanya field yang dipakai di surat. */
+/** Bahan surat penawaran untuk tombol Download PDF: field yang dipakai di surat dan nomor yang sudah terbit. */
 export async function GET(req: Request, { params }: { params: Promise<{ requestId: string }> }) {
-  const auth = assertRole(req, SPH_ROLES);
+  const auth = assertRole(req, DOWNLOAD_ROLES);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   try {
@@ -31,6 +31,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ requestI
     }
     if (!released(doc)) return NextResponse.json({ error: "SPH belum dirilis" }, { status: 409 });
 
+    const issued = await db.collection<QuotationDoc>(QUOTATION_COLLECTION).find({ requestId: rid }).toArray();
     const { requestId, requestor, createdBy, assignedTo, pemohon, lokasi, termsSph } = doc;
     return NextResponse.json({
       data: {
@@ -41,7 +42,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ requestI
         pemohon,
         lokasi,
         termsSph,
-        items: quotationItemsOf(doc),
+        items: await withProductNames(db, quotationItemsOf(doc)),
+        quotations: issued.map((q) => ({ key: q.perusahaan, number: q.number, issuedAt: q.issuedAt.toISOString() })),
         ...photoView(doc as unknown as Parameters<typeof photoView>[0]),
       },
     });
@@ -60,7 +62,7 @@ export async function POST(
   { params }: { params: Promise<{ requestId: string }> },
 ) {
   // Leader menerbitkan surat dari halaman approval; hanya untuk request miliknya dan timnya.
-  const auth = assertRole(req, SPH_ROLES);
+  const auth = assertRole(req, ISSUE_ROLES);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -78,10 +80,6 @@ export async function POST(
     if (!(await canViewRequest(db, auth.session, doc))) {
       return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
     }
-    if (DOWNLOAD_ONLY.includes(auth.session.role) && !released(doc)) {
-      return NextResponse.json({ error: "SPH belum dirilis" }, { status: 409 });
-    }
-
     const groups = groupQuotationItems(quotationItemsOf(doc)).filter(isIssuable);
     if (groups.length === 0) {
       return NextResponse.json(
@@ -100,7 +98,7 @@ export async function POST(
       data.push({ key: company.key, number: record.number, issuedAt: record.issuedAt.toISOString() });
     }
 
-    if (!DOWNLOAD_ONLY.includes(auth.session.role)) await notifyRequestParties(db, doc, auth.session.userId, {
+    await notifyRequestParties(db, doc, auth.session.userId, {
       title: "Surat Penawaran Terbit",
       message: `${rid} · ${data.map((d) => d.number).join(", ")}`,
       link: `/qms/sales/eproc/${encodeURIComponent(rid)}`,

@@ -9,6 +9,7 @@ export default function LeaderApprovalPartialPage() {
     <RequestListPanel
       tipe="request"
       approvalColumns
+      flow
       sphDownload
       kicker="Approval"
       title="Partial Approval"

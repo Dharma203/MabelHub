@@ -19,6 +19,8 @@ import {
   resolvePhotos,
   type PhotoKeys,
 } from "@/lib/eproc-photos";
+import type { ProposalItem } from "@/lib/sales-proposal";
+import { unusedByProposal } from "@/lib/sales-proposal-photos";
 
 export const runtime = "nodejs";
 type ProductItem = {
@@ -40,6 +42,7 @@ type ProductItem = {
 };
 
 type EProcDoc = {
+  usulanSales?: { items?: ProposalItem[] };
   requestId: string;
   requestor: string;
   pemohon: string;
@@ -439,6 +442,7 @@ export async function PUT(
 
   const photos = photoValidation?.ok
     ? await resolvePhotos({
+        db,
         requestId: rid,
         userId: auth.session.userId,
         photos: photoValidation.photos,
@@ -527,7 +531,7 @@ export async function PUT(
   }
 
   // Object lama dihapus hanya setelah dokumen tidak merujuknya lagi.
-  if (photos) await deletePhotos(photos.removed);
+  if (photos) await deletePhotos(unusedByProposal(photos.removed, existing.usulanSales?.items));
 
   return NextResponse.json({ data: { ...updated, ...photoView(updated) } });
 }

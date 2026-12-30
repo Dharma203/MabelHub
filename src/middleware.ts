@@ -3,6 +3,8 @@ import type { NextRequest } from 'next/server'
 import { jwtVerify } from 'jose'
 
 import { leaderSalesMayCall } from '@/lib/leader-sales'
+import { postLoginPath } from '@/lib/login-redirect'
+import { canAccessPage } from '@/lib/page-access'
 
 // /api/sph-download: tautan PDF SPH di email, keabsahannya dicek lewat tanda tangan di route-nya.
 const PUBLIC_PATHS = ['/', '/api/auth/login', '/api/sph-download']
@@ -93,6 +95,14 @@ export async function middleware(req: NextRequest) {
     url.search = ''
     // Halaman tujuan dibuka kembali setelah login (mis. tautan dari email).
     url.searchParams.set('next', pathname + req.nextUrl.search)
+    return NextResponse.redirect(url)
+  }
+
+  // Halaman di luar jatah role dialihkan sebelum dikirim, supaya tidak sempat tampil.
+  if (!pathname.startsWith('/api/') && !canAccessPage(session.role, pathname)) {
+    const url = req.nextUrl.clone()
+    url.pathname = isPathUnder(pathname, '/qms') ? '/qms' : postLoginPath(session.role)
+    url.search = ''
     return NextResponse.redirect(url)
   }
 

@@ -29,13 +29,20 @@ export function pendingApproval(summary: StatusSummary): number {
 
 export type DeadlineRow = PortalRow & { deadlineUsulan?: string | null }
 
+const dayWib = (ms: number) => new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10)
+
+/** Terlambat mulai sehari setelah deadline (tanggal WIB); deadline hari ini belum terlambat. */
+export function isPastDeadline(deadline: string | null | undefined, nowMs: number): boolean {
+  const due = deadline ? new Date(deadline).getTime() : NaN
+  return Number.isFinite(due) && dayWib(due) < dayWib(nowMs)
+}
+
 /** Baris yang masih berjalan (bukan Done/Cancel) dan deadline-nya sudah lewat. */
 export function overdueCount(rows: readonly DeadlineRow[], nowMs: number): number {
   return rows.filter((row) => {
     const status = normalizeStatus(row.statusUsulan)
     if (status === 'Done' || status === 'Cancel') return false
-    const due = row.deadlineUsulan ? new Date(row.deadlineUsulan).getTime() : NaN
-    return Number.isFinite(due) && due < nowMs
+    return isPastDeadline(row.deadlineUsulan, nowMs)
   }).length
 }
 

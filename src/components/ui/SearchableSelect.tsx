@@ -61,13 +61,13 @@ export default function SearchableSelect({
           height: "3rem",
           minHeight: "3rem",
           padding: 0,
-          borderColor: state.isFocused ? "#bfdbfe" : "#e5e7eb", // blue-200 : gray-200
+          borderColor: rest["aria-invalid"] ? "#ef4444" : state.isFocused ? "#bfdbfe" : "#e5e7eb", // red-500 : blue-200 : gray-200
           boxShadow: state.isFocused ? "0 0 0 2px #bfdbfe" : "none", // ring-2 ring-blue-200
           backgroundColor: state.isDisabled ? "#f8fafc" : "#fff",
           cursor: "default",
           opacity: state.isDisabled ? 0.75 : 1,
           "&:hover": {
-            borderColor: state.isFocused ? "#bfdbfe" : "#d1d5db",
+            borderColor: rest["aria-invalid"] ? "#ef4444" : state.isFocused ? "#bfdbfe" : "#d1d5db",
           },
           borderRadius: "0.75rem", // rounded-xl (12px)
         }),

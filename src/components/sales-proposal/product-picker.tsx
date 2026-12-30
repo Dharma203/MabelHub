@@ -216,16 +216,22 @@ export function ManualProductForm({
     setHargaTayang(match.hargaTayang);
   };
 
+  const [showErrors, setShowErrors] = useState(false);
+  // Dihitung tiap render: pesan hilang sendiri begitu kolomnya diisi.
+  const percentNow = Number(diskon) || 0;
+  const finalNow = qms ? priceAfterDiscount(Number(hargaTayang) || 0, percentNow) : harga;
+  const errors = showErrors
+    ? {
+        nama: fields.nama.trim() ? undefined : "Nama produk wajib diisi.",
+        tayang: qms && !(Number(hargaTayang) > 0) ? "Harga Tayang wajib diisi." : undefined,
+        harga: !qms && !harga ? "Harga final wajib diisi." : undefined,
+        diskon: percentNow < 0 || percentNow >= 100 ? "Diskon harus di antara 0 dan 100%." : undefined,
+      }
+    : {};
+
   const submit = () => {
-    const percent = Number(diskon) || 0;
-    // SPH Mandiri: harga final dihitung dari Harga Tayang dan diskon.
-    const final = qms ? priceAfterDiscount(Number(hargaTayang) || 0, percent) : harga;
-    if (!fields.nama.trim() || !final) {
-      setError(qms ? "Nama produk dan Harga Tayang wajib diisi." : "Nama produk dan harga final wajib diisi.");
-      return;
-    }
-    if (percent < 0 || percent >= 100) {
-      setError("Diskon harus di antara 0 dan 100%.");
+    if (!fields.nama.trim() || !finalNow || percentNow < 0 || percentNow >= 100) {
+      setShowErrors(true);
       return;
     }
     // id kosong diganti oleh halaman saat masuk keranjang.
@@ -233,7 +239,7 @@ export function ManualProductForm({
       ...emptyItem(""),
       ...fields,
       nama: fields.nama.trim(),
-      harga: final,
+      harga: finalNow as number,
       hargaTayang,
       lampiran: image ? [image] : [],
     });
@@ -243,7 +249,7 @@ export function ManualProductForm({
     setHargaTayang("");
     setImage(null);
     setImageError("");
-    setError("");
+    setShowErrors(false);
   };
 
   const tkdnField = (
@@ -314,11 +320,12 @@ export function ManualProductForm({
   return (
     <div className={qms ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]" : "grid grid-cols-1 gap-4 sm:grid-cols-2"}>
       <div className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
-        <DrawerFormRow label="Merek / Nama Produk" htmlFor="manual-nama" required>
+        <DrawerFormRow label="Merek / Nama Produk" htmlFor="manual-nama" required error={errors.nama}>
           <Input
             id="manual-nama"
             list="manual-product-history"
             value={fields.nama}
+            aria-invalid={!!errors.nama}
             onChange={(e) => setName(e.target.value)}
             placeholder="Contoh: Videotron P2.5 Indoor"
             className="rounded-xl"
@@ -357,10 +364,11 @@ export function ManualProductForm({
       ) : null}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-3">
         <div className="min-w-0 sm:flex-1">
-          <DrawerFormRow label="Harga Tayang (Rp)" htmlFor="manual-tayang" required={qms}>
+          <DrawerFormRow label="Harga Tayang (Rp)" htmlFor="manual-tayang" required={qms} error={errors.tayang}>
             <MoneyInput
               id="manual-tayang"
               value={hargaTayang}
+              aria-invalid={!!errors.tayang}
               onChange={setHargaTayang}
               placeholder={qms ? "Contoh: 15.000.000" : "Opsional (Harga Awal)"}
               className="rounded-xl"
@@ -374,7 +382,7 @@ export function ManualProductForm({
         </div>
         {qms ? (
           <div className="sm:w-56 sm:shrink-0">
-            <DrawerFormRow label="Diskon %" htmlFor="manual-diskon">
+            <DrawerFormRow label="Diskon %" htmlFor="manual-diskon" error={errors.diskon}>
               <Input
                 id="manual-diskon"
                 type="number"
@@ -382,6 +390,7 @@ export function ManualProductForm({
                 min={0}
                 placeholder="0"
                 value={diskon}
+                aria-invalid={!!errors.diskon}
                 onChange={(e) => setDiskon(e.target.value)}
                 className="rounded-xl"
               />
@@ -390,8 +399,8 @@ export function ManualProductForm({
         ) : null}
       </div>
       {!qms ? (
-        <DrawerFormRow label="Harga Final (Rp)" htmlFor="manual-harga" required>
-          <MoneyInput id="manual-harga" value={harga} onChange={setHarga} placeholder="Contoh: 15.000.000" />
+        <DrawerFormRow label="Harga Final (Rp)" htmlFor="manual-harga" required error={errors.harga}>
+          <MoneyInput id="manual-harga" aria-invalid={!!errors.harga} value={harga} onChange={setHarga} placeholder="Contoh: 15.000.000" />
         </DrawerFormRow>
       ) : null}
       <div className={qms ? "sm:col-span-2 lg:col-span-3" : "sm:col-span-2"}>
