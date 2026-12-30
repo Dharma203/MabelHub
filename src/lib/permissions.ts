@@ -28,8 +28,10 @@ export const PERMISSIONS = {
   'request.approve': ['SUPERADMIN', 'ADMIN', 'LEADER_SPECIALIST'],
   /** Mengirim SPH lewat email. */
   'sph.email': ['SUPERADMIN', 'ADMIN', 'LEADER_SPECIALIST'],
-  /** Membuat dan mengunduh dokumen SPH dari request. */
-  'sph.quotation': ['SUPERADMIN', 'ADMIN', 'LEADER_SPECIALIST', 'SALES', 'ADMIN_SALES'],
+  /** Mengunduh dokumen SPH yang nomor suratnya sudah terbit. */
+  'sph.quotation': ['SUPERADMIN', 'ADMIN', 'LEADER_SPECIALIST', 'SALES', 'LEADER_SALES', 'ADMIN_SALES'],
+  /** Menerbitkan nomor surat SPH. */
+  'sph.issue': ['SUPERADMIN', 'ADMIN', 'LEADER_SPECIALIST'],
   /** Usulan sales (SPH Mandiri) dan tanda tangan penawaran. */
   'proposal.manage': ['SUPERADMIN', 'ADMIN', 'ADMIN_SALES', 'LEADER_SALES', 'LEADER_SPECIALIST', 'SALES'],
   /** Membuat usulan atas nama sales mana pun. */

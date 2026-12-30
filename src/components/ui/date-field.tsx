@@ -21,6 +21,7 @@ type DateFieldProps = {
   max?: string;
   ariaLabel: string;
   className?: string;
+  invalid?: boolean;
 };
 
 function toDate(value: string): Date | undefined {
@@ -59,6 +60,7 @@ export function DateField({
   max,
   ariaLabel,
   className,
+  invalid,
 }: DateFieldProps) {
   const [open, setOpen] = React.useState(false);
   const selected = toDate(value);
@@ -76,6 +78,7 @@ export function DateField({
           type="button"
           variant="outline"
           aria-label={ariaLabel}
+          aria-invalid={invalid}
           className={cn(
             "h-9 w-full justify-start gap-1.5 border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700",
             !selected && "font-medium text-slate-500",

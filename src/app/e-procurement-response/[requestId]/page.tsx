@@ -19,7 +19,7 @@ import { useSession } from "@/components/session/SessionProvider";
 import { formatRibuan, formatRupiah } from "@/lib/format-rupiah";
 import { Toast } from "@/components/Toast";
 import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
-import { normalizeBrandKey } from "@/lib/eproc-product-fields";
+import { photoKeyOf } from "@/lib/eproc-product-fields";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -750,8 +750,8 @@ export default function EProcurementDetailPage() {
                           <dt className="text-slate-500">Foto Produk</dt>
                           <dd className="mt-0.5">
                             <ProductPhotoThumb
-                              full={row.brandPhotos?.[normalizeBrandKey(it.merek ?? "")]}
-                              thumb={row.brandThumbs?.[normalizeBrandKey(it.merek ?? "")]}
+                              full={row.brandPhotos?.[photoKeyOf(it)]}
+                              thumb={row.brandThumbs?.[photoKeyOf(it)]}
                               alt={`foto produk ${it.merek ?? idx + 1}`}
                             />
                           </dd>

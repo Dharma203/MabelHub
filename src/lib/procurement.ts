@@ -7,6 +7,7 @@
  * - Komersial (harga beli referensi Procurement, Deal Price ke supplier, biaya lain, kontrak, PR) milik Procurement.
  * - Harga khusus dan PR hanya bisa diajukan; keputusannya milik Leader (`applyDecision`).
  */
+import type { ProjectDocumentation } from "@/lib/kontrak";
 import { groupQuotationItems, type QuotationItem } from "@/lib/quotation";
 import type { QuotationDoc } from "@/lib/quotation-store";
 import type { SalesProposal } from "@/lib/sales-proposal";
@@ -167,6 +168,9 @@ export type Procurement = {
   judul: string;
   instansi: string;
   sphNumber: string | null;
+  sphNumbers?: string[];
+  sales?: { userId: string; name: string };
+  projectDocumentations?: ProjectDocumentation[];
   status: NegotiationStatus;
   biayaLain: number;
   items: ProcurementItem[];

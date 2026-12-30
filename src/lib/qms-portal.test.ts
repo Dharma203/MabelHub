@@ -1,4 +1,4 @@
-import { salesContribution, klpdThisYear, overdueCount, pendingApproval, summarizeByStatus, upcomingDeadlines } from './qms-portal'
+import { isPastDeadline, salesContribution, klpdThisYear, overdueCount, pendingApproval, summarizeByStatus, upcomingDeadlines } from './qms-portal'
 
 describe('summarizeByStatus', () => {
   it('menghitung per status dan menganggap kosong sebagai Masuk', () => {
@@ -43,6 +43,16 @@ describe('overdueCount', () => {
         now,
       ),
     ).toBe(1)
+  })
+})
+
+describe('isPastDeadline', () => {
+  it('deadline hari ini (WIB) belum terlambat, kemarin terlambat', () => {
+    const now = new Date('2026-12-29T16:59:00Z').getTime() // 23:59 WIB
+    expect(isPastDeadline('2026-12-29', now)).toBe(false)
+    expect(isPastDeadline('2026-12-28', now)).toBe(true)
+    expect(isPastDeadline('2026-12-29', now + 60_000)).toBe(true)
+    expect(isPastDeadline(null, now)).toBe(false)
   })
 })
 

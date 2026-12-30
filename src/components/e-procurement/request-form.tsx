@@ -3,7 +3,7 @@
 import { isLeaderRole } from "@/lib/roles";
 import { ImageIcon, ImagePlus } from 'lucide-react'
 import Link from 'next/link'
-import React, { useMemo, useState, useEffect, useRef } from 'react'
+import React, { useCallback, useMemo, useState, useEffect, useRef } from 'react'
 
 import { useSession } from '@/components/session/SessionProvider'
 import { loadXLSX } from '@/lib/xlsx-loader'
@@ -22,7 +22,9 @@ import {
   splitSwastaKlpd,
   isValidStatusRing,
   MAX_BRAND_PHOTO_BYTES,
-  normalizeBrandKey,
+  newPhotoId,
+  photoKeyOf,
+  requestFieldErrors,
   requestorFieldsForKlpd,
   mainProductGroupOf,
   NO_SUBCATEGORY,
@@ -33,11 +35,11 @@ import {
   subcategoriesForGroup,
   type SubCategoryMapping,
   validateBrandPhotos,
-  validateProductFields,
+  incompleteProductMessage,
 } from '@/lib/eproc-product-fields'
 import { ProductPhotoThumb } from '@/components/ui/product-photo-thumb'
 import { CatalogCardPicker, type PickerProduct } from '@/components/e-procurement/catalog-card-picker'
-import { isPlaceholderPhoto } from '@/lib/katalog-photos'
+import { catalogPhotoKeyOf, catalogThumbUrl, isPlaceholderPhoto } from '@/lib/katalog-photos'
 import { catalogPrice, toCatalogInfo } from '@/lib/sales-proposal'
 import {
   activeSalesSegment,
@@ -77,7 +79,15 @@ type EntitySuggestion = {
 const Req = ({ on }: { on: boolean }) =>
   on ? <span className='text-red-500'> *</span> : null
 
+/** Pesan merah di bawah kolom. */
+const FieldError = ({ message }: { message?: string }) =>
+  message ? <p className='mt-1 text-xs font-semibold text-red-600'>{message}</p> : null
+
 type ProductItem = {
+  /** Kunci foto milik barang ini. */
+  fotoId?: string
+  /** Nama produk katalog; dipakai di surat penawaran. */
+  namaProduk?: string
   id: string
   merek: string
   kategori: SpecialistCategory | ''
@@ -218,6 +228,13 @@ export function EProcurementRequestForm({
     useState('')
   const [deadline, setDeadline] = useState<string>('')
   const [toast, setToast] = useState<string | null>(null)
+  const [showErrors, setShowErrors] = useState(false)
+  const [notice, setNotice] = useState<{ id: number; message: string; tone?: 'success' } | null>(null)
+  // id baru tiap panggilan: toast muncul lagi walau pesannya sama.
+  const showNotice = (message: string) => setNotice((previous) => ({ id: (previous?.id ?? 0) + 1, message }))
+  const showSuccess = (message: string) => setNotice((previous) => ({ id: (previous?.id ?? 0) + 1, message, tone: 'success' }))
+  // Stabil, supaya timer toast tidak diulang setiap form dirender ulang.
+  const clearNotice = useCallback(() => setNotice(null), [])
 
   const deadlineWarning = useMemo(() => {
     if (!deadline) return null
@@ -527,6 +544,7 @@ export function EProcurementRequestForm({
     const id = String(Date.now() + Math.random().toString(36).slice(2, 7))
     const row: ProductItem = {
       id,
+      fotoId: newPhotoId(),
       qty: 1,
       paguPerItem: 0,
       linkEcom: '',
@@ -536,23 +554,26 @@ export function EProcurementRequestForm({
     if (fields.kategori === MAIN_KEY)
       setMainGroups((prev) => ({ ...prev, [id]: fields.mainGroup ?? mainProductGroupOf(fields.subKategori) }))
     setPickedItems((prev) => ({ ...prev, [product._id]: id }))
-    void prefillBrandPhoto(product.fotoUtama, fields.merek)
+    void prefillBrandPhoto(product.fotoUtama, row.fotoId!)
     setItems((prev) => {
       const blank = prev.length === 1 && !prev[0].merek && !prev[0].kategori && !prev[0].spesifikasi && !prev[0].hargaTayang
       return blank ? [row] : [...prev, row]
     })
   }
-  // Foto katalog jadi foto request ini (diunggah sebagai milik request); katalog tidak disentuh.
-  const prefillBrandPhoto = async (url: string | undefined, merek: string) => {
-    const brandKey = normalizeBrandKey(merek)
-    if (!brandKey || !url || isPlaceholderPhoto(url)) return
-    if (pendingPhotos[brandKey] || brandPhotos[brandKey]) return
+  // Foto katalog di storage dipakai lewat URL yang sama (tanpa unggah ulang); foto lain disalin ke request.
+  const prefillBrandPhoto = async (url: string | undefined, key: string) => {
+    if (!url || isPlaceholderPhoto(url)) return
+    if (catalogPhotoKeyOf(url)) {
+      setBrandPhotos((prev) => ({ ...prev, [key]: url }))
+      setBrandThumbs((prev) => ({ ...prev, [key]: catalogThumbUrl(url) }))
+      return
+    }
     try {
-      const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}proxy=1`)
+      const res = await fetch(url)
       if (!res.ok) return
       const blob = await res.blob()
       const photo = await preparePhoto(new File([blob], 'katalog', { type: blob.type }))
-      setPendingPhotos((prev) => (prev[brandKey] ? prev : { ...prev, [brandKey]: photo }))
+      setPendingPhotos((prev) => (prev[key] ? prev : { ...prev, [key]: photo }))
     } catch {
       // Foto katalog gagal dimuat: foto bisa diunggah manual.
     }
@@ -574,7 +595,12 @@ export function EProcurementRequestForm({
     value: ProductItem[K],
   ) => {
     setItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, [key]: value } : it)),
+      prev.map((it) =>
+        it.id !== id
+          ? it
+          : // Ganti merek/kategori berarti bukan produk katalog itu lagi.
+            { ...it, [key]: value, ...(['merek', 'kategori', 'subKategori'].includes(key) && it[key] !== value ? { namaProduk: undefined } : {}) },
+      ),
     )
   }
 
@@ -870,34 +896,35 @@ export function EProcurementRequestForm({
 
   const handleBrandPhoto = async (
     event: React.ChangeEvent<HTMLInputElement>,
-    merek: string,
+    item: ProductItem,
   ) => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    const brandKey = normalizeBrandKey(merek)
-    if (!brandKey) {
-      alert('Isi merek produk sebelum mengunggah foto.')
+    if (!item.merek.trim()) {
+      showNotice('Isi merek produk sebelum mengunggah foto.')
       return
     }
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      alert('Foto harus berformat JPG, PNG, atau WebP.')
+      showNotice('Foto harus berformat JPG, PNG, atau WebP.')
       return
     }
     if (file.size > MAX_SOURCE_PHOTO_BYTES) {
-      alert('Ukuran foto maksimal 15 MB.')
+      showNotice('Ukuran foto maksimal 15 MB.')
       return
     }
 
     try {
       const photo = await preparePhoto(file)
       if (photo.foto.size > MAX_BRAND_PHOTO_BYTES) {
-        alert('Foto masih lebih dari 2 MB setelah diperkecil. Pilih foto lain.')
+        showNotice('Foto masih lebih dari 2 MB setelah diperkecil. Pilih foto lain.')
         return
       }
-      setPendingPhotos((previous) => ({ ...previous, [brandKey]: photo }))
+      const fotoId = item.fotoId ?? newPhotoId()
+      updateItem(item.id, 'fotoId', fotoId)
+      setPendingPhotos((previous) => ({ ...previous, [fotoId]: photo }))
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Gagal membaca foto.')
+      showNotice(e instanceof Error ? e.message : 'Gagal membaca foto.')
     }
   }
 
@@ -959,10 +986,10 @@ export function EProcurementRequestForm({
 
   const handleLoadId = async () => {
     try {
-      if (!revisiId.trim()) return alert('Masukkan Request ID')
+      if (!revisiId.trim()) return showNotice('Masukkan Request ID')
       await loadRequest(revisiId.trim())
     } catch (e: any) {
-      alert(e?.message ?? 'Gagal load')
+      showNotice(e?.message ?? 'Gagal load')
     }
   }
 
@@ -985,7 +1012,7 @@ export function EProcurementRequestForm({
   async function handleSubmitUpload() {
     const XLSX = await loadXLSX()
     if (!uploadFile) {
-      alert('Pilih file Excel terlebih dahulu')
+      showNotice('Pilih file Excel terlebih dahulu')
       return
     }
     const reader = new FileReader()
@@ -1026,15 +1053,15 @@ export function EProcurementRequestForm({
 
         if (newItems.length > 0) {
           setItems(newItems)
-          alert(`Berhasil memuat ${newItems.length} produk dari Excel`)
+          showSuccess(`Berhasil memuat ${newItems.length} produk dari Excel`)
           setOpenUpload(false)
           setUploadFile(null) // Reset file yang dipilih setelah berhasil upload
         } else {
-          alert('Data Excel kosong atau tidak sesuai dengan format template.')
+          showNotice('Data Excel kosong atau tidak sesuai dengan format template.')
         }
       } catch (err) {
         console.error('Excel parse error:', err)
-        alert(
+        showNotice(
           'Terjadi kesalahan saat membaca file Excel. Pastikan file tidak rusak dan sesuai template.',
         )
       }
@@ -1042,13 +1069,36 @@ export function EProcurementRequestForm({
     reader.readAsBinaryString(uploadFile)
   }
 
+  const checkFields = () =>
+    requestFieldErrors(
+      {
+        embedded,
+        requestor,
+        klpdSelected,
+        statusRingValid: isValidStatusRing(klpd, statusRing),
+        swasta: isSwastaSelected,
+        pemohon,
+        institusiSelected,
+        satuanKerjaSelected,
+        deadline,
+        lokasi: lokasi[0] ?? '',
+        bendera,
+        items,
+      },
+      categoryOptions,
+    )
+  // Dihitung ulang tiap render: pesan hilang sendiri begitu kolomnya diisi.
+  const fieldErrors = showErrors ? checkFields() : null
+  const headerErrors = fieldErrors?.header ?? {}
+
   const handleKirim = async () => {
+    setShowErrors(true)
     if (!klpdSelected) {
-      alert('Pilih KLPD dari daftar.')
+      showNotice('Pilih KLPD dari daftar.')
       return
     }
     if (!embedded && !isValidStatusRing(klpd, statusRing)) {
-      alert('Pilih Status Ring yang sesuai dengan KLPD.')
+      showNotice('Pilih Status Ring yang sesuai dengan KLPD.')
       return
     }
     if (
@@ -1056,7 +1106,7 @@ export function EProcurementRequestForm({
         ? !pemohon.trim()
         : !institusiSelected || !satuanKerjaSelected
     ) {
-      alert(
+      showNotice(
         isSwastaSelected
           ? 'Pilih nama entitas Swasta.'
           : 'Pilih institusi kerja dan satuan kerja dari daftar.',
@@ -1064,64 +1114,36 @@ export function EProcurementRequestForm({
       return
     }
     if (!deadline) {
-      alert('Deadline usulan wajib diisi!')
+      showNotice('Deadline usulan wajib diisi!')
       return
     }
     if (deadlineWarning) {
-      alert(deadlineWarning)
+      showNotice(deadlineWarning)
       return
     }
 
     if (embedded && (!requestor.trim() || !lokasi[0] || !bendera)) {
-      alert('Lengkapi Requestor, Lokasi, dan Bendera.')
+      showNotice('Lengkapi Requestor, Lokasi, dan Bendera.')
       return
     }
 
     // Validasi kelengkapan data produk
     const hasActiveItem = items.some((it) => it.qty > 0)
     if (!hasActiveItem) {
-      alert('Minimal harus ada 1 produk.')
+      showNotice('Minimal harus ada 1 produk.')
       return
     }
 
-    const productFieldsError = validateProductFields(
-      items,
-      klpd,
-      categoryOptions,
-    )
-    if (productFieldsError) {
-      alert(productFieldsError)
+    const productError = incompleteProductMessage(items, checkFields().items)
+    if (productError) {
+      showNotice(productError)
       return
-    }
-
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i]
-      if (
-        !String(it.merek).trim() ||
-        !String(it.subKategori).trim() ||
-        !it.qty ||
-        !String(it.spesifikasi).trim() ||
-        it.paguPerItem === '' ||
-        (!embedded &&
-          (it.hargaTayang === '' ||
-            !String(it.linkInaproc).trim() ||
-            !String(it.linkEcom).trim()))
-      ) {
-        alert(
-          `Data produk ke-${i + 1} belum lengkap. Harap isi semua kolom (${
-            embedded
-              ? 'Kategori, Sub Kategori, Merk, Qty, Spesifikasi, Pagu'
-              : 'Merek, SubKategori, Qty, Spesifikasi, Pagu, Harga, Link Inaproc, Link Ecom'
-          }).`,
-        )
-        return
-      }
     }
 
     const activeBrands = new Set(
       items
         .filter((item) => item.qty > 0)
-        .map((item) => normalizeBrandKey(item.merek)),
+        .map(photoKeyOf),
     )
     const photosForSubmit = Object.fromEntries(
       Object.entries(brandPhotos).filter(
@@ -1130,7 +1152,7 @@ export function EProcurementRequestForm({
     )
     const photoValidation = validateBrandPhotos(photosForSubmit, items)
     if (!photoValidation.ok) {
-      alert(photoValidation.error)
+      showNotice(photoValidation.error)
       return
     }
 
@@ -1176,11 +1198,11 @@ export function EProcurementRequestForm({
         setBrandPhotos(created?.brandPhotos ?? photoValidation.photos)
         setBrandThumbs(created?.brandThumbs ?? {})
         setPendingPhotos({})
-        setToast(`Request berhasil diajukan! REQ ID: ${created.infoId}`)
+        setToast(`Request berhasil diajukan! REQ ID: ${created.requestId}`)
       }
     } catch (e: any) {
       setIsSubmitting(false)
-      alert(e?.message ?? 'Gagal kirim')
+      showNotice(e?.message ?? 'Gagal kirim')
     }
   }
 
@@ -1263,6 +1285,7 @@ export function EProcurementRequestForm({
                   {canPickAssignee ? (
                     <SearchableSelect
                       value={assignedToUserId}
+                      aria-invalid={!!headerErrors.requestor}
                       onChange={(val: string) => setAssignedToUserId(val)}
                       options={[
                         { value: '', label: '(Diri sendiri)' },
@@ -1278,12 +1301,14 @@ export function EProcurementRequestForm({
                     // SALES: requestor tampil auto (boleh edit manual kalau mau)
                     <input
                       value={requestor}
+                      aria-invalid={!!headerErrors.requestor}
                       onChange={(e) => setRequestor(e.target.value)}
-                      className='h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                      className='h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                       placeholder='Nama requestor'
                     />
                   )}
                 </div>
+                <FieldError message={headerErrors.requestor} />
 
                 {canPickAssignee ? (
                   <div className='mt-2 text-xs text-gray-600'>
@@ -1301,6 +1326,7 @@ export function EProcurementRequestForm({
                 <input
                   required
                   autoComplete='off'
+                  aria-invalid={!!headerErrors.klpd}
                   value={klpd}
                   onChange={(e) => {
                     setKlpd(e.target.value)
@@ -1331,8 +1357,9 @@ export function EProcurementRequestForm({
                   onFocus={() => fetchKlpdSuggestions(klpd)}
                   placeholder='Ketik untuk mencari KLPD...'
                   aria-autocomplete='list'
-                  className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                  className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                 />
+                <FieldError message={headerErrors.klpd} />
                 {isKlpdSuggestionsOpen && (
                   <div className='absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg'>
                     {loadingKlpdSuggestions ? (
@@ -1372,6 +1399,7 @@ export function EProcurementRequestForm({
                   </label>
                   <div className='relative mt-2'>
                     <input
+                      aria-invalid={!!headerErrors.pemohon}
                       value={pemohon}
                       onChange={(e) => {
                         const value = e.target.value
@@ -1385,8 +1413,9 @@ export function EProcurementRequestForm({
                           ? 'Cari, atau ketik nama baru...'
                           : 'Ketik untuk mencari nama entitas Swasta...'
                       }
-                      className='h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                      className='h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                     />
+                    <FieldError message={headerErrors.pemohon} />
                     {showEntitySuggestions && (
                       <div className='absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg'>
                         {loadingEntitySuggestions ? (
@@ -1444,6 +1473,7 @@ export function EProcurementRequestForm({
                   <Req on={embedded} />
                     </label>
                     <input
+                      aria-invalid={!!headerErrors.institusi}
                       value={institusiKerja}
                       onChange={(e) => {
                         const value = e.target.value
@@ -1467,8 +1497,9 @@ export function EProcurementRequestForm({
                           : 'Pilih KLPD dahulu'
                       }
                       autoComplete='off'
-                      className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-gray-100'
+                      className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500 disabled:bg-gray-100'
                     />
+                    <FieldError message={headerErrors.institusi} />
                     {showInstitusiSuggestions && klpdSelected && (
                       <div className='absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg'>
                         {loadingInstitusiSuggestions ? (
@@ -1511,6 +1542,7 @@ export function EProcurementRequestForm({
                   <Req on={embedded} />
                     </label>
                     <input
+                      aria-invalid={!!headerErrors.satuanKerja}
                       value={satuanKerja}
                       onChange={(e) => {
                         const value = e.target.value
@@ -1532,8 +1564,9 @@ export function EProcurementRequestForm({
                           : 'Pilih institusi kerja dahulu'
                       }
                       autoComplete='off'
-                      className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-gray-100'
+                      className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500 disabled:bg-gray-100'
                     />
+                    <FieldError message={headerErrors.satuanKerja} />
                     {showSatuanKerjaSuggestions && institusiSelected && (
                       <div className='absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg'>
                         {loadingSatuanKerjaSuggestions ? (
@@ -1586,6 +1619,7 @@ export function EProcurementRequestForm({
                   {isSwastaSelected ? ' (OTOMATIS)' : ''}
                 </label>
                 <SearchableSelect
+                  aria-invalid={!!headerErrors.statusRing}
                   value={statusRing}
                   onChange={(value: string) => setStatusRing(value)}
                   options={
@@ -1606,6 +1640,7 @@ export function EProcurementRequestForm({
                         : 'Pilih KLPD dahulu'
                   }
                 />
+                <FieldError message={headerErrors.statusRing} />
               </div>
               )}
 
@@ -1616,6 +1651,7 @@ export function EProcurementRequestForm({
                 </label>
                 <div className='relative mt-2'>
                   <input
+                    aria-invalid={!!(headerErrors.deadline || deadlineWarning)}
                     type='date'
                     value={deadline}
                     onChange={(e) => setDeadline(e.target.value)}
@@ -1626,12 +1662,13 @@ export function EProcurementRequestForm({
                     }}
                     className={cn(
                       'h-12 w-full rounded-xl border px-4 pr-12 text-sm outline-none focus:ring-2 cursor-pointer',
-                      deadlineWarning
+                      deadlineWarning || headerErrors.deadline
                         ? 'border-red-500 focus:ring-red-200 focus:border-red-500'
                         : 'border-gray-200 focus:ring-blue-200',
                     )}
                   />
                 </div>
+                <FieldError message={headerErrors.deadline} />
                 {deadlineWarning && (
                   <p className='mt-1 text-xs text-red-500 font-semibold'>
                     ⚠️ {deadlineWarning}
@@ -1645,6 +1682,7 @@ export function EProcurementRequestForm({
                   <Req on={embedded} />
                 </label>
                 <SearchableSelect
+                  aria-invalid={!!headerErrors.lokasi}
                   value={lokasiValue}
                   onChange={(val: string) => setLokasi([val])}
                   options={[
@@ -1655,6 +1693,7 @@ export function EProcurementRequestForm({
                   className='mt-2 border-0 bg-white'
                   placeholder='Pilih Lokasi...'
                 />
+                <FieldError message={headerErrors.lokasi} />
               </div>
 
               <div>
@@ -1666,6 +1705,7 @@ export function EProcurementRequestForm({
                   <Req on={embedded} />
                 </label>
                 <SearchableSelect
+                  aria-invalid={!!headerErrors.bendera}
                   inputId='bendera'
                   value={bendera}
                   onChange={setBendera}
@@ -1674,6 +1714,7 @@ export function EProcurementRequestForm({
                   className='mt-2 border-0 bg-white'
                   placeholder='Pilih Bendera...'
                 />
+                <FieldError message={headerErrors.bendera} />
               </div>
 
               <div className={embedded ? undefined : 'md:col-span-2 xl:col-span-3'}>
@@ -1689,7 +1730,7 @@ export function EProcurementRequestForm({
                     value={catatanHeader}
                     onChange={(e) => setCatatanHeader(e.target.value)}
                     placeholder='Tulis catatan untuk request ini...'
-                    className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                    className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                   />
                 ) : (
                   <Textarea
@@ -1774,6 +1815,7 @@ export function EProcurementRequestForm({
                       </label>
                       {embedded ? (
                         <SearchableSelect
+                          aria-invalid={!!fieldErrors?.items[it.id]?.merek}
                           value={it.merek}
                           onChange={(val: string) =>
                             updateItem(it.id, 'merek', val)
@@ -1790,13 +1832,15 @@ export function EProcurementRequestForm({
                       ) : (
                         <input
                           required
+                          aria-invalid={!!fieldErrors?.items[it.id]?.merek}
                           value={it.merek}
                           onChange={(e) =>
                             updateItem(it.id, 'merek', e.target.value)
                           }
-                          className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                          className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                         />
                       )}
+                      <FieldError message={fieldErrors?.items[it.id]?.merek} />
                     </div>
               )
               const kategoriField = (
@@ -1807,6 +1851,7 @@ export function EProcurementRequestForm({
                       </label>
                       <select
                         required
+                        aria-invalid={!!fieldErrors?.items[it.id]?.kategori}
                         value={
                           embedded && it.kategori === MAIN_KEY
                             ? `${MAIN_KEY}|${mainGroups[it.id] ?? mainProductGroupOf(it.subKategori)}`
@@ -1826,7 +1871,7 @@ export function EProcurementRequestForm({
                             ),
                           )
                         }}
-                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                       >
                         <option value=''>-- Pilih Kategori --</option>
                         {categoryOptions.flatMap((category) =>
@@ -1842,6 +1887,7 @@ export function EProcurementRequestForm({
                               ],
                         )}
                       </select>
+                      <FieldError message={fieldErrors?.items[it.id]?.kategori} />
                     </div>
               )
               const qtyField = (
@@ -1853,13 +1899,15 @@ export function EProcurementRequestForm({
                         type='number'
                         min={embedded ? 1 : 0}
                         required
+                        aria-invalid={!!fieldErrors?.items[it.id]?.qty}
                         value={it.qty}
                         onChange={(e) => {
                           const val = Number(e.target.value)
                           updateItem(it.id, 'qty', val < (embedded ? 1 : 0) ? (embedded ? 1 : 0) : val)
                         }}
-                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                       />
+                      <FieldError message={fieldErrors?.items[it.id]?.qty} />
                     </div>
               )
               const subField = (
@@ -1870,6 +1918,7 @@ export function EProcurementRequestForm({
                       </label>
                       <SearchableSelect
                                                 required
+                        aria-invalid={!!fieldErrors?.items[it.id]?.subKategori}
                         value={it.subKategori}
                         onChange={(val: string) =>
                           updateItem(it.id, 'subKategori', val)
@@ -1903,6 +1952,7 @@ export function EProcurementRequestForm({
                         className='mt-2 border-0 bg-white'
                         placeholder='Pilih Produk...'
                       />
+                      <FieldError message={fieldErrors?.items[it.id]?.subKategori} />
                       {categoryMappingsError && (
                         <p className='mt-1 text-xs text-red-600'>
                           {categoryMappingsError}
@@ -1916,7 +1966,7 @@ export function EProcurementRequestForm({
                         FOTO{embedded ? ' (OPSIONAL)' : ''}
                       </label>
                       {(() => {
-                        const brand = normalizeBrandKey(it.merek)
+                        const brand = photoKeyOf(it)
                         const pending = pendingPhotos[brand]
                         const full = pending?.fotoUrl ?? brandPhotos[brand]
                         const thumb =
@@ -1927,7 +1977,7 @@ export function EProcurementRequestForm({
                               <ProductPhotoThumb
                                 full={full}
                                 thumb={thumb}
-                                alt={`foto merek ${it.merek}`}
+                                alt={`foto produk ${it.merek}`}
                               />
                             ) : (
                               <div className='grid size-24 shrink-0 place-items-center rounded-md border border-dashed border-gray-300 bg-gray-50 text-gray-400'>
@@ -1941,7 +1991,7 @@ export function EProcurementRequestForm({
                                 <input
                                   type='file'
                                   accept='image/jpeg,image/png,image/webp'
-                                  onChange={(e) => handleBrandPhoto(e, it.merek)}
+                                  onChange={(e) => handleBrandPhoto(e, it)}
                                   className='sr-only'
                                 />
                               </label>
@@ -1955,16 +2005,19 @@ export function EProcurementRequestForm({
                   <div className='mt-6'>
                     <label className='text-sm font-semibold text-blue-600'>
                       SPESIFIKASI DETAIL
+                      <Req on={embedded} />
                     </label>
                     <textarea
                       required
+                      aria-invalid={!!fieldErrors?.items[it.id]?.spesifikasi}
                       value={it.spesifikasi}
                       onChange={(e) =>
                         updateItem(it.id, 'spesifikasi', e.target.value)
                       }
                       rows={4}
-                      className='mt-2 w-full resize-none rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                      className='mt-2 w-full resize-none rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                     />
+                    <FieldError message={fieldErrors?.items[it.id]?.spesifikasi} />
                   </div>
               )
               return (
@@ -2020,10 +2073,12 @@ export function EProcurementRequestForm({
                       </label>
                       <ThousandsInput
                         required
+                        aria-invalid={!!fieldErrors?.items[it.id]?.paguPerItem}
                         value={it.paguPerItem}
                         onValueChange={(v) => updateItem(it.id, 'paguPerItem', v)}
-                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                       />
+                      <FieldError message={fieldErrors?.items[it.id]?.paguPerItem} />
                     </div>
 
                     {!hideTayang && (
@@ -2035,10 +2090,12 @@ export function EProcurementRequestForm({
                       </label>
                       <ThousandsInput
                         required={!embedded}
+                        aria-invalid={!!fieldErrors?.items[it.id]?.hargaTayang}
                         value={it.hargaTayang}
                         onValueChange={(v) => updateItem(it.id, 'hargaTayang', v)}
-                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                       />
+                      <FieldError message={fieldErrors?.items[it.id]?.hargaTayang} />
                     </div>
 
                     <div className='md:col-span-3'>
@@ -2047,12 +2104,14 @@ export function EProcurementRequestForm({
                       </label>
                       <input
                         required={!embedded}
+                        aria-invalid={!!fieldErrors?.items[it.id]?.linkInaproc}
                         value={it.linkInaproc}
                         onChange={(e) =>
                           updateItem(it.id, 'linkInaproc', e.target.value)
                         }
-                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                       />
+                      <FieldError message={fieldErrors?.items[it.id]?.linkInaproc} />
                     </div>
 
                     <div className='md:col-span-3'>
@@ -2061,12 +2120,14 @@ export function EProcurementRequestForm({
                       </label>
                       <input
                         required={!embedded}
+                        aria-invalid={!!fieldErrors?.items[it.id]?.linkEcom}
                         value={it.linkEcom}
                         onChange={(e) =>
                           updateItem(it.id, 'linkEcom', e.target.value)
                         }
-                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200'
+                        className='mt-2 h-12 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-blue-200 aria-invalid:border-red-500'
                       />
+                      <FieldError message={fieldErrors?.items[it.id]?.linkEcom} />
                     </div>
                       </>
                     )}
@@ -2227,6 +2288,9 @@ export function EProcurementRequestForm({
               </div>
             </div>
           </div>
+        )}
+        {notice && (
+          <Toast key={notice.id} tone={notice.tone ?? 'error'} message={notice.message} duration={4000} onDone={clearNotice} />
         )}
         {toast && (
           <Toast

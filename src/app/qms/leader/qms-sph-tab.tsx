@@ -60,7 +60,8 @@ const pdfPhotoUrl = (url: string) => (url.startsWith("/api/e-procurement/request
 async function buildLetter(
   request: SphRequest,
   group: QuotationGroup,
-  opts: { placement: Placement; columns: Columns; skipPhotos: ReadonlySet<string>; issue: boolean },
+  /** `existing` = nomor yang sudah terbit; dipakai apa adanya tanpa menerbitkan. */
+  opts: { placement: Placement; columns: Columns; skipPhotos: ReadonlySet<string>; issue: boolean; existing?: Issued },
 ): Promise<Letter> {
   const company = group.company;
   const sales = requestSalesOf(request);
@@ -68,8 +69,8 @@ async function buildLetter(
 
   // Pustaka PDF dimuat saat dipakai saja agar halaman detail tetap ringan.
   const { buildQuotationPdf } = await import("@/lib/quotation-pdf");
-  let issued: Issued = { key: company.key, number: "(pratinjau, belum terbit)", issuedAt: new Date().toISOString() };
-  if (opts.issue) {
+  let issued: Issued = opts.existing ?? { key: company.key, number: "(pratinjau, belum terbit)", issuedAt: new Date().toISOString() };
+  if (opts.issue && !opts.existing) {
     const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(request.requestId)}/quotations`, {
       method: "POST",
       credentials: "include",
@@ -90,7 +91,7 @@ async function buildLetter(
   const withImages = (list: QuotationLine[]): Promise<LetterLine[]> =>
     Promise.all(
       list.map(async (line) => {
-        const key = normalizeBrandKey(line.name);
+        const key = line.photoKey ?? normalizeBrandKey(line.name);
         const source = request.brandPhotos?.[key];
         if (!source || opts.skipPhotos.has(key)) return line;
         const image = await loadPdfImage(pdfPhotoUrl(source)).catch(() => null);
@@ -113,6 +114,7 @@ async function buildLetter(
     alternativeLines: alternatives,
     terms: request.termsSph ?? defaultTerms(),
     total: group.total,
+    tableColor: company.tableColor,
     kop,
     signature,
     images: { inline: opts.placement === "inline", columns: opts.columns },
@@ -128,16 +130,38 @@ async function buildLetter(
   };
 }
 
-/** Unduh SPH (satu PDF per penyedia) request yang sudah RILIS SPH; dipakai Sales dari notifikasi dan detail. */
-export async function downloadSph(requestId: string) {
+/** Request beserta surat yang sudah terbit (satu per penyedia); tidak menerbitkan nomor baru. */
+async function loadIssued(requestId: string) {
   const res = await fetch(`/api/e-procurement/requests/${encodeURIComponent(requestId)}/quotations`, { cache: "no-store", credentials: "include" });
-  const json = (await res.json().catch(() => ({}))) as { data?: SphRequest; error?: string };
+  const json = (await res.json().catch(() => ({}))) as { data?: SphRequest & { quotations?: Issued[] }; error?: string };
   if (!res.ok || !json.data) throw new Error(json.error ?? "Gagal memuat surat penawaran");
-  const groups = groupQuotationItems(json.data.items ?? []).filter(isIssuable);
-  if (groups.length === 0) throw new Error("Belum ada barang yang lengkap untuk surat penawaran");
-  // Berurutan supaya nomor mengikuti urutan penyedia.
-  for (const group of groups) {
-    const letter = await buildLetter(json.data, group, { placement: "lampiran", columns: 1, skipPhotos: new Set(), issue: true });
+  const data = json.data;
+  const letters = groupQuotationItems(data.items ?? [])
+    .filter(isIssuable)
+    .flatMap((group) => {
+      const existing = data.quotations?.find((q) => q.key === group.company?.key);
+      return existing ? [{ group, existing }] : [];
+    });
+  if (letters.length === 0) throw new Error("Surat penawaran belum diterbitkan Leader Specialist");
+  return { data, letters };
+}
+
+const issuedLetter = (data: SphRequest, group: QuotationGroup, existing: Issued) =>
+  buildLetter(data, group, { placement: "lampiran", columns: 1, skipPhotos: new Set(), issue: false, existing });
+
+/** PDF SPH terbit untuk satu penyedia; pemanggil yang membebaskan `url`. */
+export async function sphLetter(requestId: string, companyKey: string) {
+  const { data, letters } = await loadIssued(requestId);
+  const found = letters.find((l) => l.existing.key === companyKey);
+  if (!found) throw new Error("Surat penawaran penyedia ini tidak tersedia");
+  return issuedLetter(data, found.group, found.existing);
+}
+
+/** Unduh SPH (satu PDF per penyedia) dengan nomor yang sudah diterbitkan Leader Specialist. */
+export async function downloadSph(requestId: string) {
+  const { data, letters } = await loadIssued(requestId);
+  for (const { group, existing } of letters) {
+    const letter = await issuedLetter(data, group, existing);
     const link = document.createElement("a");
     link.href = letter.url;
     link.download = letter.fileName;
@@ -278,7 +302,7 @@ export function SphTab({ request, notify, onTermsSaved, onAltShown }: { request:
     const seen = new Set<string>();
     return groups.flatMap((g) =>
       g.lines.flatMap((line) => {
-        const key = normalizeBrandKey(line.name);
+        const key = line.photoKey ?? normalizeBrandKey(line.name);
         const full = request.brandPhotos?.[key];
         if (!full || seen.has(key)) return [];
         seen.add(key);

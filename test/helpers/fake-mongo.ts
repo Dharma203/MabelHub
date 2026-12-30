@@ -93,6 +93,11 @@ function applyUpdate(doc: any, update: Record<string, any>) {
     for (const [k, v] of Object.entries<number>(update.$inc)) doc[k] = (doc[k] ?? 0) + v;
   }
   if (update.$unset) for (const k of Object.keys(update.$unset)) delete doc[k];
+  if (update.$pull) {
+    for (const [field, cond] of Object.entries<any>(update.$pull)) {
+      doc[field] = (doc[field] ?? []).filter((item: any) => !matches(item, cond));
+    }
+  }
   if (update.$push) {
     for (const [field, spec] of Object.entries<any>(update.$push)) {
       doc[field] = doc[field] ?? [];

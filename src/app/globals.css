@@ -104,3 +104,8 @@ html {
 .animate-accordion-up {
   animation: accordion-up 200ms ease-out;
 }
+
+/* Kolom yang salah bergaris merah di semua halaman, juga saat fokus; !important menang atas gaya portal dan utility. */
+:is(input, select, textarea, button)[aria-invalid="true"] {
+  border-color: #ef4444 !important;
+}

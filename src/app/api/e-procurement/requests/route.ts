@@ -20,7 +20,7 @@ import { validateBrandPhotos } from "@/lib/eproc-product-fields";
 import { photoView, resolvePhotos } from "@/lib/eproc-photos";
 import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 import { EXCLUDE_SALES_PROPOSAL } from "@/lib/sales-proposal";
-import { formatRequestId } from "@/lib/request-id";
+import { nextRequestId } from "@/lib/request-id-store";
 import { notifyNewRequest } from "@/lib/eproc-email";
 import { APPROVAL_ROLES } from "@/lib/approval-edit";
 import { can } from "@/lib/permissions";
@@ -154,23 +154,6 @@ async function ensureIndexes(db: any) {
     })();
   }
   await global.__eproc_indexes_promise;
-}
-
-async function makeRequestId(db: any, assignedTo: AssignedTo, pemohon: string) {
-  const counter = await db
-    .collection("counters")
-    .findOneAndUpdate({ _id: "eproc_request" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
-  const seq = counter?.seq;
-  if (!seq) throw new Error("Counter nomor request tidak tersedia");
-  const sales = ObjectId.isValid(assignedTo.userId)
-    ? await db.collection("users").findOne({ _id: new ObjectId(assignedTo.userId) }, { projection: { salesCode: 1 } })
-    : null;
-  return formatRequestId({
-    seq,
-    sales: { fullName: assignedTo.fullName, salesCode: sales?.salesCode },
-    date: new Date(),
-    pemohon,
-  });
 }
 
 /** Nilai distinct mentah -> opsi filter: hanya string berisi, unik, terurut. */
@@ -491,7 +474,7 @@ export async function POST(req: Request) {
     fullName: "",
   };
 
-  const requestId = await makeRequestId(db, assignedTo, pemohon);
+  const requestId = await nextRequestId(db, assignedTo, pemohon);
   const now = new Date();
 
   const photoValidation = validateBrandPhotos(body?.brandPhotos, items);
@@ -499,6 +482,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: photoValidation.error }, { status: 400 });
   }
   const photos = await resolvePhotos({
+    db,
     requestId,
     userId: session.userId,
     photos: photoValidation.photos,

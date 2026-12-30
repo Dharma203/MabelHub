@@ -1,11 +1,15 @@
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
-import { normalizeBrandKey } from "@/lib/eproc-product-fields";
+import type { Db } from "mongodb";
+import { normalizeBrandKey, photoKeyOf } from "@/lib/eproc-product-fields";
+import { resolveCatalogPhotos } from "@/lib/katalog-photo-store";
+import { CATALOG_PHOTO_PATH } from "@/lib/katalog-photos";
 import { persistBrandPhotos } from "@/lib/eproc-brand-photo-storage";
 import type { ImageType } from "@/lib/image-bytes";
 import { getStorage } from "@/lib/storage";
 
 /** Object foto di storage. Yang disimpan di MongoDB key-nya, bukan URL. */
-export type PhotoKeys = { fotoKey: string; thumbKey: string };
+/** `shared` = object milik katalog yang dipakai bersama; tidak boleh dihapus dari request. */
+export type PhotoKeys = { fotoKey: string; thumbKey: string; shared?: boolean };
 /** Hasil API upload; token membuktikan key itu diunggah oleh user tersebut. */
 export type UploadedPhoto = PhotoKeys & { token: string };
 
@@ -83,8 +87,8 @@ export function adminPhotoView(doc: Pick<PhotoDoc, "requestId" | "adminPhotoKeys
 /** Seperti photoView, hanya untuk merek barang yang terlihat oleh penampil. */
 export function photoViewForItems(doc: object, items: unknown) {
   const brands = new Set(
-    (Array.isArray(items) ? (items as Array<{ merek?: string }>) : []).map((it) =>
-      normalizeBrandKey(it.merek ?? ""),
+    (Array.isArray(items) ? (items as Array<{ fotoId?: string; merek?: string }>) : []).map((it) =>
+      photoKeyOf(it),
     ),
   );
   const view = photoView(doc as PhotoDoc);
@@ -113,7 +117,8 @@ export async function resolvePhotos(input: {
   userId: string;
   photos: Record<string, string>;
   uploads: unknown;
-  items: ReadonlyArray<{ merek?: string; qty?: number | "" }>;
+  items: ReadonlyArray<{ fotoId?: string; merek?: string; qty?: number | "" }>;
+  db: Db;
   existing?: PhotoDoc;
 }): Promise<Resolved> {
   const { requestId, userId, photos, existing } = input;
@@ -123,7 +128,11 @@ export async function resolvePhotos(input: {
   const fresh: Record<string, string> = {};
 
   for (const [brand, value] of Object.entries(photos)) {
-    if (value.startsWith("/api/e-procurement/requests/")) {
+    if (value.startsWith(`${CATALOG_PHOTO_PATH}?`)) {
+      const found = await resolveCatalogPhotos(input.db, userId, [{ url: value }]);
+      if (!found.ok) return { ok: false, error: found.error };
+      brandPhotoKeys[brand] = { ...found.fotoKeys[0], shared: true };
+    } else if (value.startsWith("/api/e-procurement/requests/")) {
       const keys = kept[brand];
       if (!keys) return { ok: false, error: `Unggah ulang foto untuk merek "${brand}".` };
       brandPhotoKeys[brand] = keys;
@@ -138,7 +147,7 @@ export async function resolvePhotos(input: {
   const activeBrands = new Set(
     input.items
       .filter((item) => typeof item.qty === "number" && item.qty > 0)
-      .map((item) => normalizeBrandKey(item.merek ?? "")),
+      .map(photoKeyOf),
   );
   const uploads = typeof input.uploads === "object" && input.uploads ? input.uploads : {};
   for (const [rawBrand, value] of Object.entries(uploads)) {
@@ -165,7 +174,8 @@ export async function resolvePhotos(input: {
 
 /** Hapus foto dan thumbnail. Kegagalan hanya dicatat: data sudah tersimpan tanpa object ini. */
 export async function deletePhotos(photos: PhotoKeys[]): Promise<void> {
-  for (const { fotoKey, thumbKey } of photos) {
+  for (const { fotoKey, thumbKey, shared } of photos) {
+    if (shared) continue;
     for (const key of [fotoKey, thumbKey]) {
       try {
         await getStorage().delete(key);

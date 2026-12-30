@@ -23,7 +23,7 @@ type State =
   | { status: "error"; message: string }
   | { status: "ready"; url: string; fileName: string; signed: boolean };
 
-async function buildPdf(requestId: string, proposal: SalesProposal) {
+export async function buildPdf(requestId: string, proposal: SalesProposal) {
   const company = QUOTATION_COMPANIES.find((c) => c.key === proposal.perusahaan);
   if (!company) throw new Error("Perusahaan penerbit tidak dikenal");
 
@@ -75,7 +75,36 @@ async function buildPdf(requestId: string, proposal: SalesProposal) {
     footer,
     watermark,
   });
-  return { url: URL.createObjectURL(pdf.output("blob")), fileName, signed: signature !== null };
+  const blob = pdf.output("blob");
+  return { blob, url: URL.createObjectURL(blob), fileName, signed: signature !== null };
+}
+
+/** Unduh PDF usulan tersimpan tanpa membuka preview. */
+export async function downloadProposalPdf(requestId: string, proposal: SalesProposal) {
+  const { url, fileName } = await buildPdf(requestId, proposal);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Kirim PDF usulan tersimpan lewat email ke Sales dan Leader Sales; hasilnya kalimat untuk toast, tidak pernah melempar. */
+export async function emailProposalPdf(requestId: string, proposal: SalesProposal): Promise<{ ok: boolean; message: string }> {
+  try {
+    const { blob, url, fileName } = await buildPdf(requestId, proposal);
+    URL.revokeObjectURL(url);
+    const form = new FormData();
+    form.append("file", blob, fileName);
+    const res = await fetch(`/api/e-procurement/proposals/${encodeURIComponent(requestId)}/email`, { method: "POST", body: form });
+    const json = (await res.json().catch(() => ({}))) as { data?: { sent: number; total: number; skipped?: string }; error?: string };
+    if (!res.ok || !json.data) return { ok: false, message: json.error ?? "Gagal mengirim email" };
+    const { sent, total, skipped } = json.data;
+    if (skipped) return { ok: false, message: skipped };
+    return sent === total ? { ok: true, message: `Email terkirim ke ${sent} penerima.` } : { ok: false, message: `hanya ${sent} dari ${total} penerima` };
+  } catch {
+    return { ok: false, message: "gagal menyusun atau mengirim PDF" };
+  }
 }
 
 /** Preview PDF usulan yang sudah tersimpan. Dipasang hanya saat dibuka. */

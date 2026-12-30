@@ -63,11 +63,13 @@ beforeEach(() => {
 const find = (requestId: string) => fake.data.eproc_requests.find((d) => d.requestId === requestId);
 
 describe("POST /api/e-procurement/proposals", () => {
-  it("membuat dokumen -SLS dengan nomor surat dan notifikasi", async () => {
+  it("membuat dokumen ber-requestId standar dengan nomor surat dan notifikasi", async () => {
     const res = await POST(request("POST", body));
     expect(res.status).toBe(201);
     const { data } = await res.json();
-    expect(data.requestId).toBe("001-HRY-170726-AR-BB4-COSE-SLS");
+    // Format dan counter sama dengan Form Quotation: nomor-kodeSales-tanggalBuat-kodeCustomer.
+    expect(data.requestId).toMatch(/^001-HRY-\d{6}-[A-Z]{4}$/);
+    expect(fake.data.counters).toContainEqual(expect.objectContaining({ _id: "eproc_request", seq: 1 }));
     expect(data.proposal.noSurat).toMatch(/^00001\/SPH\/MBL\//);
     expect(find(data.requestId)).toMatchObject({ source: "SALES_PROPOSAL", statusRing: "RING 4" });
     expect(fake.data.notifications.map((n) => n.userId).sort()).toEqual([LEADER, ADMIN].sort());

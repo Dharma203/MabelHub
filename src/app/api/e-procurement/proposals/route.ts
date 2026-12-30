@@ -32,7 +32,7 @@ export async function GET(req: Request) {
   }
 }
 
-/** Usulan tanpa request: membuat dokumen baru berakhiran -SLS. */
+/** Usulan tanpa request: membuat dokumen baru dengan requestId standar. */
 export async function POST(req: Request) {
   const auth = assertRole(req, PROPOSAL_ROLES);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });

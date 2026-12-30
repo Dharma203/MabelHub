@@ -31,7 +31,7 @@ import {
 import { formatRupiah } from "@/lib/format-rupiah";
 import { itemStatusTone, normalizeStatus, statusTone } from "@/lib/e-procurement-status";
 import { fmtDate, fmtDateTime } from "@/lib/format-date";
-import { normalizeBrandKey } from "@/lib/eproc-product-fields";
+import { photoKeyOf } from "@/lib/eproc-product-fields";
 import { groupQuotationItems } from "@/lib/quotation";
 import { SALES_PROPOSAL_SOURCE, type SalesProposal } from "@/lib/sales-proposal";
 import { formatSegmen } from "@/lib/segmen";
@@ -381,8 +381,8 @@ export default function ApprovalEProcurementDetailPage() {
                                   requestId={detail.requestId}
                                   item={it}
                                   photo={{
-                                    full: detail.brandPhotos?.[normalizeBrandKey(it.merek ?? "")],
-                                    thumb: detail.brandThumbs?.[normalizeBrandKey(it.merek ?? "")],
+                                    full: detail.brandPhotos?.[photoKeyOf(it)],
+                                    thumb: detail.brandThumbs?.[photoKeyOf(it)],
                                   }}
                                   onSaved={(saved) =>
                                     patchDetail(

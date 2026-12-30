@@ -72,6 +72,7 @@ async function buildLetters(
       signer: signerFor(company, sales.name, sales.role),
       lines: group.lines,
       total: group.total,
+      tableColor: company.tableColor,
       kop,
       signature,
     });

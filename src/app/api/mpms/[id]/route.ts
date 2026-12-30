@@ -136,6 +136,8 @@ export async function PATCH(req: Request, { params }: Context) {
 
     const next: Procurement & { _id?: unknown } = { ...result.doc, version: current.version + 1 };
     delete next._id;
+    // Ditulis lewat QMS; jangan ditimpa salinan lama yang dibaca di atas.
+    delete next.projectDocumentations;
     const { matchedCount } = await col.updateOne(
       { _id: new ObjectId(id), version: current.version },
       { $set: next },

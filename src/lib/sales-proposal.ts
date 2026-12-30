@@ -4,9 +4,10 @@
  */
 import { MAX_PAGE_SIZE, MAX_SEARCH_LENGTH, escapeRegex } from "@/lib/contract-query";
 import { rolesFor } from "@/lib/permissions";
-import { catalogPhotoUrl } from "@/lib/katalog-photos";
-import { QUOTATION_COMPANIES, type QuotationCompany, type QuotationItem, type QuotationLine } from "@/lib/quotation";
+import { CATALOG_PHOTO_PATH, catalogPhotoUrl } from "@/lib/katalog-photos";
+import { QUOTATION_COMPANIES, findQuotationCompany, type QuotationCompany, type QuotationItem, type QuotationLine } from "@/lib/quotation";
 import { catalogCategoryFor, type Role } from "@/lib/roles";
+import { segmentForKlpd } from "@/lib/sales-segment";
 
 export const PROPOSAL_ROLES: readonly Role[] = rolesFor("proposal.manage");
 
@@ -208,16 +209,18 @@ export function proposalPhotoUrl(requestId: string, fotoKey: string, size: "full
   return `/api/e-procurement/proposals/${encodeURIComponent(requestId)}/photo?${query}`;
 }
 
-const isProposalPhotoUrl = (url: string) => url.startsWith("/api/e-procurement/proposals/");
+/** Penyaji aplikasi yang mengenal `size` dan `proxy`: gambar usulan, request (sebelum disimpan), dan katalog. */
+const isStoragePhotoUrl = (url: string) =>
+  ["/api/e-procurement/proposals/", "/api/e-procurement/requests/", `${CATALOG_PHOTO_PATH}?`].some((p) => url.startsWith(p));
 
 /** Thumbnail untuk gambar di storage; gambar lain dipakai apa adanya. */
 export function attachmentThumbUrl(url: string): string {
-  return isProposalPhotoUrl(url) ? url.replace("size=full", "size=thumb") : url;
+  return isStoragePhotoUrl(url) ? url.replace("size=full", "size=thumb") : url;
 }
 
 /** Penyaji yang meneruskan byte gambar, supaya PDF tidak terkena CORS bucket. */
 export function attachmentPdfUrl(url: string): string {
-  return isProposalPhotoUrl(url) ? `${url}&proxy=1` : url;
+  return isStoragePhotoUrl(url) ? `${url}&proxy=1` : url;
 }
 
 export type ProposalItem = {
@@ -318,7 +321,7 @@ function parseItem(input: unknown, index: number): Parsed<ProposalItem> {
     if (full || thumb) {
       if (!full || !thumb) return fail(`${label}: gambar tidak valid, unggah ulang.`);
       lampiran.push({ url: value, caption: text(caption), fotoKey: full, thumbKey: thumb, ...(text(token) ? { token: text(token) } : {}) });
-    } else if (UPLOADED_IMAGE.test(value)) {
+    } else if (UPLOADED_IMAGE.test(value) || value.startsWith(`${CATALOG_PHOTO_PATH}?`)) {
       lampiran.push({ url: value, caption: text(caption) });
     } else {
       return fail(`${label}: gambar harus JPG, PNG, atau WebP maksimal 2 MB.`);
@@ -351,6 +354,44 @@ function parseItem(input: unknown, index: number): Parsed<ProposalItem> {
       harga,
       lampiran,
     },
+  };
+}
+
+type FieldErrors = Record<string, string>;
+
+/** Pesan salah/kosong per kolom form usulan; aturannya mengikuti `parseProposalInput`. */
+export function proposalFieldErrors(draft: {
+  perusahaan: string;
+  segmen: string;
+  pemohon: string;
+  tanggalSurat: string;
+  lokasiGambar: string;
+  items: readonly Pick<ProposalItem, "id" | "nama" | "qty" | "harga" | "uom" | "statusStok" | "indentHari" | "lampiran">[];
+}) {
+  const check = (rules: [string, unknown, string][]): FieldErrors =>
+    Object.fromEntries(rules.filter(([, ok]) => !ok).map(([field, , message]) => [field, message]));
+  const attached = draft.items.some((it) => it.lampiran.length > 0);
+  return {
+    header: check([
+      ["perusahaan", draft.perusahaan, "Pilih bendera / perusahaan penerbit."],
+      ["segmen", draft.segmen, "Pilih segmen."],
+      ["pemohon", draft.pemohon.trim(), "Nama pemohon wajib diisi."],
+      ["tanggalSurat", draft.tanggalSurat, "Tanggal surat wajib diisi."],
+      ["lokasiGambar", !attached || draft.lokasiGambar, "Pilih lokasi gambar."],
+    ]),
+    items: Object.fromEntries(
+      draft.items.map((it) => [
+        it.id,
+        check([
+          ["nama", it.nama.trim(), "Nama produk wajib diisi."],
+          ["qty", Number.isInteger(it.qty) && it.qty > 0, "Jumlah harus lebih dari 0."],
+          ["harga", it.harga > 0, "Harga final wajib diisi."],
+          ["uom", it.uom, "Pilih satuan."],
+          ["statusStok", it.statusStok, "Pilih status stok."],
+          ["indentHari", it.statusStok !== "Indent" || Number(it.indentHari) > 0, "Lama indent wajib diisi."],
+        ]),
+      ]),
+    ) as Record<string, FieldErrors>,
   };
 }
 
@@ -510,45 +551,6 @@ export function belowPartnerPrice(
   return null;
 }
 
-const ENTITY_PREFIXES = new Set(["PT", "CV", "TB", "UD", "PD", "NV", "FIRMA", "YAYASAN", "KOPERASI"]);
-
-/** "PT Dharma Karya Digital" -> "DHKD". */
-export function abbreviateEntity(entity: string): string {
-  const words = entity
-    .replace(/[^a-zA-Z\s]/g, "")
-    .split(/\s+/)
-    .filter((w) => w && !ENTITY_PREFIXES.has(w.toUpperCase()));
-  const take = [[4], [2, 2], [2, 1, 1], [1, 1, 1, 1]][Math.min(words.length, 4) - 1] ?? [];
-  return take.map((n, i) => words[i].slice(0, n)).join("").toUpperCase();
-}
-
-export const codeOf = (code: string | undefined, fallbackName: string) => {
-  const clean = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return clean(code ?? "") || clean(fallbackName).slice(0, 3) || "NA";
-};
-
-/** `024-HRY-170726-AR-BG2-DKDI-SLS` */
-export function formatSalesRequestId(input: {
-  seq: number;
-  sales: { fullName: string; salesCode?: string };
-  leader: { fullName: string; salesCode?: string } | null;
-  tanggalSurat: string;
-  segmen: string;
-  pemohon: string;
-}): string {
-  const [year, month, day] = input.tanggalSurat.split("-");
-  const segment = PROPOSAL_SEGMENTS.find((s) => s.key === input.segmen);
-  return [
-    String(input.seq).padStart(3, "0"),
-    codeOf(input.sales.salesCode, input.sales.fullName),
-    `${day}${month}${year.slice(-2)}`,
-    codeOf(input.leader?.salesCode, input.leader?.fullName ?? ""),
-    segment?.code ?? "NA",
-    abbreviateEntity(input.pemohon) || "NA",
-    "SLS",
-  ].join("-");
-}
-
 export function emptyItem(id: string): ProposalItem {
   return {
     id,
@@ -575,6 +577,7 @@ type RequestItem = {
   spesifikasi?: string;
   qty?: number | string;
   hargaTayang?: number | string;
+  fotoId?: string;
   linkInaproc?: string;
   linkEcom?: string;
   tayangInaprocAdmin?: string;
@@ -582,13 +585,18 @@ type RequestItem = {
 };
 
 /** Isi awal keranjang dari barang yang diminta; barang qty 0 atau Cancel dilewati. */
-export function prefillFromRequest(items: readonly RequestItem[]): ProposalItem[] {
+export function prefillFromRequest(
+  items: readonly RequestItem[],
+  attachmentOf: (item: RequestItem) => ProposalAttachment | undefined = () => undefined,
+): ProposalItem[] {
   return items
     .filter((it) => Number(it.qty) > 0 && text(it.statusBarangAdmin).toLowerCase() !== "cancel")
     .map((it, index) => {
       const tayang = text(it.tayangInaprocAdmin).toLowerCase() === "ya";
+      const attachment = attachmentOf(it);
       return {
         ...emptyItem(`req-${it.id || index + 1}`),
+        ...(attachment ? { lampiran: [attachment] } : {}),
         ...(it.id ? { sourceItemId: it.id } : {}),
         nama: text(it.merek) || text(it.subKategori),
         spesifikasi: text(it.spesifikasi),
@@ -600,6 +608,25 @@ export function prefillFromRequest(items: readonly RequestItem[]): ProposalItem[
         hargaTayang: tayang && Number(it.hargaTayang) > 0 ? Number(it.hargaTayang) : "",
       };
     });
+}
+
+/** Foto katalog yang belum ada di lampiran; yang sudah dilampirkan tidak ditampilkan dua kali. */
+export function extraCatalogPhoto({ foto, lampiran }: Pick<ProposalItem, "foto" | "lampiran">) {
+  const attached = lampiran.some((l) => l.url === foto?.url || (!!foto?.fotoKey && l.fotoKey === foto.fotoKey));
+  return attached ? undefined : foto;
+}
+
+/**
+ * Bendera dan segmen usulan dari header request; "" bila belum bisa ditentukan.
+ * KLPD pemerintah tanpa Status Ring tidak bisa dipilihkan (R1/R2/R3 tidak diketahui).
+ */
+export function proposalHeaderFromRequest(doc: { bendera?: string; statusRing?: string; segmen?: string; klpd?: string }) {
+  const bySegment = PROPOSAL_SEGMENTS.find((s) => (s.ring && s.ring === doc.statusRing) || s.key === doc.segmen);
+  const byKlpd = segmentForKlpd(doc.klpd ?? "");
+  return {
+    perusahaan: findQuotationCompany(doc.bendera ?? "")?.key ?? "",
+    segmen: bySegment?.key ?? PROPOSAL_SEGMENTS.find((s) => s.key === byKlpd)?.key ?? "",
+  };
 }
 
 /** Barang usulan sebagai bahan surat penawaran (SPH): hanya penawaran utama, penyedianya perusahaan penerbit. */

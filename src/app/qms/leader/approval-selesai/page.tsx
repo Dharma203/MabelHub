@@ -9,6 +9,7 @@ export default function LeaderApprovalSelesaiPage() {
     <RequestListPanel
       tipe="request"
       approvalColumns
+      flow
       sphDownload
       kicker="Approval"
       title="Completed Approval"

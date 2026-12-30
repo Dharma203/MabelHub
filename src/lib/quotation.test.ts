@@ -65,6 +65,19 @@ describe("link dan harga tayang Inaproc", () => {
     expect(line.listPrice).toBe(90);
   });
 
+  it("link tayang isian Admin Specialist didahulukan; tanpa nama produk memakai merek", () => {
+    const line = (extra: object) => groupQuotationItems([{ ...base, tayangInaprocAdmin: "Ya", linkInaproc: "sales", ...extra }])[0].lines[0];
+    expect(line({ linkInaprocAdmin: "admin" }).link).toBe("admin");
+    expect(line({ linkInaprocAdmin: "" }).link).toBe("sales");
+    expect(line({ namaProduk: "", merek: "HDE" }).name).toBe("HDE");
+  });
+
+  it("harga tayang isian Admin Specialist didahulukan dari isian Sales", () => {
+    const price = (extra: object) => groupQuotationItems([{ ...base, tayangInaprocAdmin: "Ya", hargaTayang: 100, ...extra }])[0].lines[0].listPrice;
+    expect(price({ hargaTayangAdmin: 200 })).toBe(200);
+    expect(price({ hargaTayangAdmin: "" })).toBe(100);
+  });
+
   it("tidak muncul bila bukan Ya", () => {
     const [line] = groupQuotationItems([{ ...base, tayangInaprocAdmin: "Tidak" }])[0].lines;
     expect(line.link).toBeUndefined();

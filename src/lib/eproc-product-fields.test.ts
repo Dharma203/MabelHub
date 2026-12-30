@@ -8,6 +8,7 @@ import {
   requestorFieldsForKlpd,
   subcategoriesForGroup,
   validateBrandPhotos,
+  photoKeyOf,
   validateProductFields,
 } from "@/lib/eproc-product-fields";
 
@@ -133,13 +134,13 @@ describe("catalogProductToItemFields", () => {
         mappings,
         "Ardit",
       ),
-    ).toEqual({ merek: "HDe", kategori: "ELEKTRONIK_OFFICE", subKategori: "LAPTOP", spesifikasi: "i5 16GB", hargaTayang: 9000000, linkInaproc: "a" });
+    ).toEqual({ namaProduk: "Laptop X", merek: "HDe", kategori: "ELEKTRONIK_OFFICE", subKategori: "LAPTOP", spesifikasi: "i5 16GB", hargaTayang: 9000000, linkInaproc: "a" });
   });
 
   it("mengosongkan kategori yang tidak dikenal, merek default, dan harga nol", () => {
     expect(
       catalogProductToItemFields({ namaProduk: "Kursi", kategori: "Umum", merek: "Tanpa Merek", hargaProduk: 0 }, categories, mappings),
-    ).toEqual({ merek: "", kategori: "", subKategori: "", spesifikasi: "Kursi", hargaTayang: "", linkInaproc: "" });
+    ).toEqual({ namaProduk: "Kursi", merek: "", kategori: "", subKategori: "", spesifikasi: "Kursi", hargaTayang: "", linkInaproc: "" });
   });
 });
 
@@ -161,5 +162,19 @@ describe("kategori katalog Main Product / Lainnya", () => {
     expect([main.kategori, lain.kategori]).toEqual(["MAIN_PRODUCT_DAN_LAINNYA", "MAIN_PRODUCT_DAN_LAINNYA"]);
     expect([main.mainGroup, lain.mainGroup]).toEqual(["MAIN", "LAINNYA"]);
     expect(main.subKategori).toBe("VIDEOTRON");
+  });
+});
+
+describe("photoKeyOf", () => {
+  it("foto per barang; barang lama per merek", () => {
+    expect(photoKeyOf({ fotoId: "foto-a1", merek: "HDE" })).toBe("foto-a1");
+    expect(photoKeyOf({ merek: " HDE " })).toBe("hde");
+    expect(photoKeyOf({ fotoId: "a.b$", merek: "HDE" })).toBe("hde");
+  });
+  it("dua barang semerek boleh punya foto berbeda dari katalog", () => {
+    const items = [{ fotoId: "foto-a", merek: "HDE", qty: 1 }, { fotoId: "foto-b", merek: "HDE", qty: 1 }];
+    const url = (k: string) => `/api/katalog-produk/photo?key=${k}&size=full`;
+    const result = validateBrandPhotos({ "foto-a": url("x"), "foto-b": url("y") }, items);
+    expect(result).toEqual({ ok: true, photos: { "foto-a": url("x"), "foto-b": url("y") } });
   });
 });

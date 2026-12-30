@@ -1,4 +1,9 @@
-import { isOwnUpload, type PhotoKeys } from "@/lib/eproc-photos";
+import type { Db } from "mongodb";
+
+import { isOwnUpload, photoUrl, signUpload, type PhotoKeys } from "@/lib/eproc-photos";
+import { normalizeBrandKey, photoKeyOf } from "@/lib/eproc-product-fields";
+import { resolveCatalogPhotos } from "@/lib/katalog-photo-store";
+import { CATALOG_PHOTO_PATH } from "@/lib/katalog-photos";
 import { proposalPhotoUrl, type ProposalAttachment, type ProposalItem } from "@/lib/sales-proposal";
 
 type Resolved =
@@ -66,3 +71,57 @@ export function findProposalPhotoKey(items: readonly ProposalItem[], fotoKey: st
   return match ? (size === "thumb" ? match.thumbKey : match.fotoKey) : null;
 }
 
+
+export type RequestPhotos = {
+  requestId: string;
+  brandPhotos?: Record<string, string>;
+  brandPhotoKeys?: Record<string, PhotoKeys>;
+  adminPhotoKeys?: Record<string, PhotoKeys>;
+};
+
+/**
+ * Foto barang request (Sales, kalau tidak ada milik Admin) sebagai lampiran usulan. Object yang sama dipakai;
+ * token membuat key itu lolos pemeriksaan saat usulan disimpan.
+ */
+export function requestAttachment(
+  doc: RequestPhotos,
+  userId: string,
+  item: { fotoId?: string; merek?: string },
+): ProposalAttachment | undefined {
+  const brands = [photoKeyOf(item), normalizeBrandKey(item.merek ?? "")];
+  for (const [source, scope] of [[doc.brandPhotoKeys, undefined], [doc.adminPhotoKeys, "admin"]] as const) {
+    const brand = brands.find((b) => source?.[b]);
+    if (!brand) continue;
+    const { fotoKey, thumbKey } = source![brand];
+    const keys = { fotoKey, thumbKey };
+    return { url: photoUrl(doc.requestId, brand, keys, "full", scope), caption: "", ...keys, token: signUpload(keys, userId) };
+  }
+  const legacy = brands.map((b) => doc.brandPhotos?.[b]).find((url) => url?.startsWith("/api/uploads/e-procurement/"));
+  return legacy ? { url: legacy, caption: "" } : undefined;
+}
+
+/** Lampiran berupa URL foto katalog diberi key object-nya (dicek ada di katalog). */
+export async function signCatalogAttachments(db: Db, userId: string, items: readonly ProposalItem[]): Promise<Resolved> {
+  const signed: ProposalItem[] = [];
+  for (const item of items) {
+    const lampiran: ProposalAttachment[] = [];
+    for (const image of item.lampiran) {
+      if (image.fotoKey || !image.url.startsWith(`${CATALOG_PHOTO_PATH}?`)) {
+        lampiran.push(image);
+        continue;
+      }
+      const found = await resolveCatalogPhotos(db, userId, [{ url: image.url }]);
+      if (!found.ok) return { ok: false, error: `Produk "${item.nama}": ${found.error}` };
+      const { fotoKey, thumbKey } = found.fotoKeys[0];
+      lampiran.push({ ...image, fotoKey, thumbKey, token: signUpload({ fotoKey, thumbKey }, userId) });
+    }
+    signed.push({ ...item, lampiran });
+  }
+  return { ok: true, items: signed };
+}
+
+/** Foto request yang diganti/dihapus tetapi masih dilampirkan di usulan tidak boleh dihapus dari storage. */
+export function unusedByProposal(removed: readonly PhotoKeys[], items: readonly ProposalItem[] = []): PhotoKeys[] {
+  const used = new Set(keysOf(items).map((k) => k.fotoKey));
+  return removed.filter((k) => !used.has(k.fotoKey));
+}

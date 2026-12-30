@@ -64,21 +64,17 @@ describe("POST /api/e-procurement/requests/[requestId]/quotations", () => {
     expect((await post("REQ-O")).status).toBe(403);
   });
 
-  it("Sales baru bisa mengunduh miliknya setelah RILIS SPH", async () => {
-    role = "SALES";
-    const own = { createdBy: { userId: "u1" }, items: [done("MABEL SOLUSI MANDIRI")] };
+  it.each(["SALES", "LEADER_SALES", "ADMIN_SALES"])("%s hanya mengunduh nomor yang sudah terbit, tidak menerbitkan", async (r) => {
     fake = createFakeDb({
-      eproc_requests: [
-        { requestId: "REQ-W", ...own },
-        { requestId: "REQ-R", statusAkhir: "RILIS SPH", ...own },
-      ],
+      eproc_requests: [{ requestId: "REQ-R", statusAkhir: "RILIS SPH", createdBy: { userId: "u1" }, items: [done("MABEL SOLUSI MANDIRI")] }],
     });
-    const get = (requestId: string) =>
-      GET(new Request("http://localhost"), { params: Promise.resolve({ requestId }) });
-    expect((await get("REQ-W")).status).toBe(409);
-    expect((await post("REQ-W")).status).toBe(409);
-    expect((await (await get("REQ-R")).json()).data.items).toHaveLength(1);
-    expect((await post("REQ-R")).status).toBe(200);
+    const [number] = await numbers("REQ-R");
+
+    role = r;
+    expect((await post("REQ-R")).status).toBe(403);
+    const res = await GET(new Request("http://localhost"), { params: Promise.resolve({ requestId: "REQ-R" }) });
+    expect((await res.json()).data.quotations).toEqual([expect.objectContaining({ number })]);
+    expect(fake.data.eproc_quotations).toHaveLength(1);
   });
 
   it("404 bila request tidak ada", async () => {

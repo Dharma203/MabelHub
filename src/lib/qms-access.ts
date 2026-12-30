@@ -1,3 +1,4 @@
+import { canSeeKontrak } from '@/lib/kontrak'
 import { isLeaderRole, isLeaderSalesPortal, type Role } from '@/lib/roles'
 
 /** Portal QMS yang dilihat tiap role; menu dan halamannya berbeda per portal. */
@@ -24,6 +25,7 @@ export function canAccessQmsPath(
   pathname: string,
 ): boolean {
   if (!role) return false
+  if (isUnder(pathname, '/qms/kontrak')) return canSeeKontrak(role)
   if (role === 'SUPERADMIN' || isLeaderSalesPortal(role)) return true
   if (SHARED_PATHS.some((p) => isUnder(pathname, p))) return true
   const inSales = isUnder(pathname, SALES_PREFIX)

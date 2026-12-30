@@ -1,5 +1,4 @@
 import {
-  abbreviateEntity,
   belowPartnerPrice,
   catalogPrice,
   maxDiscountAboveFloor,
@@ -7,9 +6,13 @@ import {
   parsePriceMode,
   priceAfterDiscount,
   describeRevision,
-  formatSalesRequestId,
   parseProposalInput,
   prefillFromRequest,
+  proposalFieldErrors,
+  emptyItem,
+  proposalHeaderFromRequest,
+  attachmentPdfUrl,
+  extraCatalogPhoto,
   proposalTotal,
   stockLabel,
   type SalesProposal,
@@ -74,30 +77,6 @@ describe("belowPartnerPrice", () => {
 
   it("tidak membatasi barang manual", () => {
     expect(belowPartnerPrice([{ nama: "A", harga: 1 }], prices)).toBeNull();
-  });
-});
-
-describe("nomor request", () => {
-  it.each([
-    ["PT Angin", "ANGI"],
-    ["PT Angin Ribut", "ANRI"],
-    ["Dinas Kominfo Bandung", "DIKB"],
-    ["Dinas Komunikasi Dan Informatika Kota", "DKDI"],
-  ])("menyingkat %s", (name, expected) => {
-    expect(abbreviateEntity(name)).toBe(expected);
-  });
-
-  it("menyusun format -SLS, memakai nama bila kode kosong", () => {
-    expect(
-      formatSalesRequestId({
-        seq: 24,
-        sales: { fullName: "Hary", salesCode: "HRY" },
-        leader: { fullName: "Arie" },
-        tanggalSurat: "2026-07-17",
-        segmen: "B2G-R2",
-        pemohon: "Dinas Komunikasi Dan Informatika",
-      }),
-    ).toBe("024-HRY-170726-ARI-BG2-DKDI-SLS");
   });
 });
 
@@ -169,4 +148,28 @@ describe("maxDiscountAboveFloor", () => {
     expect(maxDiscountAboveFloor(1000, 0)).toBe(100);
     expect(maxDiscountAboveFloor(0, 500)).toBe(100);
   });
+});
+
+it("foto barang request langsung jadi lampiran; foto katalog yang sudah dilampirkan tidak tampil dobel", () => {
+  const image = { url: "/api/katalog-produk/photo?key=k&size=full", caption: "" };
+  const [item] = prefillFromRequest([{ id: "1", merek: "A", qty: 1 }], () => image);
+  expect(item.lampiran).toEqual([image]);
+  expect(attachmentPdfUrl(image.url)).toBe(`${image.url}&proxy=1`);
+  expect(extraCatalogPhoto({ foto: image, lampiran: [image] })).toBeUndefined();
+  expect(extraCatalogPhoto({ foto: image, lampiran: [] })).toBe(image);
+});
+
+it("bendera dan segmen terisi dari request", () => {
+  expect(proposalHeaderFromRequest({ bendera: "Ardit", statusRing: "RING 2", klpd: "Kabupaten X" })).toEqual({ perusahaan: "ardit", segmen: "B2G-R2" });
+  expect(proposalHeaderFromRequest({ klpd: "Swasta B2C" }).segmen).toBe("B2C");
+  expect(proposalHeaderFromRequest({ klpd: "Kabupaten X" })).toEqual({ perusahaan: "", segmen: "" });
+});
+
+it("kesalahan per kolom usulan hilang setelah kolomnya diisi", () => {
+  const draft = { perusahaan: "", segmen: "B2B", pemohon: "PT A", tanggalSurat: "2026-12-29", lokasiGambar: "", items: [emptyItem("a")] };
+  const errors = proposalFieldErrors(draft);
+  expect(Object.keys(errors.header)).toEqual(["perusahaan"]);
+  expect(Object.keys(errors.items.a)).toEqual(["nama", "harga", "uom", "statusStok"]);
+  const filled = { ...emptyItem("a"), nama: "A", harga: 1, uom: "Unit", statusStok: "Ready" as const };
+  expect(proposalFieldErrors({ ...draft, perusahaan: "mabel", items: [filled] })).toEqual({ header: {}, items: { a: {} } });
 });

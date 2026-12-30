@@ -9,7 +9,7 @@ import { ProductPhotoThumb } from "@/components/ui/product-photo-thumb";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { ThousandsInput } from "@/components/ui/thousands-input";
 import { ITEM_APPROVAL_STATUSES } from "@/lib/approval-edit";
-import { normalizeBrandKey } from "@/lib/eproc-product-fields";
+import { normalizeBrandKey, photoKeyOf } from "@/lib/eproc-product-fields";
 import { computeFeeMargin, nilaiTerimaOf } from "@/lib/fee-margin";
 import { PPN_PCT, TAX_ADD, TAX_OPTIONS, taxOption, actualTotal, idr, withCurrentOption, type AltProduct, type AltVendor, type QmsRequestItem } from "@/lib/qms-tasks";
 import { categoryLabel } from "@/lib/roles";
@@ -531,7 +531,7 @@ export function ProductDetailsTable({
             const expanded = openItem === id;
             const company = String(value(id, "perusahaanAdminItem", it.perusahaanAdminItem));
             const vendor = String(value(id, "vendorAdminItem", it.vendorAdminItem));
-            const brand = normalizeBrandKey(it.merek ?? "");
+            const brand = photoKeyOf(it);
             const Chevron = expanded ? ChevronDown : ChevronRight;
             return (
               <Fragment key={id}>

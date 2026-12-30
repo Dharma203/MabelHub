@@ -3,6 +3,7 @@ import { isLeaderRole } from "@/lib/roles";
 import { ObjectId, type Db } from "mongodb";
 
 import { notifyQms, teamLeaderIds } from "@/lib/qms-notifications";
+import { nextRequestId } from "@/lib/request-id-store";
 import { clampPage, totalPagesOf } from "@/lib/contract-query";
 import type { ApprovalEdit } from "@/lib/approval-edit";
 import { canViewRequest, ownerFilter } from "@/lib/eproc-access";
@@ -10,15 +11,22 @@ import { QUOTATION_COMPANIES, formatLetterNumber } from "@/lib/quotation";
 import { ensureQuotationIndexes, getOrIssueQuotation } from "@/lib/quotation-store";
 import type { PhotoKeys } from "@/lib/eproc-photos";
 import { parseSalesSegments } from "@/lib/sales-segment";
-import { findProposalPhotoKey, resolveProposalPhotos, withCatalogPhotos } from "@/lib/sales-proposal-photos";
+import {
+  findProposalPhotoKey,
+  requestAttachment,
+  resolveProposalPhotos,
+  signCatalogAttachments,
+  withCatalogPhotos,
+  type RequestPhotos,
+} from "@/lib/sales-proposal-photos";
 import {
   PROPOSAL_SEGMENTS,
   SALES_PROPOSAL_SOURCE,
   belowPartnerPrice,
   describeRevision,
-  formatSalesRequestId,
   parseProposalListQuery,
   prefillFromRequest,
+  proposalHeaderFromRequest,
   proposalTotal,
   toCatalogInfo,
   toCatalogProduct,
@@ -30,7 +38,6 @@ import {
 import { can, rolesFor } from "@/lib/permissions";
 
 const REQUESTS = "eproc_requests";
-const REQUEST_COUNTER = "sls_request";
 
 type Session = { userId: string; role: string; username: string; fullName: string };
 
@@ -44,12 +51,14 @@ type RequestDoc = {
   lokasi?: string;
   statusRing?: string;
   segmen?: string;
+  klpd?: string;
+  bendera?: string;
   catatan?: string;
   items?: Parameters<typeof prefillFromRequest>[0][number][];
   createdBy?: { userId?: string };
   assignedTo?: { userId?: string };
   usulanSales?: SalesProposal;
-};
+} & Omit<RequestPhotos, "requestId">;
 
 export type SalesOption = { userId: string; fullName: string; salesCode: string; role: string; roleSegmen: string[] };
 
@@ -96,7 +105,7 @@ export async function listSalesOptions(db: Db, session: Session): Promise<SalesO
 }
 
 /** Sales hanya boleh menyentuh usulan atas namanya sendiri; selebihnya mengikuti akses request. */
-async function canAccessProposal(db: Db, session: Session, doc: RequestDoc) {
+export async function canAccessProposal(db: Db, session: Session, doc: RequestDoc) {
   if (session.role === "SALES" && doc.usulanSales) return doc.usulanSales.sales.userId === session.userId;
   return canViewRequest(db, session, doc);
 }
@@ -235,11 +244,11 @@ export async function getProposalDetail(db: Db, session: Session, requestId: str
         pemohon: doc.pemohon ?? "",
         lokasi: doc.lokasi ?? "",
         catatan: doc.catatan ?? "",
-        segmen: PROPOSAL_SEGMENTS.find((s) => (s.ring && s.ring === doc.statusRing) || s.key === doc.segmen)?.key ?? "",
+        ...proposalHeaderFromRequest(doc),
         salesUserId: doc.assignedTo?.userId ?? doc.createdBy?.userId ?? "",
       },
       proposal,
-      prefill: proposal ? [] : prefillFromRequest(doc.items ?? []),
+      prefill: proposal ? [] : prefillFromRequest(doc.items ?? [], (it) => requestAttachment(doc, session.userId, it)),
       prices: Object.fromEntries(await findCatalogPrices(db, proposal?.items ?? [])),
     },
   };
@@ -259,19 +268,6 @@ export async function getProposalPhotoObjectKey(
     .collection<RequestDoc>(REQUESTS)
     .findOne({ requestId }, { projection: { _id: 0, "usulanSales.items.lampiran": 1, "usulanSales.items.foto": 1 } });
   return findProposalPhotoKey(doc?.usulanSales?.items ?? [], fotoKey, size);
-}
-
-async function nextSalesRequestId(db: Db, sales: UserLite, input: ProposalInput) {
-  const counter = await db
-    .collection<{ _id: string; seq: number }>("counters")
-    .findOneAndUpdate({ _id: REQUEST_COUNTER }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
-  if (!counter) throw new Error("Counter nomor request tidak tersedia");
-
-  const team = await db
-    .collection("teams")
-    .findOne({ $or: [{ leaderId: sales.userId }, { memberIds: sales.userId }] });
-  const leader = team ? await findUser(db, String(team.leaderId)) : null;
-  return formatSalesRequestId({ ...input, seq: counter.seq, sales, leader });
 }
 
 /** Produk manual ikut didaftarkan ke katalog; nama yang sudah ada (tanpa beda huruf besar) dilewati. */
@@ -303,7 +299,7 @@ async function notifyProposal(db: Db, session: Session, requestId: string, propo
   await notifyQms(db, [...recipients].filter((u) => u !== proposal.sales.userId), { title, message, link: `/qms/leader/approval-usulan/${id}`, requestId, kind: "proposal" });
 }
 
-/** requestId null = usulan tanpa request: dibuatkan dokumen baru berakhiran -SLS. */
+/** requestId null = usulan tanpa request: dibuatkan dokumen baru dengan requestId standar. */
 export async function saveProposal(
   db: Db,
   session: Session,
@@ -334,8 +330,10 @@ export async function saveProposal(
   );
   if (priceError) return fail(400, priceError);
 
-  const rid = requestId ?? (await nextSalesRequestId(db, sales, input));
-  const withFoto = withCatalogPhotos(input.items, await findCatalogPhotos(db, input.items));
+  const rid = requestId ?? (await nextRequestId(db, sales, input.pemohon));
+  const signed = await signCatalogAttachments(db, session.userId, input.items);
+  if (!signed.ok) return fail(400, signed.error);
+  const withFoto = withCatalogPhotos(signed.items, await findCatalogPhotos(db, input.items));
   const photos = resolveProposalPhotos(withFoto, rid, session.userId, previous?.items ?? []);
   if (!photos.ok) return fail(400, photos.error);
   const items = photos.items;
