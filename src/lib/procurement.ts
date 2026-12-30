@@ -232,7 +232,8 @@ export type PriceHistory = {
   note: string;
 };
 
-export type Contract = { kontrakId: string; nomor: string; tanggal: string; sphNumbers: string[] };
+/** `sphNumbers` boleh kosong (kontrak tanpa SPH); kontrak lama belum punya `keterangan`. */
+export type Contract = { kontrakId: string; nomor: string; tanggal: string; sphNumbers: string[]; keterangan?: string };
 
 export type Procurement = {
   code: string;
@@ -697,10 +698,10 @@ export function applyAction(source: Procurement, body: Record<string, unknown>, 
       const picked = text(body.sphNumbers, 5000).split("\n").filter(Boolean);
       const sphNumbers = doc.sphNumbers.filter((n) => picked.includes(n));
       if (sphNumbers.length !== new Set(picked).size) return fail(400, "Ada SPH yang bukan bagian proyek ini");
-      if (doc.sphNumbers.length && !sphNumbers.length) return fail(400, "Pilih minimal satu SPH");
-      log({ itemName: "-", kind: "KONTRAK", from: current?.nomor ?? null, to: nomor, note: [tanggal, ...sphNumbers].filter(Boolean).join(" · ") });
-      if (current) Object.assign(current, { nomor, tanggal, sphNumbers });
-      else doc.kontraks.push({ kontrakId: ctx.newId(), nomor, tanggal, sphNumbers });
+      const keterangan = text(body.keterangan, 1000);
+      log({ itemName: "-", kind: "KONTRAK", from: current?.nomor ?? null, to: nomor, note: [tanggal, ...sphNumbers, keterangan].filter(Boolean).join(" · ") });
+      if (current) Object.assign(current, { nomor, tanggal, sphNumbers, keterangan });
+      else doc.kontraks.push({ kontrakId: ctx.newId(), nomor, tanggal, sphNumbers, keterangan });
       return done();
     }
     const item = doc.items.find((i) => i.itemId === body.itemId);

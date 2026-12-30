@@ -534,13 +534,17 @@ describe("banyak kontrak", () => {
     expect((await save({ nomor: "K-1" })).status).toBe(200);
     expect((await save({ nomor: "K-2", tanggal: "2026-12-30" })).status).toBe(200);
     expect((await save({ nomor: "k-1" })).status).toBe(409);
-    expect((await save({ nomor: "K-3", sphNumbers: "" })).status).toBe(400);
     expect((await save({ nomor: "K-3", sphNumbers: "asing" })).status).toBe(400);
     const [first] = stored().kontraks;
     expect((await save({ kontrakId: first.kontrakId, nomor: "K-1A" })).status).toBe(200);
     expect(stored().kontraks.map((k: { nomor: string }) => k.nomor)).toEqual(["K-1A", "K-2"]);
     expect((await patch({ action: "deleteKontrak", kontrakId: first.kontrakId })).status).toBe(200);
     expect(stored().kontraks).toHaveLength(1);
+  });
+
+  it("boleh tanpa SPH dan menyimpan keterangan", async () => {
+    expect((await save({ nomor: "K-9", sphNumbers: "", keterangan: " Penunjukan langsung " })).status).toBe(200);
+    expect(stored().kontraks).toMatchObject([{ nomor: "K-9", sphNumbers: [], keterangan: "Penunjukan langsung" }]);
   });
 
   it("membaca kontrak tunggal dari dokumen lama", async () => {

@@ -432,8 +432,9 @@ function KontrakTab({ doc, busy, act, open }: TabProps) {
         { name: "nomor", label: "Nomor kontrak", value: k?.nomor, required: true },
         { name: "tanggal", label: "Tanggal kontrak", type: "date", value: k?.tanggal },
         ...(doc.sphNumbers.length
-          ? [{ name: "sphNumbers", label: "SPH dalam kontrak ini", type: "checks" as const, value: (k?.sphNumbers ?? (doc.sphNumbers.length === 1 ? doc.sphNumbers : [])).join("\n"), options: doc.sphNumbers.map((n) => ({ value: n, label: n })), required: true }]
+          ? [{ name: "sphNumbers", label: "SPH dalam kontrak ini (opsional)", type: "checks" as const, value: (k?.sphNumbers ?? (doc.sphNumbers.length === 1 ? doc.sphNumbers : [])).join("\n"), options: doc.sphNumbers.map((n) => ({ value: n, label: n })) }]
           : []),
+        { name: "keterangan", label: "Keterangan", type: "textarea", value: k?.keterangan },
       ],
     });
   return (
@@ -468,11 +469,12 @@ function KontrakTab({ doc, busy, act, open }: TabProps) {
         rowKey={(k) => k.kontrakId}
         noPager
         empty="Belum ada kontrak."
-        head={["Nomor kontrak", "Tanggal", "SPH", "Aksi"]}
+        head={["Nomor kontrak", "Tanggal", "SPH", "Keterangan", "Aksi"]}
         row={(k) => [
           <strong key="n">{k.nomor}</strong>,
           k.tanggal ? fmtDate(k.tanggal) : "-",
-          <span key="s">{k.sphNumbers.map((n) => <span key={n} className="cell-note mono">{n}</span>)}</span>,
+          <span key="s">{k.sphNumbers.length ? k.sphNumbers.map((n) => <span key={n} className="cell-note mono">{n}</span>) : "Tanpa SPH"}</span>,
+          <span key="k" style={{ whiteSpace: "pre-wrap" }}>{k.keterangan || "-"}</span>,
           <span key="a" className="row-actions">
             <IconAction label={`Ubah kontrak ${k.nomor}`} icon={Pencil} disabled={locked} onClick={() => editKontrak(k)} />
             <IconAction label={`Hapus kontrak ${k.nomor}`} icon={Trash2} disabled={locked} onClick={() => window.confirm(`Hapus kontrak ${k.nomor}?`) && void act({ action: "deleteKontrak", kontrakId: k.kontrakId })} />
