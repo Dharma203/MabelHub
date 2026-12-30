@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { ObjectId, type Db } from "mongodb";
 
 import { assertRole } from "@/lib/auth-server";
+import { sphOwner } from "@/lib/kontrak";
 import clientPromise, { getDbName } from "@/lib/mongodb";
 import {
   ACTIVITY_LIMIT,
@@ -27,6 +28,7 @@ import {
   sphGroupKey,
   type SphRequest,
 } from "@/lib/procurement-sph";
+import { companyKeyFor } from "@/lib/purchase-letter";
 import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 import { isDuplicateKeyError } from "@/lib/supplier";
 
@@ -57,7 +59,7 @@ export async function GET(req: Request) {
       .collection<SphRequest>("eproc_requests")
       .find(
         { requestId: { $in: quotations.map((s) => s.requestId) } },
-        { projection: { _id: 0, requestId: 1, klpd: 1, pemohon: 1, assignedTo: 1 } },
+        { projection: { _id: 0, requestId: 1, klpd: 1, pemohon: 1, assignedTo: 1, createdBy: 1, requestor: 1, "usulanSales.sales": 1 } },
       )
       .toArray();
     const sourceById = new Map(sources.map((s) => [s.requestId, s]));
@@ -71,6 +73,8 @@ export async function GET(req: Request) {
         released: isSphReleased(s),
         instansi: instansiOf(source) || "-",
         group: sphGroupKey(s.perusahaan, source),
+        company: companyKeyFor(s.perusahaan),
+        sales: sphOwner(s.perusahaan, (source ?? {}) as Parameters<typeof sphOwner>[1]),
         procurementId: procurementBySph.get(s.number) ?? null,
       };
     });
@@ -83,9 +87,15 @@ export async function GET(req: Request) {
 
     const data = docs.map((d) => ({ ...d, history: undefined, _id: String(d._id), costing: computeCosting(d) }));
 
+    // Sales aktif tanpa kontrak tetap tampil di statistik.
+    const marketing = (
+      await db.collection("users").find({ role: "SALES", isActive: { $ne: false } }, { projection: { fullName: 1 } }).toArray()
+    ).map((u) => ({ userId: String(u._id), name: String(u.fullName ?? "") }));
+
     return NextResponse.json({
       data,
       sph,
+      marketing,
       history,
       config: { minMarginPct: parseMinMargin(process.env.MPMS_MIN_MARGIN_PCT) },
     });

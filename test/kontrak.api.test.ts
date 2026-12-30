@@ -6,7 +6,7 @@ const B = "b".repeat(24);
 const fake = createFakeDb({
   procurements: [
     { _id: A, code: "K-A", status: "BELUM", sphNumber: "1", updatedAt: new Date(), projectDocumentations: [] },
-    { _id: B, code: "K-B", status: "DEAL", sphNumbers: ["2"], sales: { userId: "s2" }, updatedAt: new Date() },
+    { _id: B, code: "K-B", status: "DEAL", sphNumbers: ["2"], kontrak: { nomor: "N-1", tanggal: "2026-12-17" }, sales: { userId: "s2" }, updatedAt: new Date() },
   ],
   eproc_quotations: [{ number: "1", requestId: "R1", perusahaan: "mabel", issuedAt: new Date() }],
   eproc_requests: [{ requestId: "R1", createdBy: { userId: "admin" }, assignedTo: { userId: "s1" } }],
@@ -48,6 +48,7 @@ it("sales hanya melihat miliknya, leader melihat timnya", async () => {
   expect(await codes()).toEqual(["K-A"]);
   as("s2");
   expect(await codes()).toEqual(["K-B"]);
+  expect((await (await GET(new Request("http://x"))).json()).data[0].kontrak).toEqual({ nomor: "N-1", tanggal: "2026-12-17" });
   as("admin");
   expect(await codes()).toEqual([]);
   as("lead", "LEADER_SALES");

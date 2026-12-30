@@ -1,4 +1,4 @@
-const COLORS = ["#2468a8", "#19a974", "#e3a021", "#dc5a5a", "#7c5cbf", "#94a3b8"];
+const COLORS = ["#2468a8", "#19a974", "#e3a021", "#dc5a5a", "#7c5cbf", "#94a3b8", "#0e7490", "#b45309", "#be185d", "#4d7c0f", "#4338ca", "#7f1d1d"];
 const OUTER = 100;
 const LABEL_RADIUS = 66;
 /** Irisan lebih kecil dari ini tidak muat memuat angka persen. */
@@ -8,7 +8,16 @@ const at = (turn: number, r: number) => [r * Math.sin(turn * 2 * Math.PI), -r * 
 const xy = ([x, y]: readonly [number, number]) => `${x.toFixed(2)} ${y.toFixed(2)}`;
 
 /** Pie chart SVG: persen di tiap irisan, hover menampilkan entitas dan jumlahnya. */
-export function PieChart({ data, label }: { data: { label: string; total: number }[]; label: string }) {
+export function PieChart({
+  data,
+  label,
+  format = String,
+}: {
+  data: { label: string; total: number }[];
+  label: string;
+  /** Tampilan angka di legenda dan tooltip, mis. Rupiah. */
+  format?: (total: number) => string;
+}) {
   const sum = data.reduce((s, d) => s + d.total, 0);
   const slices = data.map((d, i) => {
     const start = data.slice(0, i).reduce((s, x) => s + x.total, 0) / sum;
@@ -20,7 +29,7 @@ export function PieChart({ data, label }: { data: { label: string; total: number
       ...d,
       share,
       pct,
-      tip: `${d.label}: ${d.total} (${pct}%)`,
+      tip: `${d.label}: ${format(d.total)} (${pct}%)`,
       color: COLORS[i % COLORS.length],
       path: `M0 0 L${xy(at(start, OUTER))} A${OUTER} ${OUTER} 0 ${large} 1 ${xy(at(end, OUTER))} Z`,
       mid: at(start + share / 2, LABEL_RADIUS),
@@ -44,7 +53,7 @@ export function PieChart({ data, label }: { data: { label: string; total: number
           <li key={s.label} title={s.tip}>
             <i style={{ background: s.color }} aria-hidden="true" />
             <span>{s.label}</span>
-            <strong>{s.total}</strong>
+            <strong>{format(s.total)}</strong>
             <em>{s.pct}%</em>
           </li>
         ))}

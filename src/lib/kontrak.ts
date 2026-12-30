@@ -62,6 +62,7 @@ export type KontrakRow = {
   requestor: string;
   instansi: string;
   status: string;
+  kontrak: { nomor: string; tanggal: string } | null;
   sph: { number: string; company: string; penerbit: string; requestId: string; issuedAt: string | null }[];
   documents: { docId: string; name: string; url: string; contentType: string; uploadedAt: string; uploadedBy: string }[];
 };
