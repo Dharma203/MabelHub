@@ -1,21 +1,23 @@
 "use client";
 
+import { FilePlus2, Pencil, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { ErrorBox } from "@/components/ui/async-state";
 import { DataTable } from "@/components/ui/data-table";
+import { IconAction } from "@/components/ui/icon-action";
 import { Modal } from "@/components/ui/modal";
 import { Panel } from "@/components/ui/panel";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import { fmtDate } from "@/lib/format-date";
-import { DOCUMENT_KINDS, DOCUMENT_SLOTS, MAX_SCAN_BYTES, availableKinds, documentRecap } from "@/lib/procurement";
+import { DOCUMENT_KINDS, DOCUMENT_SLOTS, MAX_SCAN_BYTES, MULTI_DOCUMENT_KINDS, availableKinds, documentRecap } from "@/lib/procurement";
 
 import { api, type ProjectDetail } from "../shared";
 
 type Doc = ProjectDetail["dokumen"][number];
 type Kind = Doc["jenis"];
-/** `first`: baris pertama suatu jenis, tempat nama jenisnya. */
-type Row = { jenis: Kind; doc: Doc | null; first: boolean };
+/** `index` dari `total`: urutan file dalam jenis yang sama. */
+type Row = { jenis: Kind; doc: Doc | null; index: number; total: number };
 
 const ACCEPT = ".pdf,image/jpeg,image/png,image/webp";
 
@@ -23,8 +25,8 @@ const ACCEPT = ".pdf,image/jpeg,image/png,image/webp";
 const toRows = (docs: Doc[]): Row[] =>
   DOCUMENT_KINDS.flatMap((jenis): Row[] => {
     const found = docs.filter((d) => d.jenis === jenis);
-    if (found.length) return found.map((doc, i) => ({ jenis, doc, first: i === 0 }));
-    return (DOCUMENT_SLOTS as readonly string[]).includes(jenis) ? [{ jenis, doc: null, first: true }] : [];
+    if (found.length) return found.map((doc, index) => ({ jenis, doc, index, total: found.length }));
+    return (DOCUMENT_SLOTS as readonly string[]).includes(jenis) ? [{ jenis, doc: null, index: 0, total: 0 }] : [];
   });
 
 /** Keterangan arsip, hanya ditanyakan bila dokumen fisiknya ada. */
@@ -143,19 +145,23 @@ export function DokumenTab({ doc, onChange }: { doc: ProjectDetail; onChange: (p
 
   const pick = (jenis: Kind) => {
     target.current = jenis;
+    if (picker.current) picker.current.multiple = MULTI_DOCUMENT_KINDS.includes(jenis);
     picker.current?.click();
   };
 
-  const upload = async (file: File) => {
-    if (file.size > MAX_SCAN_BYTES) return setError("Ukuran file scan maksimal 2 MB");
-    const body = new FormData();
-    body.set("jenis", target.current);
-    body.set("file", file);
+  const upload = async (files: File[]) => {
+    if (files.some((f) => f.size > MAX_SCAN_BYTES)) return setError("Ukuran file scan maksimal 2 MB per file");
     setBusy(true);
     setError("");
     try {
-      const json = await api<{ data: ProjectDetail }>(url, { method: "POST", body });
-      onChange(json.data);
+      // Satu per satu: tiap unggahan menaikkan versi proyek.
+      for (const file of files) {
+        const body = new FormData();
+        body.set("jenis", target.current);
+        body.set("file", file);
+        const json = await api<{ data: ProjectDetail }>(url, { method: "POST", body });
+        onChange(json.data);
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -214,9 +220,9 @@ export function DokumenTab({ doc, onChange }: { doc: ProjectDetail; onChange: (p
         hidden
         aria-label="File dokumen"
         onChange={(e) => {
-          const file = e.target.files?.[0];
+          const files = Array.from(e.target.files ?? []);
           e.target.value = "";
-          if (file) void upload(file);
+          if (files.length) void upload(files);
         }}
       />
       {error && <ErrorBox message={error} />}
@@ -226,9 +232,10 @@ export function DokumenTab({ doc, onChange }: { doc: ProjectDetail; onChange: (p
         noPager
         empty="Belum ada dokumen."
         head={["Dokumen", "File scan", "Status dokumen fisik", "Aksi"]}
-        row={({ jenis, doc: d, first }) => [
+        row={({ jenis, doc: d, index, total }) => [
           <span key="d">
-            {first && <strong>{jenis}</strong>}
+            <strong>{jenis}</strong>
+            {total > 1 && <span className="cell-note">File {index + 1} dari {total}</span>}
             {d?.nomor && <span className="cell-note">{d.nomor}</span>}
           </span>,
           d?.file ? (
@@ -243,13 +250,13 @@ export function DokumenTab({ doc, onChange }: { doc: ProjectDetail; onChange: (p
             )}
           </span>,
           <span key="a" className="row-actions">
-            {!d && (
-              <button type="button" className="secondary-button" disabled={busy} aria-label={`Unggah file ${jenis}`} onClick={() => pick(jenis)}>Unggah</button>
+            {(!d || (index === total - 1 && MULTI_DOCUMENT_KINDS.includes(jenis))) && (
+              <IconAction label={`${d ? "Tambah" : "Unggah"} file ${jenis}`} icon={d ? FilePlus2 : Upload} disabled={busy} onClick={() => pick(jenis)} />
             )}
             {d && (
               <>
-                <button type="button" className="secondary-button" disabled={busy} onClick={() => setEditing(d)}>Ubah</button>
-                <button type="button" className="secondary-button" disabled={busy} onClick={() => void remove(d)}>Hapus</button>
+                <IconAction label={`Ubah ${d.file?.name ?? jenis}`} icon={Pencil} disabled={busy} onClick={() => setEditing(d)} />
+                <IconAction label={`Hapus ${d.file?.name ?? jenis}`} icon={Trash2} disabled={busy} onClick={() => void remove(d)} />
               </>
             )}
           </span>,

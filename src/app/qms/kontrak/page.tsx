@@ -57,7 +57,7 @@ export default function KontrakPage() {
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return rows;
-    return rows.filter((r) => [r.code, r.kontrak?.nomor, r.judul, r.requestor, r.instansi].some((v) => String(v ?? "").toLowerCase().includes(needle)));
+    return rows.filter((r) => [r.code, ...r.kontraks.map((k) => k.nomor), r.judul, r.requestor, r.instansi].some((v) => String(v ?? "").toLowerCase().includes(needle)));
   }, [rows, q]);
 
   const open = rows.find((r) => r._id === modal?.id);
@@ -119,7 +119,7 @@ export default function KontrakPage() {
                 <BsEye aria-hidden />
               </button>
             </div>,
-            r.kontrak ? <span key="ktr" className="mono">{r.kontrak.nomor}</span> : "-",
+            r.kontraks.length ? <span key="ktr">{r.kontraks.map((k) => <span key={k.nomor} className="cell-note mono">{k.nomor}</span>)}</span> : "-",
             <div key="doc" className="row-actions">
               <button
                 type="button"

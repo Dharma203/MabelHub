@@ -1,10 +1,12 @@
 "use client";
 
+import { Check, Pencil, Plus, X } from "lucide-react";
 import { useState } from "react";
 
+import { IconAction } from "@/components/ui/icon-action";
 import { formatRupiah } from "@/lib/format-rupiah";
 
-/** Nominal yang diisi langsung di sel tabel: klik untuk isi, Edit untuk mengoreksi. */
+/** Nominal yang diisi langsung di sel tabel: ikon tambah untuk isi, pensil untuk mengoreksi. */
 export function PriceCell({
   label,
   value,
@@ -35,17 +37,13 @@ export function PriceCell({
 
   if (draft === null) {
     return value === null ? (
-      <button type="button" className="secondary-button" disabled={disabled} aria-label={`Isi ${label}`} onClick={start}>
-        Klik untuk isi
-      </button>
+      <IconAction label={`Isi ${label}`} icon={Plus} disabled={disabled} onClick={start} />
     ) : (
       <span className="price-cell-view">
         <button type="button" className="price-value" disabled={disabled} title={`Edit ${label}`} onClick={start}>
           {formatRupiah(value)}
         </button>
-        <button type="button" className="link-button" disabled={disabled} aria-label={`Edit ${label}`} onClick={start}>
-          Edit
-        </button>
+        <IconAction label={`Edit ${label}`} icon={Pencil} disabled={disabled} onClick={start} />
       </span>
     );
   }
@@ -78,8 +76,8 @@ export function PriceCell({
       )}
       {error && <span className="price-cell-error" role="alert">{error}</span>}
       <span className="row-actions">
-        <button type="submit" className="primary-button" disabled={disabled}>Simpan</button>
-        <button type="button" className="secondary-button" disabled={disabled} onClick={() => setDraft(null)}>Batal</button>
+        <IconAction type="submit" label="Simpan" icon={Check} disabled={disabled} />
+        <IconAction label="Batal" icon={X} disabled={disabled} onClick={() => setDraft(null)} />
       </span>
     </form>
   );

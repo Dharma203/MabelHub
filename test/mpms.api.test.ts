@@ -96,7 +96,7 @@ describe("hak akses /api/mpms", () => {
       expect((await GET(new Request("http://localhost/api/mpms"))).status).toBe(403);
       expect((await GET_ONE(new Request("http://localhost"), { params: Promise.resolve({ id: ID }) })).status).toBe(403);
       expect((await create({ sphNumbers: ["00002/SPH/MBL/XII/2026"] })).status).toBe(403);
-      for (const action of ["setDealPrice", "setBiayaLain", "setKontrak", "setHargaKontrak", "createPr"]) {
+      for (const action of ["setDealPrice", "setBiayaLain", "saveKontrak", "setHargaKontrak", "createPr"]) {
         expect((await patch({ action, itemId: "i1", dealPrice: 1 })).status).toBe(403);
       }
       expect(stored()).toEqual(procurement());
@@ -402,14 +402,14 @@ describe("SPH dari Usulan Sales", () => {
 
 describe("isian harga langsung", () => {
   it("kontrak dan harga kontrak bisa diisi sebelum Deal", async () => {
-    expect((await patch({ action: "setKontrak", nomor: "K-01" })).status).toBe(200);
+    expect((await patch({ action: "saveKontrak", nomor: "K-01", sphNumbers: SPH })).status).toBe(200);
     expect((await patch({ action: "setHargaKontrak", itemId: "i1", hargaKontrak: 1450 })).status).toBe(200);
-    expect(stored()).toMatchObject({ status: "NEGOSIASI", kontrak: { nomor: "K-01" }, items: [{ hargaKontrak: 1450 }] });
+    expect(stored()).toMatchObject({ status: "NEGOSIASI", kontraks: [{ nomor: "K-01", sphNumbers: [SPH] }], items: [{ hargaKontrak: 1450 }] });
   });
 
   it("kontrak terkunci saat proyek Batal", async () => {
     fake = seed({ status: "BATAL" });
-    expect((await patch({ action: "setKontrak", nomor: "K-01" })).status).toBe(409);
+    expect((await patch({ action: "saveKontrak", nomor: "K-01", sphNumbers: SPH })).status).toBe(409);
     expect((await patch({ action: "setHargaKontrak", itemId: "i1", hargaKontrak: 1450 })).status).toBe(409);
   });
 
@@ -504,5 +504,48 @@ describe("Timestamp Klik", () => {
     expect((await klik("")).status).toBe(200);
     expect(stored().items[0].waktuKlik).toBeUndefined();
     expect(stored().history.map((h: { kind: string }) => h.kind)).toEqual(["KLIK", "KLIK"]);
+  });
+});
+
+describe("bendera per barang", () => {
+  const ubah = (extra: Record<string, unknown> = {}) =>
+    patch({ action: "setBendera", itemId: "i1", bendera: "ardit", alasan: "Stok di Ardit", ...extra });
+
+  it("wajib alasan dan bendera dikenal, lalu tercatat di riwayat", async () => {
+    expect((await ubah({ alasan: " " })).status).toBe(400);
+    expect((await ubah({ bendera: "lain" })).status).toBe(400);
+    expect((await ubah()).status).toBe(200);
+    expect(stored().items[0].bendera).toBe("ardit");
+    expect(stored().history.at(-1)).toMatchObject({ kind: "BENDERA", to: "Ardit Solusi Nusantara", note: "Stok di Ardit" });
+  });
+
+  it("terkunci setelah barang masuk PO aktif", async () => {
+    fake.data.purchase_letters = [{ procurementId: ID, type: "PO", status: "AKTIF", items: [{ itemId: "i1" }] }];
+    expect((await ubah()).status).toBe(409);
+    fake.data.purchase_letters[0].status = "BATAL";
+    expect((await ubah()).status).toBe(200);
+  });
+});
+
+describe("banyak kontrak", () => {
+  const save = (extra: Record<string, unknown>) => patch({ action: "saveKontrak", sphNumbers: SPH, ...extra });
+
+  it("menambah, mengubah, dan menghapus kontrak; SPH yang sama boleh dipakai dua kali", async () => {
+    expect((await save({ nomor: "K-1" })).status).toBe(200);
+    expect((await save({ nomor: "K-2", tanggal: "2026-12-30" })).status).toBe(200);
+    expect((await save({ nomor: "k-1" })).status).toBe(409);
+    expect((await save({ nomor: "K-3", sphNumbers: "" })).status).toBe(400);
+    expect((await save({ nomor: "K-3", sphNumbers: "asing" })).status).toBe(400);
+    const [first] = stored().kontraks;
+    expect((await save({ kontrakId: first.kontrakId, nomor: "K-1A" })).status).toBe(200);
+    expect(stored().kontraks.map((k: { nomor: string }) => k.nomor)).toEqual(["K-1A", "K-2"]);
+    expect((await patch({ action: "deleteKontrak", kontrakId: first.kontrakId })).status).toBe(200);
+    expect(stored().kontraks).toHaveLength(1);
+  });
+
+  it("membaca kontrak tunggal dari dokumen lama", async () => {
+    fake.data.procurements[0].kontrak = { nomor: "LAMA-1", tanggal: "" };
+    expect((await save({ nomor: "K-2" })).status).toBe(200);
+    expect(stored().kontraks).toMatchObject([{ nomor: "LAMA-1", sphNumbers: [SPH] }, { nomor: "K-2" }]);
   });
 });

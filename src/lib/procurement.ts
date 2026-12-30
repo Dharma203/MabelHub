@@ -8,7 +8,7 @@
  * - Harga khusus dan PR hanya bisa diajukan; keputusannya milik Leader (`applyDecision`).
  */
 import type { ProjectDocumentation } from "@/lib/kontrak";
-import { groupQuotationItems, type QuotationItem } from "@/lib/quotation";
+import { groupQuotationItems, type QuotationItem, QUOTATION_COMPANIES } from "@/lib/quotation";
 import type { QuotationDoc } from "@/lib/quotation-store";
 import type { SalesProposal } from "@/lib/sales-proposal";
 import { formatRequestId } from "@/lib/request-id";
@@ -66,6 +66,8 @@ export type ProcurementItem = {
   sphNumber?: string;
   /** Diambil dari request asal SPH. */
   linkInaproc?: string;
+  /** Kunci perusahaan untuk kop RFQ/PO; awalnya mengikuti SPH, bisa diubah sebelum ada PO. */
+  bendera?: string;
   /** Kapan user checkout di link InaProc, diisi manual (WIB, `YYYY-MM-DDTHH:mm`); kosong = belum. */
   waktuKlik?: string;
   // Referensi Admin Spesialis: hanya dibaca.
@@ -145,7 +147,8 @@ export type HistoryKind =
   | "DOKUMEN"
   | "NAMA"
   | "SPH"
-  | "KLIK";
+  | "KLIK"
+  | "BENDERA";
 
 export const HISTORY_LABELS: Record<HistoryKind, string> = {
   HARGA_BELI: "Harga beli",
@@ -166,6 +169,7 @@ export const HISTORY_LABELS: Record<HistoryKind, string> = {
   NAMA: "Nama proyek",
   SPH: "SPH ditambahkan",
   KLIK: "Timestamp Klik",
+  BENDERA: "Bendera",
 };
 
 /** Jenis yang selalu tampil sebagai slot unggah di detail proyek; semuanya opsional. */
@@ -182,9 +186,12 @@ export const DOCUMENT_SLOTS = [
 export const DOCUMENT_KINDS = [...DOCUMENT_SLOTS, "Adendum", "Lainnya"] as const;
 export const MAX_SCAN_BYTES = 2 * 1024 * 1024;
 
-/** Tiap jenis hanya boleh satu dokumen, kecuali "Lainnya". `docId` = dokumen yang sedang diubah. */
+/** Jenis yang boleh punya banyak file; satu proyek bisa punya beberapa kontrak. */
+export const MULTI_DOCUMENT_KINDS: readonly string[] = ["Kontrak", "Lainnya"];
+
+/** Jenis lain hanya boleh satu dokumen. `docId` = dokumen yang sedang diubah. */
 export const availableKinds = (docs: ReadonlyArray<{ docId: string; jenis: string }>, docId = "") =>
-  DOCUMENT_KINDS.filter((kind) => kind === "Lainnya" || !docs.some((d) => d.jenis === kind && d.docId !== docId));
+  DOCUMENT_KINDS.filter((kind) => MULTI_DOCUMENT_KINDS.includes(kind) || !docs.some((d) => d.jenis === kind && d.docId !== docId));
 
 /** Kelengkapan 8 slot dokumen, dipisah antara file scan dan arsip dokumen fisik. */
 export function documentRecap(docs: ReadonlyArray<{ jenis: string; file: unknown; dokumenFisik?: boolean }>) {
@@ -225,6 +232,8 @@ export type PriceHistory = {
   note: string;
 };
 
+export type Contract = { kontrakId: string; nomor: string; tanggal: string; sphNumbers: string[] };
+
 export type Procurement = {
   code: string;
   /** Nama proyek, diisi manual. */
@@ -239,7 +248,8 @@ export type Procurement = {
   items: ProcurementItem[];
   requests: PriceRequest[];
   history: PriceHistory[];
-  kontrak: { nomor: string; tanggal: string } | null;
+  /** Satu proyek bisa punya banyak kontrak; satu SPH boleh ada di beberapa kontrak. */
+  kontraks: Contract[];
   prs: PurchaseRequisition[];
   dokumen: ContractDocument[];
   /** Penjaga tulis bersamaan. */
@@ -250,13 +260,16 @@ export type Procurement = {
 };
 
 /** Dokumen dari versi sebelumnya belum punya field komersial. */
-export function normalizeProcurement(doc: Procurement & { sphNumber?: string | null }): Procurement {
-  const { sphNumber, ...rest } = doc;
+export function normalizeProcurement(
+  doc: Procurement & { sphNumber?: string | null; kontrak?: { nomor: string; tanggal: string } | null },
+): Procurement {
+  const { sphNumber, kontrak, ...rest } = doc;
   const sphNumbers = doc.sphNumbers ?? (sphNumber ? [sphNumber] : []);
   return {
     ...rest,
     sphNumbers,
-    kontrak: doc.kontrak ?? null,
+    // Dokumen lama menyimpan satu `kontrak` untuk seluruh proyek.
+    kontraks: doc.kontraks ?? (kontrak ? [{ ...kontrak, kontrakId: "lama", sphNumbers }] : []),
     prs: doc.prs ?? [],
     dokumen: doc.dokumen ?? [],
     requests: doc.requests ?? [],
@@ -330,7 +343,7 @@ export function parseMinMargin(raw: string | undefined): number | null {
 export const isLowMargin = (marginPct: number | null, minMarginPct: number | null) =>
   marginPct !== null && minMarginPct !== null && marginPct < minMarginPct;
 
-export type ItemInput = Pick<ProcurementItem, "nama" | "spesifikasi" | "qty" | "satuan" | "hargaJual" | "sphNumber" | "linkInaproc">;
+export type ItemInput = Pick<ProcurementItem, "nama" | "spesifikasi" | "qty" | "satuan" | "hargaJual" | "sphNumber" | "linkInaproc" | "bendera">;
 
 export function newItem(itemId: string, input: ItemInput): ProcurementItem {
   return {
@@ -375,11 +388,19 @@ export function parseItemInput(raw: Record<string, unknown>): ItemInput | null {
   };
 }
 
-/** Melengkapi link barang yang dibuat sebelum link disalin, dicocokkan lewat SPH asal dan nama barang. */
-export function withItemLinks(doc: Procurement, sphItems: ItemInput[]): Procurement {
-  const linkOf = (item: ProcurementItem) =>
-    sphItems.find((s) => s.sphNumber === item.sphNumber && s.nama === item.nama)?.linkInaproc;
-  return { ...doc, items: doc.items.map((item) => (item.linkInaproc ? item : { ...item, linkInaproc: linkOf(item) })) };
+/** Melengkapi link dan bendera barang yang dibuat sebelum keduanya disalin dari SPH asal. */
+export function withSphDetails(doc: Procurement, sphItems: ItemInput[]): Procurement {
+  return {
+    ...doc,
+    items: doc.items.map((item) => {
+      const same = sphItems.filter((s) => s.sphNumber === item.sphNumber);
+      return {
+        ...item,
+        linkInaproc: item.linkInaproc || same.find((s) => s.nama === item.nama)?.linkInaproc,
+        bendera: item.bendera || same[0]?.bendera,
+      };
+    }),
+  };
 }
 
 export type SphSourceItems = {
@@ -445,6 +466,8 @@ export type ActionContext = {
   sphItems?: ItemInput[];
   /** Diisi server untuk `addSph`, hanya bila SPH-nya boleh digabung. */
   addSph?: { number: string; items: ItemInput[] };
+  /** Diisi server untuk `setBendera`: barang yang sudah masuk PO aktif. */
+  orderedItemIds?: string[];
   /** File yang sudah diunggah server untuk `saveDokumen`; tidak pernah dibaca dari body. */
   file?: ScanFile;
 };
@@ -580,6 +603,24 @@ export function applyAction(source: Procurement, body: Record<string, unknown>, 
 
   if (doc.status === "BATAL") return fail(409, "Proyek Batal. Ubah status ke Negosiasi terlebih dahulu");
 
+  if (action === "setBendera") {
+    const item = doc.items.find((i) => i.itemId === body.itemId);
+    if (!item) return fail(404, "Item tidak ditemukan");
+    const company = QUOTATION_COMPANIES.find((c) => c.key === body.bendera);
+    if (!company) return fail(400, "Bendera tidak dikenal");
+    const alasan = text(body.alasan);
+    if (!alasan) return fail(400, "Alasan wajib diisi");
+    if (!ctx.orderedItemIds || ctx.orderedItemIds.includes(item.itemId)) {
+      return fail(409, "Barang sudah masuk PO. Batalkan PO terlebih dahulu");
+    }
+    if (company.key !== item.bendera) {
+      const from = QUOTATION_COMPANIES.find((c) => c.key === item.bendera)?.name ?? null;
+      log({ itemName: item.nama, kind: "BENDERA", from, to: company.name, note: alasan });
+      item.bendera = company.key;
+    }
+    return done();
+  }
+
   if (action === "setKlik") {
     const item = doc.items.find((i) => i.itemId === body.itemId);
     if (!item) return fail(404, "Item tidak ditemukan");
@@ -634,13 +675,32 @@ export function applyAction(source: Procurement, body: Record<string, unknown>, 
   }
 
   // Kontrak tidak menunggu status Deal; hanya proyek Batal yang terkunci.
-  if (action === "setKontrak" || action === "setHargaKontrak") {
-    if (action === "setKontrak") {
+  if (action === "saveKontrak" || action === "deleteKontrak" || action === "setHargaKontrak") {
+    if (action !== "setHargaKontrak") {
+      const id = text(body.kontrakId, 100);
+      const current = doc.kontraks.find((k) => k.kontrakId === id);
+      if (id && !current) return fail(404, "Kontrak tidak ditemukan");
+      if (action === "deleteKontrak") {
+        if (!current) return fail(404, "Kontrak tidak ditemukan");
+        doc.kontraks = doc.kontraks.filter((k) => k !== current);
+        log({ itemName: "-", kind: "KONTRAK", from: current.nomor, to: null, note: "Dihapus" });
+        return done();
+      }
       const nomor = text(body.nomor, 100);
       const tanggal = text(body.tanggal, 10);
       if (!nomor) return fail(400, "Nomor kontrak wajib diisi");
-      log({ itemName: "-", kind: "KONTRAK", from: doc.kontrak?.nomor ?? null, to: nomor, note: tanggal });
-      doc.kontrak = { nomor, tanggal };
+      if (tanggal && !isDate(tanggal)) return fail(400, "Tanggal kontrak tidak valid");
+      if (doc.kontraks.some((k) => k !== current && k.nomor.toLowerCase() === nomor.toLowerCase())) {
+        return fail(409, "Nomor kontrak sudah ada di proyek ini");
+      }
+      // Form mengirim pilihan centang sebagai teks, satu nomor SPH per baris.
+      const picked = text(body.sphNumbers, 5000).split("\n").filter(Boolean);
+      const sphNumbers = doc.sphNumbers.filter((n) => picked.includes(n));
+      if (sphNumbers.length !== new Set(picked).size) return fail(400, "Ada SPH yang bukan bagian proyek ini");
+      if (doc.sphNumbers.length && !sphNumbers.length) return fail(400, "Pilih minimal satu SPH");
+      log({ itemName: "-", kind: "KONTRAK", from: current?.nomor ?? null, to: nomor, note: [tanggal, ...sphNumbers].filter(Boolean).join(" · ") });
+      if (current) Object.assign(current, { nomor, tanggal, sphNumbers });
+      else doc.kontraks.push({ kontrakId: ctx.newId(), nomor, tanggal, sphNumbers });
       return done();
     }
     const item = doc.items.find((i) => i.itemId === body.itemId);

@@ -4,7 +4,7 @@ const ani = { userId: "a", name: "Ani" };
 const budi = { userId: "b", name: "Budi" };
 const project = (over: Partial<StatProject>): StatProject => ({
   status: "DEAL",
-  kontrak: null,
+  kontraks: [],
   instansi: "Dinas A",
   sales: ani,
   sphNumbers: ["1"],
@@ -21,7 +21,7 @@ it("menghitung kontrak per marketing dan bendera", () => {
     [
       project({}),
       project({ sphNumbers: ["2"], instansi: " dinas  a", sales: undefined, items: [{ qty: 1, hargaKontrak: 50, hargaJual: 100 }] }),
-      project({ status: "BATAL", kontrak: {} }),
+      project({ status: "BATAL", kontraks: [{}] }),
       project({ status: "NEGOSIASI" }),
     ],
     sph,

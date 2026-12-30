@@ -14,13 +14,13 @@ export default function KontrakPage() {
         <>
           <Panel kicker="Kontrak" title="Proyek Deal & Kontrak">
             <ProjectTable
-              rows={data.filter((d) => d.status === "DEAL" || d.kontrak || d.items.some((i) => i.hargaKontrak !== null))}
+              rows={data.filter((d) => d.status === "DEAL" || d.kontraks.length > 0 || d.items.some((i) => i.hargaKontrak !== null))}
               tab="kontrak"
               empty="Belum ada proyek Deal atau berkontrak."
               head={["Nomor kontrak", "Tanggal", "Nilai kontrak"]}
               cells={(p) => [
-                p.kontrak?.nomor ?? "Belum diisi",
-                p.kontrak?.tanggal ? fmtDate(p.kontrak.tanggal) : "-",
+                p.kontraks.length ? p.kontraks.map((k) => <span key={k.kontrakId} className="cell-note">{k.nomor}</span>) : "Belum diisi",
+                p.kontraks.length ? p.kontraks.map((k) => <span key={k.kontrakId} className="cell-note">{k.tanggal ? fmtDate(k.tanggal) : "-"}</span>) : "-",
                 formatRupiah(p.items.reduce((sum, i) => sum + i.qty * (i.hargaKontrak ?? 0), 0) || null),
               ]}
             />

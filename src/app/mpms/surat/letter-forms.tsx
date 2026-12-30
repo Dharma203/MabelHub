@@ -23,12 +23,14 @@ export type Letter = Json<PurchaseLetter> & { _id: string };
 
 type FormProps = { pr: ApprovedPr; onClose: () => void; onSaved: (numbers: string[]) => void };
 
+const benderaNames = (items: { company: string }[]) =>
+  [...new Set(items.map((i) => QUOTATION_COMPANIES.find((c) => c.key === i.company)?.name ?? i.company))].join(", ");
+
 const EMPTY_VENDOR: LetterVendor = { name: "", pic: "", phone: "", address: "" };
 
-/** Bendera, tanggal, alamat, dan syarat: sama untuk RFQ dan PO. */
+/** Tanggal, alamat, dan syarat: sama untuk RFQ dan PO. Kop surat mengikuti bendera tiap barang. */
 function useCommonFields(pr: ApprovedPr, type: LetterType) {
   const [values, setValues] = useState({
-    company: pr.company,
     dueDate: "",
     deliveryAddress: pr.lokasiKirim,
     terms: DEFAULT_TERMS[type].join("\n"),
@@ -42,12 +44,6 @@ function useCommonFields(pr: ApprovedPr, type: LetterType) {
   });
   const fields = (
     <>
-      <div className="field">
-        <label htmlFor="letter-company">Kop surat (bendera)</label>
-        <select {...bind("company")}>
-          {QUOTATION_COMPANIES.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
-        </select>
-      </div>
       <div className="field">
         <label htmlFor="letter-dueDate">{type === "RFQ" ? "Batas balasan vendor" : "Barang tiba paling lambat"}</label>
         <input type="date" min={todayWib(new Date())} {...bind("dueDate")} />
@@ -112,7 +108,9 @@ export function RfqForm({ pr, onClose, onSaved, vendors: master }: FormProps & {
           void submit({ type: "RFQ", prNumber: pr.prNumber, ...common.values, vendors });
         }}
       >
-        <p className="section-note">Satu surat dibuat untuk tiap vendor, berisi {pr.items.length} barang PR. Disarankan minimal 2 vendor.</p>
+        <p className="section-note">
+          Satu surat dibuat untuk tiap vendor per bendera, berisi {pr.items.length} barang PR ({benderaNames(pr.items)}). Disarankan minimal 2 vendor.
+        </p>
         <datalist id="vendor-list">
           {master.map((m, i) => <option key={`${m.name}-${i}`} value={m.name} />)}
         </datalist>
@@ -152,9 +150,10 @@ export function RfqForm({ pr, onClose, onSaved, vendors: master }: FormProps & {
 export function PoForm({ pr, letters, onClose, onSaved }: FormProps & { letters: Letter[] }) {
   const common = useCommonFields(pr, "PO");
   const { busy, error, submit } = useSubmit(onSaved);
-  const rfqs = letters.filter((l) => l.type === "RFQ" && l.status === "AKTIF");
+  // Satu vendor bisa punya beberapa RFQ (satu per bendera).
+  const vendorNames = [...new Set(letters.filter((l) => l.type === "RFQ" && l.status === "AKTIF").map((l) => l.vendor.name))];
   const open = unorderedItems(pr, letters as unknown as PurchaseLetter[]);
-  const [vendorName, setVendorName] = useState(rfqs.length === 1 ? rfqs[0].vendor.name : "");
+  const [vendorName, setVendorName] = useState(vendorNames.length === 1 ? vendorNames[0] : "");
   const [picked, setPicked] = useState(() => new Set(open.map((i) => i.itemId)));
   const [prices, setPrices] = useState<Record<string, string>>(() =>
     Object.fromEntries(open.map((i) => [i.itemId, i.estimasiHpp ? String(i.estimasiHpp) : ""])),
@@ -188,16 +187,16 @@ export function PoForm({ pr, letters, onClose, onSaved }: FormProps & { letters:
             <label htmlFor="po-vendor">Vendor terpilih (dari RFQ)</label>
             <select id="po-vendor" required value={vendorName} onChange={(e) => setVendorName(e.target.value)}>
               <option value="">Pilih vendor</option>
-              {rfqs.map((l) => <option key={l._id} value={l.vendor.name}>{l.vendor.name}</option>)}
+              {vendorNames.map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </div>
         </div>
-        <p className="section-note">Centang barang yang dipesan ke vendor ini, lalu isi harga satuan sesuai balasan RFQ.</p>
+        <p className="section-note">Centang barang yang dipesan ke vendor ini, lalu isi harga satuan sesuai balasan RFQ. Barang beda bendera otomatis menjadi PO terpisah.</p>
         {open.map((item) => (
           <div className="letter-line" key={item.itemId}>
             <label>
               <input type="checkbox" checked={picked.has(item.itemId)} onChange={() => toggle(item.itemId)} />
-              <span>{item.nama}<span className="cell-note">{item.qty.toLocaleString("id-ID")} {item.satuan}</span></span>
+              <span>{item.nama}<span className="cell-note">{item.qty.toLocaleString("id-ID")} {item.satuan} · {benderaNames([item])}</span></span>
             </label>
             <input
               type="number"

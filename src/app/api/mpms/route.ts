@@ -72,7 +72,7 @@ export async function GET(req: Request) {
         issuedAt: s.issuedAt,
         released: isSphReleased(s),
         instansi: instansiOf(source) || "-",
-        group: sphGroupKey(s.perusahaan, source),
+        group: sphGroupKey(source),
         company: companyKeyFor(s.perusahaan),
         sales: sphOwner(s.perusahaan, (source ?? {}) as Parameters<typeof sphOwner>[1]),
         procurementId: procurementBySph.get(s.number) ?? null,
@@ -134,8 +134,8 @@ export async function POST(req: Request) {
     if (!allReleased(sphNumbers, loaded)) {
       return NextResponse.json({ error: "SPH belum disetujui Leader" }, { status: 409 });
     }
-    if (new Set(loaded.map((s) => sphGroupKey(s.quotation.perusahaan, s.source))).size > 1) {
-      return NextResponse.json({ error: "Gabungan SPH harus dari perusahaan, instansi, dan sales yang sama" }, { status: 409 });
+    if (new Set(loaded.map((s) => sphGroupKey(s.source))).size > 1) {
+      return NextResponse.json({ error: "Gabungan SPH harus dari instansi dan sales yang sama" }, { status: 409 });
     }
     const inputs = itemsOfSph(loaded);
     if (inputs.length > MAX_ITEMS) {
@@ -166,7 +166,7 @@ export async function POST(req: Request) {
       items: inputs.map((input) => newItem(randomUUID(), input)),
       requests: [],
       history: [],
-      kontrak: null,
+      kontraks: [],
       prs: [],
       dokumen: [],
       version: 1,

@@ -16,6 +16,8 @@ export type PrItem = {
   qty: number;
   satuan: string;
   estimasiHpp: number | null;
+  /** Bendera barang; menentukan kop dan pemisahan surat. */
+  company: string;
 };
 
 export type ApprovedPr = {
@@ -36,7 +38,7 @@ export type PurchaseLetter = {
   procurementId: string;
   company: string;
   vendor: LetterVendor;
-  items: (Omit<PrItem, "estimasiHpp"> & { harga: number | null })[];
+  items: (Omit<PrItem, "estimasiHpp" | "company"> & { harga: number | null })[];
   /** RFQ: batas balasan vendor. PO: tanggal barang harus tiba. */
   dueDate: string;
   deliveryAddress: string;
@@ -89,14 +91,13 @@ function parseDate(value: unknown, today: string) {
 }
 
 function parseCommon(body: Record<string, unknown>, today: string) {
-  const company = QUOTATION_COMPANIES.find((c) => c.key === body.company)?.key;
   const dueDate = parseDate(body.dueDate, today);
   const deliveryAddress = text(body.deliveryAddress);
   const terms = text(body.terms, 2000).split("\n").map((t) => t.trim()).filter(Boolean);
-  return company && dueDate && deliveryAddress ? { company, dueDate, deliveryAddress, terms } : null;
+  return dueDate && deliveryAddress ? { dueDate, deliveryAddress, terms } : null;
 }
 
-const COMMON_ERROR = "Bendera, tanggal (tidak boleh lampau), dan alamat kirim wajib diisi";
+const COMMON_ERROR = "Tanggal (tidak boleh lampau) dan alamat kirim wajib diisi";
 
 const parseVendor = (raw: unknown): LetterVendor => {
   const v = record(raw);
@@ -108,22 +109,31 @@ const sameVendor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 const active = (letters: PurchaseLetter[], prNumber: string, type: LetterType) =>
   letters.filter((l) => l.prNumber === prNumber && l.type === type && l.status === "AKTIF");
 
-/** Satu RFQ per vendor, semuanya memuat seluruh barang PR. */
+const byCompany = <T extends { company: string }>(items: T[]) =>
+  [...new Set(items.map((i) => i.company))].map((company) => ({ company, items: items.filter((i) => i.company === company) }));
+
+/** Satu RFQ per vendor per bendera, memuat barang PR berbendera itu. */
 export function buildRfqs(pr: ApprovedPr, letters: PurchaseLetter[], body: Record<string, unknown>, today: string): Result {
   const common = parseCommon(body, today);
   if (!common) return fail(COMMON_ERROR);
   const vendors = list(body.vendors).map(parseVendor).filter((v) => v.name);
   if (vendors.length === 0) return fail("Isi minimal satu vendor");
   if (vendors.length > MAX_RFQ_VENDORS) return fail(`Maksimal ${MAX_RFQ_VENDORS} vendor`);
-  const existing = active(letters, pr.prNumber, "RFQ").map((l) => l.vendor.name);
+  const existing = active(letters, pr.prNumber, "RFQ");
+  const groups = byCompany(pr.items);
+  const drafts: LetterDraft[] = [];
   for (const [index, vendor] of vendors.entries()) {
-    const earlier = vendors.slice(0, index).map((v) => v.name);
-    if ([...existing, ...earlier].some((name) => sameVendor(name, vendor.name))) {
-      return fail(`Vendor ${vendor.name} sudah punya RFQ untuk PR ini`, 409);
+    const duplicate = vendors.slice(0, index).some((v) => sameVendor(v.name, vendor.name));
+    const open = groups.filter(
+      (g) => !existing.some((l) => l.company === g.company && sameVendor(l.vendor.name, vendor.name)),
+    );
+    if (duplicate || open.length === 0) return fail(`Vendor ${vendor.name} sudah punya RFQ untuk PR ini`, 409);
+    for (const group of open) {
+      const items = group.items.map(({ itemId, nama, spesifikasi, qty, satuan }) => ({ itemId, nama, spesifikasi, qty, satuan, harga: null }));
+      drafts.push({ ...common, company: group.company, vendor, items });
     }
   }
-  const items = pr.items.map(({ itemId, nama, spesifikasi, qty, satuan }) => ({ itemId, nama, spesifikasi, qty, satuan, harga: null }));
-  return { ok: true, drafts: vendors.map((vendor) => ({ ...common, vendor, items })) };
+  return { ok: true, drafts };
 }
 
 /** Barang PR yang belum masuk PO aktif. */
@@ -141,19 +151,26 @@ export function buildPo(pr: ApprovedPr, letters: PurchaseLetter[], body: Record<
   if (!rfq) return fail("Pilih vendor yang sudah dikirimi RFQ", 409);
 
   const open = new Map(unorderedItems(pr, letters).map((i) => [i.itemId, i]));
-  const items: PurchaseLetter["items"] = [];
+  const items: (PurchaseLetter["items"][number] & { company: string })[] = [];
   for (const raw of list(body.items)) {
     const { itemId, harga } = record(raw);
     const item = open.get(String(itemId));
     if (!item) return fail("Ada barang yang sudah masuk PO lain. Muat ulang halaman", 409);
     const price = Math.round(Number(harga));
     if (!Number.isSafeInteger(price) || price <= 0) return fail(`Harga ${item.nama} harus lebih dari 0`);
-    const { nama, spesifikasi, qty, satuan } = item;
-    items.push({ itemId: item.itemId, nama, spesifikasi, qty, satuan, harga: price });
+    const { nama, spesifikasi, qty, satuan, company } = item;
+    items.push({ itemId: item.itemId, nama, spesifikasi, qty, satuan, harga: price, company });
     open.delete(item.itemId);
   }
   if (items.length === 0) return fail("Pilih minimal satu barang");
-  return { ok: true, drafts: [{ ...common, vendor: rfq.vendor, items }] };
+  // Barang beda bendera otomatis dipisah menjadi PO sendiri.
+  const drafts = byCompany(items).map((group) => ({
+    ...common,
+    company: group.company,
+    vendor: rfq.vendor,
+    items: group.items.map(({ itemId, nama, spesifikasi, qty, satuan, harga }) => ({ itemId, nama, spesifikasi, qty, satuan, harga })),
+  }));
+  return { ok: true, drafts };
 }
 
 /** Alasan surat tidak boleh dibatalkan, atau null. */

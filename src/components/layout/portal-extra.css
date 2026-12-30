@@ -831,3 +831,9 @@ body:has(.qms){
 .qms .grouped-bar.horizontal .grouped-bar-col>span.zero{justify-content:flex-start;color:var(--slate-500)}
 /* Delapan kartu ringkasan menjadi dua baris berisi empat. */
 @media (min-width:1101px){.qms .stats-grid.six:has(>:nth-child(8)){grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Tombol aksi berupa ikon (IconAction) */
+.qms .icon-action{display:inline-flex;flex:none;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;color:var(--slate-700);background:transparent;cursor:pointer}
+.qms .icon-action:hover:not(:disabled){background:var(--slate-100)}
+.qms .icon-action:disabled{opacity:.4;cursor:not-allowed}
+.qms .icon-action svg{width:16px;height:16px}
+.qms td .row-actions:has(.icon-action){flex-wrap:nowrap;gap:4px}

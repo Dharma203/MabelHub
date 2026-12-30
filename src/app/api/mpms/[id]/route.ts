@@ -15,11 +15,12 @@ import {
   parseMinMargin,
   parsePrInput,
   prBlocker,
-  withItemLinks,
+  withSphDetails,
   type ItemInput,
   type Procurement,
 } from "@/lib/procurement";
 import { allReleased, itemsOfSph, loadSph, projectsUsing, sphGroupKey, type LoadedSph } from "@/lib/procurement-sph";
+import { LETTER_COLLECTION, type PurchaseLetter } from "@/lib/purchase-letter";
 import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 
 type Context = { params: Promise<{ id: string }> };
@@ -47,10 +48,10 @@ const toSource = ({ quotation, source }: LoadedSph) => ({
 /** SPH Released yang belum diproses dan satu kelompok dengan SPH proyek. */
 async function addableSph(db: Db, loaded: LoadedSph[]): Promise<string[]> {
   if (!loaded.length) return [];
-  const group = sphGroupKey(loaded[0].quotation.perusahaan, loaded[0].source);
+  const group = sphGroupKey(loaded[0].source);
   const quotations = await db.collection(QUOTATION_COLLECTION).find({}).toArray();
   const all = await loadSph(db, quotations.map((q) => String(q.number)));
-  const candidates = all.filter((s) => isSphReleased(s.quotation) && s.source && sphGroupKey(s.quotation.perusahaan, s.source) === group);
+  const candidates = all.filter((s) => isSphReleased(s.quotation) && s.source && sphGroupKey(s.source) === group);
   const used = await db
     .collection<Procurement & { sphNumber?: string }>(PROCUREMENT_COLLECTION)
     .find(projectsUsing(candidates.map((s) => s.quotation.number)))
@@ -73,7 +74,7 @@ export async function GET(req: Request, { params }: Context) {
     const current = normalizeProcurement(doc);
     const loaded = await loadSph(db, current.sphNumbers);
     return NextResponse.json({
-      ...present(id, withItemLinks(current, itemsOfSph(loaded))),
+      ...present(id, withSphDetails(current, itemsOfSph(loaded))),
       sources: loaded.map(toSource),
       released: allReleased(current.sphNumbers, loaded),
       addable: await addableSph(db, loaded),
@@ -102,7 +103,16 @@ export async function PATCH(req: Request, { params }: Context) {
     const found = await col.findOne({ _id: new ObjectId(id) });
     if (!found) return notFound();
     const normalized = normalizeProcurement(found);
-    const current = withItemLinks(normalized, itemsOfSph(await loadSph(db, normalized.sphNumbers)));
+    const current = withSphDetails(normalized, itemsOfSph(await loadSph(db, normalized.sphNumbers)));
+
+    let orderedItemIds: string[] | undefined;
+    if (body.action === "setBendera") {
+      const orders = await db
+        .collection<PurchaseLetter>(LETTER_COLLECTION)
+        .find({ procurementId: id, type: "PO", status: "AKTIF" })
+        .toArray();
+      orderedItemIds = orders.flatMap((o) => o.items.map((i) => i.itemId));
+    }
 
     let sphReleased = false;
     let prNumber: string | undefined;
@@ -141,6 +151,7 @@ export async function PATCH(req: Request, { params }: Context) {
       prNumber,
       sphItems,
       addSph,
+      orderedItemIds,
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 

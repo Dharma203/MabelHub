@@ -29,9 +29,11 @@ async function getDb() {
 async function ensureIndexes(db: Db) {
   const col = db.collection(LETTER_COLLECTION);
   await col.createIndex({ number: 1 }, { unique: true });
+  // Indeks lama hanya mengizinkan satu RFQ per vendor; sekarang satu per vendor per bendera.
+  await col.dropIndex("rfq_vendor_active").catch(() => {});
   await col.createIndex(
-    { prNumber: 1, "vendor.name": 1 },
-    { name: "rfq_vendor_active", unique: true, partialFilterExpression: { type: "RFQ", status: "AKTIF" } },
+    { prNumber: 1, "vendor.name": 1, company: 1 },
+    { name: "rfq_vendor_company_active", unique: true, partialFilterExpression: { type: "RFQ", status: "AKTIF" } },
   );
   await col.createIndex(
     { prNumber: 1, "items.itemId": 1 },
@@ -49,9 +51,15 @@ async function approvedPrs(db: Db): Promise<ApprovedPr[]> {
   });
   const quotations = await db
     .collection<{ number: string; perusahaan: string }>(QUOTATION_COLLECTION)
-    .find({ number: { $in: found.flatMap((f) => f.doc.sphNumbers.slice(0, 1)) } })
+    .find({ number: { $in: found.flatMap((f) => f.doc.sphNumbers) } })
     .toArray();
   const companyBySph = new Map(quotations.map((q) => [q.number, q.perusahaan]));
+
+  // Barang lama belum menyimpan bendera: ikut SPH asalnya.
+  const benderaOf = (doc: Procurement, itemId: string) => {
+    const item = doc.items.find((d) => d.itemId === itemId);
+    return item?.bendera || companyKeyFor(companyBySph.get(item?.sphNumber ?? doc.sphNumbers[0] ?? "") ?? "");
+  };
 
   return found.map(({ doc, pr, id }) => ({
     prNumber: pr.prNumber,
@@ -68,6 +76,7 @@ async function approvedPrs(db: Db): Promise<ApprovedPr[]> {
       qty: i.qty,
       satuan: i.satuan,
       estimasiHpp: i.estimasiHpp,
+      company: benderaOf(doc, i.itemId),
     })),
   }));
 }

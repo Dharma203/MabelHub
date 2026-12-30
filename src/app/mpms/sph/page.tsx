@@ -113,7 +113,7 @@ function Inbox({ sph }: { sph: SphRow[] }) {
                 ))}
               </fieldset>
             </div>
-            <p className="section-note">Yang bisa digabung: SPH Released dari perusahaan, instansi, dan sales yang sama.</p>
+            <p className="section-note">Yang bisa digabung: SPH Released dari instansi dan sales yang sama.</p>
             <div className="form-actions">
               <button type="button" className="secondary-button" disabled={!!busy} onClick={() => setCreating(null)}>Batal</button>
               <button type="submit" className="primary-button" disabled={!!busy || !nama.trim() || !picked.length}>{busy ? "Memproses…" : "Buat proyek"}</button>

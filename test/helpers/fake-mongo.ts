@@ -210,6 +210,7 @@ export function createFakeDb(seed: Record<string, any[]> = {}) {
         return { insertedCount: list.length };
       },
       createIndex: async () => undefined,
+      dropIndex: async () => undefined,
     };
   };
 

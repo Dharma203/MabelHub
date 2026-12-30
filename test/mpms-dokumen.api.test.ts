@@ -97,14 +97,14 @@ describe("dokumen kontrak MPMS", () => {
     expect(remove).toHaveBeenLastCalledWith(file.key);
   });
 
-  it("hanya menerima satu dokumen per jenis, kecuali Lainnya", async () => {
+  it("hanya menerima satu dokumen per jenis, kecuali Kontrak dan Lainnya", async () => {
     await save({ jenis: "Invoice", file: pdf() });
     await save({ jenis: "BAST", file: pdf() });
     expect((await save({ jenis: "Invoice", file: pdf() })).status).toBe(409);
     expect((await save({ docId: saved()[1].docId, jenis: "Invoice" })).status).toBe(409);
-    for (let i = 0; i < 2; i++) expect((await save({ jenis: "Lainnya", file: pdf() })).status).toBe(200);
-    expect(saved()).toHaveLength(4);
-    expect(put).toHaveBeenCalledTimes(4);
+    for (const jenis of ["Lainnya", "Lainnya", "Kontrak", "Kontrak"]) expect((await save({ jenis, file: pdf() })).status).toBe(200);
+    expect(saved()).toHaveLength(6);
+    expect(put).toHaveBeenCalledTimes(6);
   });
 
   it("menolak role lain", async () => {

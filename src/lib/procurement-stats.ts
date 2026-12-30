@@ -5,7 +5,7 @@ type Person = { userId: string; name: string };
 
 export type StatProject = {
   status: NegotiationStatus;
-  kontrak: unknown;
+  kontraks: unknown[];
   instansi: string;
   sales?: Person;
   sphNumbers: string[];
@@ -37,7 +37,7 @@ const group = (entries: Entry[], keyOf: (e: Entry) => string) => {
 export function contractStats(projects: StatProject[], sph: StatSph[], marketing: Person[]) {
   const sphByNumber = new Map(sph.map((s) => [s.number, s]));
   const entries: Entry[] = projects
-    .filter((p) => p.status !== "BATAL" && (p.status === "DEAL" || p.kontrak))
+    .filter((p) => p.status !== "BATAL" && (p.status === "DEAL" || p.kontraks.length > 0))
     .map((p) => {
       const source = sphByNumber.get(p.sphNumbers[0] ?? "");
       return {

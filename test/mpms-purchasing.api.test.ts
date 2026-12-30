@@ -86,3 +86,24 @@ it("membuat RFQ per vendor lalu PO, tanpa barang ganda, dan membatalkan beruruta
   expect((await call(PATCH, { id: id("PO") })).status).toBe(200);
   expect((await call(PATCH, { id: id("RFQ") })).status).toBe(200);
 });
+
+it("memisahkan RFQ dan PO per bendera barang", async () => {
+  await fake.db().collection("procurements").insertOne({
+    code: "PGD-2",
+    status: "DEAL",
+    sphNumber: null,
+    updatedAt: new Date(),
+    items: [{ itemId: "m", bendera: "mabel" }, { itemId: "r", bendera: "ardit" }],
+    prs: [{ prNumber: "PR-3", status: "DISETUJUI", items: [{ itemId: "m", nama: "Meja", qty: 1 }, { itemId: "r", nama: "Rak", qty: 1 }] }],
+  });
+  const numbers = async (body: unknown) => (await (await call(POST, body)).json()).data.numbers as string[];
+  expect(await numbers({ ...rfq, prNumber: "PR-3", vendors: [{ name: "PT Tiga" }] })).toEqual([
+    expect.stringContaining("RFQ-MBL"),
+    expect.stringContaining("RFQ-ARD"),
+  ]);
+  const items = [{ itemId: "m", harga: 10 }, { itemId: "r", harga: 20 }];
+  expect(await numbers({ ...po, prNumber: "PR-3", vendorName: "PT Tiga", items })).toEqual([
+    expect.stringContaining("PO-MBL"),
+    expect.stringContaining("PO-ARD"),
+  ]);
+});

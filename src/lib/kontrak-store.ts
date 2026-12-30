@@ -1,7 +1,7 @@
 import type { Db, Filter } from "mongodb";
 
 import { sphNumbersOf, sphOwner, type KontrakRow } from "@/lib/kontrak";
-import { PROCUREMENT_COLLECTION, type Procurement } from "@/lib/procurement";
+import { PROCUREMENT_COLLECTION, normalizeProcurement, type Procurement } from "@/lib/procurement";
 import { QUOTATION_COMPANIES } from "@/lib/quotation";
 import { QUOTATION_COLLECTION, type QuotationDoc } from "@/lib/quotation-store";
 import { ledBy } from "@/lib/team-leader";
@@ -55,7 +55,7 @@ export async function listKontrak(db: Db, session: Session, filter: Filter<Procu
       requestor: [...new Set(owners(doc).map((o) => o.name).filter(Boolean))].join(", "),
       instansi: doc.instansi,
       status: doc.status,
-      kontrak: doc.kontrak ?? null,
+      kontraks: normalizeProcurement(doc).kontraks.map(({ nomor, tanggal }) => ({ nomor, tanggal })),
       sph: sphNumbersOf(doc).map((number) => {
         const q = quotationOf.get(number);
         const key = q?.perusahaan.replace(/^sales:/, "");

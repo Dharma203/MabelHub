@@ -1,5 +1,6 @@
 "use client";
 
+import { BadgePercent, Pencil, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 
@@ -7,6 +8,7 @@ import { AsyncState, ErrorBox } from "@/components/ui/async-state";
 import { DataTable } from "@/components/ui/data-table";
 import { Modal } from "@/components/ui/modal";
 import { Panel } from "@/components/ui/panel";
+import { IconAction } from "@/components/ui/icon-action";
 import { StatGrid } from "@/components/ui/stat-grid";
 import { Tabs } from "@/components/ui/tabs";
 import { ToneBadge } from "@/components/ui/tone-badge";
@@ -22,6 +24,7 @@ import {
   isLowMargin,
   sellingPrice,
 } from "@/lib/procurement";
+import { QUOTATION_COMPANIES } from "@/lib/quotation";
 
 import { ActivityTable } from "../activity-table";
 import { PriceCell } from "../price-cell";
@@ -46,7 +49,7 @@ type Tab = (typeof TABS)[keyof typeof TABS];
 type Field = {
   name: string;
   label: string;
-  type?: "text" | "number" | "date" | "datetime-local" | "textarea" | "select";
+  type?: "text" | "number" | "date" | "datetime-local" | "textarea" | "select" | "checks";
   value?: string;
   required?: boolean;
   options?: { value: string; label: string }[];
@@ -86,7 +89,24 @@ function FormModal({ form, busy, error, onClose, onSubmit }: {
             return (
               <div className="field wide" key={f.name}>
                 <label htmlFor={props.id}>{f.label}</label>
-                {f.type === "textarea" ? (
+                {f.type === "checks" ? (
+                  // Nilai disimpan sebagai teks, satu pilihan per baris.
+                  <div id={props.id} className="check-list" role="group" aria-label={f.label}>
+                    {f.options?.map((o) => {
+                      const picked = (values[f.name] ?? "").split("\n").filter(Boolean);
+                      return (
+                        <label key={o.value}>
+                          <input
+                            type="checkbox"
+                            checked={picked.includes(o.value)}
+                            onChange={(e) => setValues((v) => ({ ...v, [f.name]: (e.target.checked ? [...picked, o.value] : picked.filter((p) => p !== o.value)).join("\n") }))}
+                          />
+                          <span className="mono">{o.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                ) : f.type === "textarea" ? (
                   <textarea {...props} />
                 ) : f.type === "select" ? (
                   <select {...props}>
@@ -161,7 +181,18 @@ function ReferensiTab({ doc, busy, act, open }: TabProps) {
         )}
         head={["Barang", "Spesifikasi", "Timestamp Klik", "Supplier & harga beli", "Validasi", "Aksi"]}
         row={(item) => [
-          itemCell(item),
+          <div key="n">
+            {itemCell(item)}
+            <span className="cell-note">
+              Bendera: {QUOTATION_COMPANIES.find((c) => c.key === item.bendera)?.name ?? "-"}{" "}
+              <button type="button" className="text-button" disabled={locked} aria-label={`Ubah bendera ${item.nama}`} onClick={() => open({ title: "Ubah bendera", subtitle: item.nama, body: { action: "setBendera", itemId: item.itemId }, fields: [
+                { name: "bendera", label: "Bendera (kop RFQ dan PO)", type: "select", value: item.bendera, options: QUOTATION_COMPANIES.map((c) => ({ value: c.key, label: c.name })), required: true },
+                { name: "alasan", label: "Alasan perubahan", type: "textarea", required: true },
+              ] })}>
+                Ubah
+              </button>
+            </span>
+          </div>,
           <span key="s" className="cell-note spec-preview">{item.spesifikasi || "-"}</span>,
           <div key="k" className="klik-cell">
             <ToneBadge tone={item.waktuKlik ? "completed" : "pending"}>{item.waktuKlik ? "Sudah checkout" : "Belum checkout"}</ToneBadge>
@@ -277,9 +308,11 @@ function DealTab({ doc, busy, act, open }: TabProps) {
               />,
               dealCell(item, locked, act),
               <span key="a" className="row-actions">
-                <Button
+                <IconAction
+                  label={`Ajukan harga khusus ${item.nama}`}
+                  icon={BadgePercent}
                   disabled={locked || pending}
-                  title={pending ? "Masih menunggu Leader" : undefined}
+                  title={pending ? "Masih menunggu Leader" : "Ajukan harga khusus"}
                   onClick={() =>
                     open({
                       title: "Ajukan Harga Khusus",
@@ -291,9 +324,7 @@ function DealTab({ doc, busy, act, open }: TabProps) {
                       ],
                     })
                   }
-                >
-                  Ajukan harga khusus
-                </Button>
+                />
               </span>,
             ];
           }}
@@ -316,9 +347,9 @@ function DealTab({ doc, busy, act, open }: TabProps) {
               </span>
             </span>,
             r.status === "PENDING" ? (
-              <Button key="a" disabled={busy || doc.status === "BATAL"} onClick={() => void act({ action: "cancelRequest", requestId: r.requestId })}>
-                Tarik pengajuan
-              </Button>
+              <span key="a" className="row-actions">
+                <IconAction label="Tarik pengajuan" icon={Undo2} disabled={busy || doc.status === "BATAL"} onClick={() => void act({ action: "cancelRequest", requestId: r.requestId })} />
+              </span>
             ) : (
               "-"
             ),
@@ -393,10 +424,22 @@ function KontrakTab({ doc, busy, act, open }: TabProps) {
   const locked = busy || doc.status === "BATAL";
   const { belumLengkap } = doc.costing;
   const dealReady = doc.items.length > 0 && belumLengkap === 0;
+  const editKontrak = (k?: ProjectDetail["kontraks"][number]) =>
+    open({
+      title: k ? "Ubah kontrak" : "Tambah kontrak",
+      body: { action: "saveKontrak", kontrakId: k?.kontrakId },
+      fields: [
+        { name: "nomor", label: "Nomor kontrak", value: k?.nomor, required: true },
+        { name: "tanggal", label: "Tanggal kontrak", type: "date", value: k?.tanggal },
+        ...(doc.sphNumbers.length
+          ? [{ name: "sphNumbers", label: "SPH dalam kontrak ini", type: "checks" as const, value: (k?.sphNumbers ?? (doc.sphNumbers.length === 1 ? doc.sphNumbers : [])).join("\n"), options: doc.sphNumbers.map((n) => ({ value: n, label: n })), required: true }]
+          : []),
+      ],
+    });
   return (
     <Panel
       kicker="Komersial"
-      title={doc.kontrak ? `Kontrak ${doc.kontrak.nomor}` : "Harga Kontrak"}
+      title="Kontrak"
       actions={
         <span className="row-actions">
           {doc.status !== "DEAL" && doc.status !== "BATAL" && (
@@ -411,33 +454,32 @@ function KontrakTab({ doc, busy, act, open }: TabProps) {
               Tandai Deal
             </Button>
           )}
-          <button
-            type="button"
-            className="primary-button"
-            disabled={locked}
-            onClick={() =>
-              open({
-                title: "Data Kontrak",
-                body: { action: "setKontrak" },
-                fields: [
-                  { name: "nomor", label: "Nomor kontrak", value: doc.kontrak?.nomor, required: true },
-                  { name: "tanggal", label: "Tanggal kontrak", type: "date", value: doc.kontrak?.tanggal },
-                ],
-              })
-            }
-          >
-            {doc.kontrak ? "Ubah kontrak" : "Isi kontrak"}
+          <button type="button" className="primary-button" disabled={locked} onClick={() => editKontrak()}>
+            Tambah kontrak
           </button>
         </span>
       }
     >
-      <p className="section-note">
-        {doc.status === "BATAL"
-          ? "Proyek berstatus Batal. Ubah status ke Negosiasi di tab Deal & Negosiasi untuk mengisi kontrak."
-          : doc.kontrak?.tanggal
-            ? `Tanggal kontrak ${fmtDate(doc.kontrak.tanggal)}.`
-            : "Isi harga kontrak per barang; setiap perubahan tercatat di riwayat."}
-      </p>
+      {doc.status === "BATAL" && (
+        <p className="section-note">Proyek berstatus Batal. Ubah status ke Negosiasi di tab Deal & Negosiasi untuk mengisi kontrak.</p>
+      )}
+      <DataTable
+        rows={doc.kontraks}
+        rowKey={(k) => k.kontrakId}
+        noPager
+        empty="Belum ada kontrak."
+        head={["Nomor kontrak", "Tanggal", "SPH", "Aksi"]}
+        row={(k) => [
+          <strong key="n">{k.nomor}</strong>,
+          k.tanggal ? fmtDate(k.tanggal) : "-",
+          <span key="s">{k.sphNumbers.map((n) => <span key={n} className="cell-note mono">{n}</span>)}</span>,
+          <span key="a" className="row-actions">
+            <IconAction label={`Ubah kontrak ${k.nomor}`} icon={Pencil} disabled={locked} onClick={() => editKontrak(k)} />
+            <IconAction label={`Hapus kontrak ${k.nomor}`} icon={Trash2} disabled={locked} onClick={() => window.confirm(`Hapus kontrak ${k.nomor}?`) && void act({ action: "deleteKontrak", kontrakId: k.kontrakId })} />
+          </span>,
+        ]}
+      />
+      <p className="section-note">Isi harga kontrak per barang; setiap perubahan tercatat di riwayat.</p>
       <DataTable
         rows={doc.items}
         rowKey={(i) => i.itemId}

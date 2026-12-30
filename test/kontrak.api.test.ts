@@ -48,7 +48,7 @@ it("sales hanya melihat miliknya, leader melihat timnya", async () => {
   expect(await codes()).toEqual(["K-A"]);
   as("s2");
   expect(await codes()).toEqual(["K-B"]);
-  expect((await (await GET(new Request("http://x"))).json()).data[0].kontrak).toEqual({ nomor: "N-1", tanggal: "2026-12-17" });
+  expect((await (await GET(new Request("http://x"))).json()).data[0].kontraks).toEqual([{ nomor: "N-1", tanggal: "2026-12-17" }]);
   as("admin");
   expect(await codes()).toEqual([]);
   as("lead", "LEADER_SALES");

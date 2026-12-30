@@ -19,9 +19,9 @@ export type LoadedSph = { quotation: SphDoc; source: SphRequest | null };
 
 export const instansiOf = (source: SphRequest | null | undefined) => source?.klpd || source?.pemohon || "";
 
-/** SPH boleh digabung dalam satu proyek hanya bila perusahaan penerbit, instansi, dan sales-nya sama. */
-export const sphGroupKey = (perusahaan: string, source: SphRequest | null | undefined) =>
-  [companyKeyFor(perusahaan), instansiOf(source).trim().toLowerCase().replace(/\s+/g, " "), source?.assignedTo?.userId ?? ""].join("|");
+/** SPH boleh digabung dalam satu proyek hanya bila instansi dan sales-nya sama; bendera boleh beda. */
+export const sphGroupKey = (source: SphRequest | null | undefined) =>
+  [instansiOf(source).trim().toLowerCase().replace(/\s+/g, " "), source?.assignedTo?.userId ?? ""].join("|");
 
 /** Proyek yang memakai salah satu SPH. `sphNumber` adalah bentuk dokumen lama (satu SPH). */
 export const projectsUsing = (numbers: string[]) => ({
@@ -48,7 +48,11 @@ export const allReleased = (numbers: string[], loaded: LoadedSph[]) =>
 
 export const itemsOfSph = (loaded: LoadedSph[]): ItemInput[] =>
   loaded.flatMap(({ quotation, source }) =>
-    sphItemInputs(quotation.perusahaan, source).map((item) => ({ ...item, sphNumber: quotation.number })),
+    sphItemInputs(quotation.perusahaan, source).map((item) => ({
+      ...item,
+      sphNumber: quotation.number,
+      bendera: companyKeyFor(quotation.perusahaan),
+    })),
   );
 
 /** Proyek MPMS per request. Hanya kode, nama, dan status: daftar ini dibaca sales. */
