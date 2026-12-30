@@ -55,6 +55,7 @@ export async function listKontrak(db: Db, session: Session, filter: Filter<Procu
       requestor: [...new Set(owners(doc).map((o) => o.name).filter(Boolean))].join(", "),
       instansi: doc.instansi,
       status: doc.status,
+      kontrak: doc.kontrak ?? null,
       sph: sphNumbersOf(doc).map((number) => {
         const q = quotationOf.get(number);
         const key = q?.perusahaan.replace(/^sales:/, "");

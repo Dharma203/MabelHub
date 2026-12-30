@@ -42,11 +42,14 @@ export type SphRow = {
   instansi: string;
   /** SPH dengan nilai sama boleh digabung dalam satu proyek. */
   group: string;
+  /** Kunci perusahaan penerbit (bendera). */
+  company: string;
+  sales: { userId: string; name: string };
   released: boolean;
   procurementId: string | null;
 };
 export type Activity = Json<PriceHistory> & { procurementId: string; code: string };
-export type Workspace = { data: Project[]; sph: SphRow[]; history: Activity[]; config: Config };
+export type Workspace = { data: Project[]; sph: SphRow[]; history: Activity[]; config: Config; marketing: { userId: string; name: string }[] };
 
 export const NEGOTIATION_TONES: Record<NegotiationStatus, BadgeTone> = {
   BELUM: "todo",

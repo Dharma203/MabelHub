@@ -57,7 +57,7 @@ export default function KontrakPage() {
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return rows;
-    return rows.filter((r) => [r.code, r.judul, r.requestor, r.instansi].some((v) => String(v ?? "").toLowerCase().includes(needle)));
+    return rows.filter((r) => [r.code, r.kontrak?.nomor, r.judul, r.requestor, r.instansi].some((v) => String(v ?? "").toLowerCase().includes(needle)));
   }, [rows, q]);
 
   const open = rows.find((r) => r._id === modal?.id);
@@ -100,12 +100,12 @@ export default function KontrakPage() {
   return (
     <Panel kicker="Proyek" title="Kontrak">
       <AsyncState loading={loading} error={error} onRetry={() => void load()}>
-        <SearchBox value={q} onChange={setQ} placeholder={showRequestor ? "Cari no kontrak, proyek, requestor, pemohon" : "Cari no kontrak, proyek, pemohon"} />
+        <SearchBox value={q} onChange={setQ} placeholder={showRequestor ? "Cari kode proyek, no kontrak, proyek, requestor, pemohon" : "Cari kode proyek, no kontrak, proyek, pemohon"} />
         <DataTable
           rows={shown}
           rowKey={(r) => r._id}
           empty={q ? "Tidak ada kontrak yang cocok." : "Belum ada kontrak."}
-          head={["No Kontrak", "Proyek", ...(showRequestor ? ["Requestor"] : []), "Pemohon", "Status", "SPH", "Dokumentasi Proyek"]}
+          head={["Kode Proyek", "Proyek", ...(showRequestor ? ["Requestor"] : []), "Pemohon", "Status", "SPH", "Kontrak", "Dokumentasi Proyek"]}
           row={(r) => [
             <span key="code" className="mono">{r.code}</span>,
             r.judul || "-",
@@ -114,11 +114,12 @@ export default function KontrakPage() {
             <ToneBadge key="st" tone={TONE[r.status as NegotiationStatus] ?? "normal"}>
               {NEGOTIATION_LABELS[r.status as NegotiationStatus] ?? r.status}
             </ToneBadge>,
-            <div key="sph" className="row-actions row-sph">
+            <div key="sph" className="row-actions row-sph-kontrak">
               <button type="button" className="icon-button act-flow" aria-label={`Lihat SPH ${r.code}`} title="Lihat daftar SPH" onClick={() => setModal({ kind: "sph", id: r._id })}>
                 <BsEye aria-hidden />
               </button>
             </div>,
+            r.kontrak ? <span key="ktr" className="mono">{r.kontrak.nomor}</span> : "-",
             <div key="doc" className="row-actions">
               <button
                 type="button"
