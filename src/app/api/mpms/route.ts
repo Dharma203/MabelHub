@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import type { Db } from "mongodb";
+import { ObjectId, type Db } from "mongodb";
 
 import { assertRole } from "@/lib/auth-server";
 import clientPromise, { getDbName } from "@/lib/mongodb";
@@ -9,28 +9,34 @@ import {
   PROCUREMENT_COLLECTION,
   PROCUREMENT_ROLES,
   computeCosting,
-  formatProcurementCode,
+  formatProjectCode,
+  MAX_ITEMS,
   isSphReleased,
   newItem,
   normalizeProcurement,
   parseMinMargin,
   type Procurement,
-  sphItemInputs,
   type SphDoc,
-  type SphSourceItems,
 } from "@/lib/procurement";
+import {
+  allReleased,
+  instansiOf,
+  itemsOfSph,
+  loadSph,
+  projectsUsing,
+  sphGroupKey,
+  type SphRequest,
+} from "@/lib/procurement-sph";
 import { QUOTATION_COLLECTION } from "@/lib/quotation-store";
 import { isDuplicateKeyError } from "@/lib/supplier";
-
-type SphSource = SphSourceItems & { requestId: string; klpd?: string; pemohon?: string };
 
 async function ensureIndexes(db: Db) {
   const col = db.collection(PROCUREMENT_COLLECTION);
   await col.createIndex({ code: 1 }, { unique: true });
   // Satu SPH hanya boleh punya satu pengadaan.
   await col.createIndex(
-    { sphNumber: 1 },
-    { unique: true, partialFilterExpression: { sphNumber: { $type: "string" } } },
+    { sphNumbers: 1 },
+    { unique: true, partialFilterExpression: { sphNumbers: { $type: "string" } } },
   );
 }
 
@@ -48,14 +54,14 @@ export async function GET(req: Request) {
 
     const quotations = await db.collection<SphDoc>(QUOTATION_COLLECTION).find({}).sort({ issuedAt: -1 }).toArray();
     const sources = await db
-      .collection<SphSource>("eproc_requests")
+      .collection<SphRequest>("eproc_requests")
       .find(
         { requestId: { $in: quotations.map((s) => s.requestId) } },
-        { projection: { _id: 0, requestId: 1, klpd: 1, pemohon: 1 } },
+        { projection: { _id: 0, requestId: 1, klpd: 1, pemohon: 1, assignedTo: 1 } },
       )
       .toArray();
     const sourceById = new Map(sources.map((s) => [s.requestId, s]));
-    const procurementBySph = new Map(docs.map((d) => [d.sphNumber, String(d._id)]));
+    const procurementBySph = new Map(docs.flatMap((d) => d.sphNumbers.map((n) => [n, String(d._id)] as const)));
 
     const sph = quotations.map((s) => {
       const source = sourceById.get(s.requestId);
@@ -63,7 +69,8 @@ export async function GET(req: Request) {
         number: s.number,
         issuedAt: s.issuedAt,
         released: isSphReleased(s),
-        instansi: source?.klpd || source?.pemohon || "-",
+        instansi: instansiOf(source) || "-",
+        group: sphGroupKey(s.perusahaan, source),
         procurementId: procurementBySph.get(s.number) ?? null,
       };
     });
@@ -88,14 +95,18 @@ export async function GET(req: Request) {
   }
 }
 
-/** Body `{ sphNumber }`: proyek procurement hanya berasal dari SPH Released. */
+/** Body `{ sphNumbers, nama }`: proyek procurement hanya berasal dari SPH Released. */
 export async function POST(req: Request) {
   const gate = assertRole(req, PROCUREMENT_ROLES);
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
 
   const body = await req.json().catch(() => ({}));
-  const sphNumber = typeof body?.sphNumber === "string" ? body.sphNumber.trim() : "";
-  if (!sphNumber) return NextResponse.json({ error: "Nomor SPH wajib diisi" }, { status: 400 });
+  const sphNumbers: string[] = Array.isArray(body?.sphNumbers)
+    ? [...new Set<string>(body.sphNumbers.filter((n: unknown): n is string => typeof n === "string").map((n: string) => n.trim()).filter(Boolean))]
+    : [];
+  if (!sphNumbers.length) return NextResponse.json({ error: "Nomor SPH wajib diisi" }, { status: 400 });
+  const nama = typeof body?.nama === "string" ? body.nama.trim().slice(0, 200) : "";
+  if (!nama) return NextResponse.json({ error: "Nama proyek wajib diisi" }, { status: 400 });
 
   try {
     const client = await clientPromise;
@@ -103,33 +114,43 @@ export async function POST(req: Request) {
     const col = db.collection<Procurement>(PROCUREMENT_COLLECTION);
     await ensureIndexes(db);
 
-    if (await col.findOne({ sphNumber })) {
+    if (await col.findOne(projectsUsing(sphNumbers))) {
       return NextResponse.json({ error: "SPH ini sudah diproses" }, { status: 409 });
     }
-    const quotation = await db.collection<SphDoc>(QUOTATION_COLLECTION).findOne({ number: sphNumber });
-    const source = quotation
-      ? await db.collection<SphSource>("eproc_requests").findOne({ requestId: quotation.requestId })
-      : null;
-    if (!quotation || !source) {
+    const loaded = await loadSph(db, sphNumbers);
+    if (loaded.length !== sphNumbers.length || loaded.some((s) => !s.source)) {
       return NextResponse.json({ error: "SPH tidak ditemukan" }, { status: 404 });
     }
-    if (!isSphReleased(quotation)) {
+    if (!allReleased(sphNumbers, loaded)) {
       return NextResponse.json({ error: "SPH belum disetujui Leader" }, { status: 409 });
     }
-    const inputs = sphItemInputs(quotation.perusahaan, source);
-    const instansi = source.klpd || source.pemohon || "";
-
+    if (new Set(loaded.map((s) => sphGroupKey(s.quotation.perusahaan, s.source))).size > 1) {
+      return NextResponse.json({ error: "Gabungan SPH harus dari perusahaan, instansi, dan sales yang sama" }, { status: 409 });
+    }
+    const inputs = itemsOfSph(loaded);
+    if (inputs.length > MAX_ITEMS) {
+      return NextResponse.json({ error: `Maksimal ${MAX_ITEMS} barang per proyek` }, { status: 409 });
+    }
+    const source = loaded[0].source!;
+    const instansi = instansiOf(source);
     const counter = await db
       .collection<{ _id: string; seq: number }>("counters")
-      .findOneAndUpdate({ _id: "procurement" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
+      .findOneAndUpdate({ _id: "mpms_project" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
     if (!counter) throw new Error("Counter pengadaan tidak tersedia");
+
+    const userId = source.assignedTo?.userId ?? "";
+    const salesName = source.assignedTo?.fullName ?? "";
+    const user = ObjectId.isValid(userId)
+      ? await db.collection("users").findOne({ _id: new ObjectId(userId) }, { projection: { salesCode: 1 } })
+      : null;
 
     const now = new Date();
     const doc: Procurement = {
-      code: formatProcurementCode(counter.seq, now),
-      judul: `SPH ${instansi || source.requestId}`,
+      code: formatProjectCode({ seq: counter.seq, instansi, date: now, sales: { fullName: salesName, salesCode: user?.salesCode } }),
+      judul: nama,
+      sales: { userId, name: salesName },
       instansi,
-      sphNumber,
+      sphNumbers,
       status: "BELUM",
       biayaLain: 0,
       items: inputs.map((input) => newItem(randomUUID(), input)),
@@ -137,6 +158,7 @@ export async function POST(req: Request) {
       history: [],
       kontrak: null,
       prs: [],
+      dokumen: [],
       version: 1,
       createdAt: now,
       updatedAt: now,

@@ -126,6 +126,8 @@ export type QuotationLine = {
   status?: string;
   tkdn?: string;
   link?: string;
+  /** Link InaProc barang untuk penelusuran internal, tayang atau tidak; tidak dicetak di surat. */
+  refLink?: string;
   listPrice?: number;
 };
 
@@ -178,7 +180,8 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
 
     // Barang yang sudah tayang di Inaproc menampilkan link dan harga tayangnya di surat.
     const tayang = String(item.tayangInaprocAdmin ?? "").trim().toLowerCase() === "ya";
-    const link = tayang ? String(item.linkInaprocAdmin || item.linkInaproc || "").trim() : "";
+    const refLink = String(item.linkInaprocAdmin || item.linkInaproc || "").trim();
+    const link = tayang ? refLink : "";
     const listPrice = tayang ? Number(item.hargaTayangAdmin) || Number(item.hargaTayang) || 0 : 0;
     group.lines.push({
       name,
@@ -188,6 +191,7 @@ export function groupQuotationItems(items: readonly QuotationItem[]): QuotationG
       subtotal: total,
       ...(item.fotoId || item.namaProduk ? { photoKey: photoKeyOf(item) } : {}),
       ...(link ? { link } : {}),
+      ...(refLink ? { refLink } : {}),
       ...(listPrice > 0 ? { listPrice } : {}),
       ...item.extra,
     });

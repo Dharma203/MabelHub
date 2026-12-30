@@ -49,7 +49,7 @@ async function approvedPrs(db: Db): Promise<ApprovedPr[]> {
   });
   const quotations = await db
     .collection<{ number: string; perusahaan: string }>(QUOTATION_COLLECTION)
-    .find({ number: { $in: found.map((f) => f.doc.sphNumber).filter((n): n is string => !!n) } })
+    .find({ number: { $in: found.flatMap((f) => f.doc.sphNumbers.slice(0, 1)) } })
     .toArray();
   const companyBySph = new Map(quotations.map((q) => [q.number, q.perusahaan]));
 
@@ -58,7 +58,7 @@ async function approvedPrs(db: Db): Promise<ApprovedPr[]> {
     procurementId: id,
     code: doc.code,
     instansi: doc.instansi,
-    company: companyKeyFor(companyBySph.get(doc.sphNumber ?? "") ?? ""),
+    company: companyKeyFor(companyBySph.get(doc.sphNumbers[0] ?? "") ?? ""),
     tanggalKebutuhan: pr.tanggalKebutuhan ?? "",
     lokasiKirim: pr.lokasiKirim ?? "",
     items: pr.items.map((i) => ({

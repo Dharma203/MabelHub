@@ -14,3 +14,13 @@ export function detectImageType(bytes: Uint8Array): ImageType | null {
   }
   return null;
 }
+
+export type ScanType = { contentType: string; extension: "pdf" | "png" | "webp" | "jpg" };
+
+/** File scan dokumen: PDF atau gambar, juga dikenali dari byte awalnya. */
+export function detectScanType(bytes: Uint8Array): ScanType | null {
+  const head = String.fromCharCode(...bytes.subarray(0, 5));
+  if (head === "%PDF-") return { contentType: "application/pdf", extension: "pdf" };
+  if (bytes.length > 8 && bytes[0] === 0x89 && head.slice(1, 4) === "PNG") return { contentType: "image/png", extension: "png" };
+  return detectImageType(bytes);
+}

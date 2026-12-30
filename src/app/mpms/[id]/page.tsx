@@ -28,6 +28,7 @@ import { PriceCell } from "../price-cell";
 import { useSession } from "@/components/session/SessionProvider";
 import { PR_TONES, REQUEST_TONES, api, canOpen, percent, send, type Config, type ProjectDetail, type Source } from "../shared";
 import { StatusBadge } from "../ui";
+import { DokumenTab } from "./dokumen-tab";
 
 type Item = ProjectDetail["items"][number];
 
@@ -37,6 +38,7 @@ const TABS = {
   costing: "Costing & Margin",
   kontrak: "Kontrak",
   pr: "PR",
+  dokumen: "Dokumen Kontrak",
   riwayat: "Riwayat",
 } as const;
 type Tab = (typeof TABS)[keyof typeof TABS];
@@ -44,7 +46,7 @@ type Tab = (typeof TABS)[keyof typeof TABS];
 type Field = {
   name: string;
   label: string;
-  type?: "text" | "number" | "date" | "textarea" | "select";
+  type?: "text" | "number" | "date" | "datetime-local" | "textarea" | "select";
   value?: string;
   required?: boolean;
   options?: { value: string; label: string }[];
@@ -115,6 +117,7 @@ const itemCell = (item: Item) => (
   <span key="n">
     <strong>{item.nama}</strong>
     <span className="cell-note">{item.qty.toLocaleString("id-ID")} {item.satuan}</span>
+    {item.sphNumber && <span className="cell-note mono">{item.sphNumber}</span>}
   </span>
 );
 
@@ -156,10 +159,22 @@ function ReferensiTab({ doc, busy, act, open }: TabProps) {
             <div><dt>Total SPH</dt><dd>{formatRupiah(item.hargaJual === null ? null : item.hargaJual * item.qty)}</dd></div>
           </dl>
         )}
-        head={["Barang", "Spesifikasi", "Supplier & harga beli", "Validasi", "Aksi"]}
+        head={["Barang", "Spesifikasi", "Timestamp Klik", "Supplier & harga beli", "Validasi", "Aksi"]}
         row={(item) => [
           itemCell(item),
           <span key="s" className="cell-note spec-preview">{item.spesifikasi || "-"}</span>,
+          <div key="k" className="klik-cell">
+            <ToneBadge tone={item.waktuKlik ? "completed" : "pending"}>{item.waktuKlik ? "Sudah checkout" : "Belum checkout"}</ToneBadge>
+            {item.waktuKlik && <time dateTime={item.waktuKlik}>{fmtDate(item.waktuKlik.slice(0, 10))}, {item.waktuKlik.slice(11)} WIB</time>}
+            <div>
+              <button type="button" className="text-button" disabled={locked} aria-label={`Isi Timestamp Klik ${item.nama}`} onClick={() => open({ title: "Timestamp Klik", subtitle: item.nama, body: { action: "setKlik", itemId: item.itemId }, fields: [{ name: "waktuKlik", label: "Waktu checkout oleh user (WIB); kosongkan bila belum", type: "datetime-local", value: item.waktuKlik }] })}>
+                {item.waktuKlik ? "Ubah waktu" : "Isi waktu"}
+              </button>
+              {item.linkInaproc && (
+                <a className="text-button" href={item.linkInaproc} target="_blank" rel="noreferrer" aria-label={`Buka InaProc ${item.nama}`}>Buka InaProc</a>
+              )}
+            </div>
+          </div>,
           item.offers.length === 0 ? (
             "Belum diisi"
           ) : (
@@ -505,7 +520,7 @@ function PrTab({ doc, released, busy, act, open }: TabProps) {
       <DataTable
         rows={pr?.items ?? []}
         rowKey={(i) => i.itemId}
-        empty={doc.sphNumber ? "PR belum dibuat." : "PR hanya bisa dibuat dari SPH Released."}
+        empty={doc.sphNumbers.length ? "PR belum dibuat." : "PR hanya bisa dibuat dari SPH Released."}
         head={["Barang", "Jumlah", "Supplier referensi", "Estimasi HPP"]}
         row={(i) => [i.nama, `${i.qty.toLocaleString("id-ID")} ${i.satuan}`, i.supplierName ?? "-", formatRupiah(i.estimasiHpp)]}
       />
@@ -527,7 +542,7 @@ export default function ProjectDetailPage({
 
   const [doc, setDoc] = useState<ProjectDetail | null>(null);
   const [config, setConfig] = useState<Config>({ minMarginPct: null });
-  const [source, setSource] = useState<Source | null>(null);
+  const [sph, setSph] = useState<{ sources: Source[]; released: boolean; addable: string[] }>({ sources: [], released: false, addable: [] });
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -537,11 +552,11 @@ export default function ProjectDetailPage({
 
   useEffect(() => {
     if (!allowed) return;
-    api<{ data: ProjectDetail; config: Config; source: Source | null }>(`/api/mpms/${id}`)
+    api<{ data: ProjectDetail; config: Config; sources: Source[]; released: boolean; addable: string[] }>(`/api/mpms/${id}`)
       .then((json) => {
         setDoc(json.data);
         setConfig(json.config);
-        setSource(json.source);
+        setSph({ sources: json.sources, released: json.released, addable: json.addable });
         setLoadError("");
       })
       .catch((e: Error) => setLoadError(e.message));
@@ -554,6 +569,8 @@ export default function ProjectDetailPage({
       const json = await api<{ data: ProjectDetail }>(`/api/mpms/${id}`, send("PATCH", body));
       setDoc(json.data);
       setForm(null);
+      // Daftar SPH hanya datang dari GET.
+      if (body.action === "addSph") setNonce((n) => n + 1);
       return true;
     } catch (e) {
       setActionError((e as Error).message);
@@ -569,7 +586,7 @@ export default function ProjectDetailPage({
   };
 
   const costing = doc?.costing;
-  const props = doc ? { doc, released: source?.released === true, busy, act, open } : null;
+  const props = doc ? { doc, released: sph.released, busy, act, open } : null;
 
   return (
     <AsyncState loading={!doc && !loadError} error={doc ? "" : loadError} onRetry={() => setNonce((n) => n + 1)}>
@@ -577,14 +594,15 @@ export default function ProjectDetailPage({
         <>
           <Panel
             kicker={doc.code}
-            title={doc.instansi || doc.judul}
-            actions={<span className="row-actions"><StatusBadge status={doc.status} /><Link className="text-button" href="/mpms/sph">SPH Released</Link></span>}
+            title={doc.judul}
+            actions={<span className="row-actions"><button type="button" className="secondary-button" disabled={busy} onClick={() => open({ title: "Ubah nama proyek", body: { action: "setNama" }, fields: [{ name: "nama", label: "Nama proyek", value: doc.judul, required: true }] })}>Ubah nama</button><StatusBadge status={doc.status} /><Link className="text-button" href="/mpms/sph">SPH Released</Link></span>}
           >
             <p className="section-note">
-              SPH {doc.sphNumber ?? "-"} · diperbarui {fmtDateTime(doc.updatedAt)} oleh {doc.updated_by}
+              {doc.instansi ? `${doc.instansi} · ` : ""}{doc.sphNumbers.length} SPH · diperbarui {fmtDateTime(doc.updatedAt)} oleh {doc.updated_by}
             </p>
-            {source && (
-              <div className="panel-body">
+            {sph.sources.map((source) => (
+              <div className="panel-body" key={source.number}>
+                <strong className="mono">{source.number}</strong>
                 <dl className="kv-grid">
                   {[
                     ["Request sumber", source.requestId],
@@ -601,6 +619,13 @@ export default function ProjectDetailPage({
                     </div>
                   ))}
                 </dl>
+              </div>
+            ))}
+            {sph.addable.length > 0 && doc.status !== "DEAL" && doc.status !== "BATAL" && (
+              <div className="panel-body">
+                <button type="button" className="secondary-button" disabled={busy} onClick={() => open({ title: "Tambah SPH", subtitle: "Barang dari SPH ini ditambahkan ke proyek", body: { action: "addSph" }, fields: [{ name: "sphNumber", label: "Nomor SPH", type: "select", options: sph.addable.map((n) => ({ value: n, label: n })), required: true }] })}>
+                  Tambah SPH
+                </button>
               </div>
             )}
           </Panel>
@@ -629,6 +654,7 @@ export default function ProjectDetailPage({
           {tab === TABS.costing && <CostingTab {...props} />}
           {tab === TABS.kontrak && <KontrakTab {...props} />}
           {tab === TABS.pr && <PrTab {...props} />}
+          {tab === TABS.dokumen && <DokumenTab doc={doc} onChange={setDoc} />}
           {tab === TABS.riwayat && (
             <Panel title="Riwayat Proyek">
               <ActivityTable rows={[...doc.history].reverse().map((h) => ({ ...h, procurementId: doc._id, code: doc.code }))} />

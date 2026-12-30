@@ -66,6 +66,7 @@ const seed = (extra: Record<string, unknown> = {}) =>
       {
         requestId: "REQ-2",
         klpd: "Pemkot",
+        assignedTo: { userId: "s9", fullName: "Budi Santoso" },
         items: [
           { merek: "Kursi", qty: 3, hargaPenawaran: 200, statusBarangAdmin: "Done", perusahaanAdminItem: "Mabel Solusi Mandiri" },
         ],
@@ -94,7 +95,7 @@ describe("hak akses /api/mpms", () => {
       role = other;
       expect((await GET(new Request("http://localhost/api/mpms"))).status).toBe(403);
       expect((await GET_ONE(new Request("http://localhost"), { params: Promise.resolve({ id: ID }) })).status).toBe(403);
-      expect((await create({ sphNumber: "00002/SPH/MBL/XII/2026" })).status).toBe(403);
+      expect((await create({ sphNumbers: ["00002/SPH/MBL/XII/2026"] })).status).toBe(403);
       for (const action of ["setDealPrice", "setBiayaLain", "setKontrak", "setHargaKontrak", "createPr"]) {
         expect((await patch({ action, itemId: "i1", dealPrice: 1 })).status).toBe(403);
       }
@@ -173,17 +174,20 @@ describe("SPH Released dan PR", () => {
     const before = (await list()).sph;
     expect(before.map((s: { procurementId: string | null }) => s.procurementId)).toEqual([null, ID]);
     const sphNumber = "00002/SPH/MBL/XII/2026";
-    expect((await create({ sphNumber })).status).toBe(201);
+    expect((await create({ sphNumbers: [sphNumber], nama: "Kursi Pemkot" })).status).toBe(201);
     expect(fake.data.procurements[1]).toMatchObject({
       instansi: "Pemkot",
+      judul: "Kursi Pemkot",
+      code: expect.stringMatching(/^001-PEMK-\d{6}-BSA$/),
+      sales: { userId: "s9", name: "Budi Santoso" },
       items: [{ nama: "Kursi", qty: 3, hargaJual: 200, supplierDealPrice: null }],
     });
-    expect((await create({ sphNumber })).status).toBe(409);
+    expect((await create({ sphNumbers: [sphNumber], nama: "Kursi Pemkot" })).status).toBe(409);
   });
 
   it("tidak membuat proyek tanpa SPH Released", async () => {
     expect((await create({ judul: "Manual" })).status).toBe(400);
-    expect((await create({ sphNumber: "tidak-ada" })).status).toBe(404);
+    expect((await create({ sphNumbers: ["tidak-ada"], nama: "X" })).status).toBe(404);
   });
 
   it.each([null, "99999/SPH/MBL/XII/2026"])("PR ditolak untuk SPH non-Released (%s)", async (sphNumber) => {
@@ -239,7 +243,7 @@ describe("jejak dan alasan", () => {
 
   it("menyertakan request sumber pada detail proyek", async () => {
     const res = await GET_ONE(new Request("http://localhost"), { params: Promise.resolve({ id: ID }) });
-    expect((await res.json()).source).toMatchObject({ requestId: "REQ-1" });
+    expect((await res.json()).sources).toMatchObject([{ requestId: "REQ-1" }]);
   });
 });
 
@@ -311,7 +315,7 @@ describe("persetujuan SPH oleh Leader", () => {
 
   it("SPH bernomor tetapi belum disetujui bukan Released", async () => {
     expect((await list()).sph.map((s: { released: boolean }) => s.released)).toEqual([false, false]);
-    expect((await create({ sphNumber: NEW_SPH })).status).toBe(409);
+    expect((await create({ sphNumbers: [NEW_SPH], nama: "Proyek" })).status).toBe(409);
     expect((await patch({ action: "createPr", ...PR_INPUT })).status).toBe(409);
   });
 
@@ -322,7 +326,7 @@ describe("persetujuan SPH oleh Leader", () => {
     expect((await approve(SPH)).status).toBe(409);
     expect((await approve("tidak-ada")).status).toBe(404);
     role = "ADMIN_PROCUREMENT";
-    expect((await create({ sphNumber: NEW_SPH })).status).toBe(201);
+    expect((await create({ sphNumbers: [NEW_SPH], nama: "Proyek" })).status).toBe(201);
     expect((await patch({ action: "createPr", ...PR_INPUT })).status).toBe(200);
   });
 
@@ -365,7 +369,7 @@ describe("SPH dari Usulan Sales", () => {
   const laptop = { nama: "Laptop", spesifikasi: "i5", qty: 2, satuan: "Set", hargaJual: 8000 };
 
   it("Proses mengambil barang penawaran utama", async () => {
-    expect((await create({ sphNumber: NUMBER })).status).toBe(201);
+    expect((await create({ sphNumbers: [NUMBER], nama: "Proyek" })).status).toBe(201);
     const created = fake.data.procurements[1];
     expect(created.items).toHaveLength(1);
     expect(created.items[0]).toMatchObject(laptop);
@@ -422,5 +426,83 @@ describe("isian harga langsung", () => {
   it("harga beli referensi terkunci saat Deal", async () => {
     fake = seed({ status: "DEAL" });
     expect((await patch({ action: "setHargaBeli", itemId: "i1", hargaBeli: 900 })).status).toBe(409);
+  });
+});
+
+describe("nama proyek", () => {
+  it("bisa diubah dan tercatat di riwayat, tidak boleh kosong", async () => {
+    expect((await patch({ action: "setNama", nama: "  " })).status).toBe(400);
+    expect((await patch({ action: "setNama", nama: "Meja Sekolah" })).status).toBe(200);
+    expect(stored().judul).toBe("Meja Sekolah");
+    expect(stored().history.at(-1)).toMatchObject({ kind: "NAMA", from: "Meja kantor", to: "Meja Sekolah" });
+  });
+});
+
+describe("gabungan SPH", () => {
+  const SECOND = "00002/SPH/MBL/XII/2026";
+  const THIRD = "00003/SPH/MBL/XII/2026";
+  const request = (requestId: string, userId: string, merek: string) => ({
+    requestId,
+    klpd: "Pemkot",
+    assignedTo: { userId, fullName: "Budi Santoso" },
+    items: [{ merek, qty: 1, hargaPenawaran: 100, statusBarangAdmin: "Done", perusahaanAdminItem: "Mabel Solusi Mandiri" }],
+  });
+
+  beforeEach(() => {
+    fake.data.eproc_quotations.push({ requestId: "REQ-3", perusahaan: "mabel", number: THIRD, issuedAt: new Date("2026-12-04"), persetujuanLeader: APPROVED });
+    fake.data.eproc_requests[1] = request("REQ-2", "s1", "Kursi");
+    fake.data.eproc_requests.push(request("REQ-3", "s1", "Lemari"));
+  });
+
+  it("membuat satu proyek dari beberapa SPH dan tiap barang menyimpan asalnya", async () => {
+    expect((await create({ sphNumbers: [SECOND, THIRD], nama: "Gabungan" })).status).toBe(201);
+    expect(fake.data.procurements[1]).toMatchObject({
+      sphNumbers: [SECOND, THIRD],
+      items: [{ nama: "Kursi", sphNumber: SECOND }, { nama: "Lemari", sphNumber: THIRD }],
+    });
+    expect((await create({ sphNumbers: [THIRD], nama: "Dobel" })).status).toBe(409);
+  });
+
+  it("menolak SPH dari sales berbeda", async () => {
+    fake.data.eproc_requests[2] = request("REQ-3", "s2", "Lemari");
+    expect((await create({ sphNumbers: [SECOND, THIRD], nama: "Gabungan" })).status).toBe(409);
+    expect(fake.data.procurements).toHaveLength(1);
+  });
+
+  it("menambah SPH ke proyek lama yang masih menyimpan sphNumber", async () => {
+    fake.data.procurements[0].sphNumber = SECOND;
+    expect((await patch({ action: "addSph", sphNumber: SPH })).status).toBe(409);
+    expect((await patch({ action: "addSph", sphNumber: THIRD })).status).toBe(200);
+    expect(stored().sphNumbers).toEqual([SECOND, THIRD]);
+    expect(stored().items).toMatchObject([{ nama: "Meja", sphNumber: SECOND }, { nama: "Lemari", sphNumber: THIRD }]);
+    expect((await create({ sphNumbers: [THIRD], nama: "Dobel" })).status).toBe(409);
+  });
+});
+
+describe("link InaProc barang", () => {
+  const LINK = "https://katalog.inaproc.id/x/meja";
+
+  it("diambil dari request asal SPH untuk barang lama, dan hanya http(s)", async () => {
+    fake.data.eproc_requests[0].items = [
+      { merek: "Meja", qty: 2, hargaPenawaran: 100, statusBarangAdmin: "Done", perusahaanAdminItem: "Mabel Solusi Mandiri", linkInaproc: LINK },
+    ];
+    const read = async () => (await (await GET_ONE(new Request("http://localhost"), { params: Promise.resolve({ id: ID }) })).json()).data.items[0];
+    expect((await read()).linkInaproc).toBe(LINK);
+
+    fake.data.eproc_requests[0].items[0].linkInaproc = "javascript:alert(1)";
+    expect((await read()).linkInaproc).toBeUndefined();
+  });
+});
+
+describe("Timestamp Klik", () => {
+  it("diisi manual, bisa dikosongkan, dan menolak format salah", async () => {
+    const klik = (waktuKlik: string) => patch({ action: "setKlik", itemId: "i1", waktuKlik });
+    expect((await klik("2026-02-30T10:00")).status).toBe(400);
+    expect((await klik("kemarin")).status).toBe(400);
+    expect((await klik("2026-12-29T14:30")).status).toBe(200);
+    expect(stored().items[0].waktuKlik).toBe("2026-12-29T14:30");
+    expect((await klik("")).status).toBe(200);
+    expect(stored().items[0].waktuKlik).toBeUndefined();
+    expect(stored().history.map((h: { kind: string }) => h.kind)).toEqual(["KLIK", "KLIK"]);
   });
 });

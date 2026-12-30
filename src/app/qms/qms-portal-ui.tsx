@@ -15,6 +15,7 @@ import { ToneBadge, type BadgeTone } from "@/components/ui/tone-badge";
 import { normalizeStatus } from "@/lib/e-procurement-status";
 import { fmtDate } from "@/lib/format-date";
 import { formatRupiah } from "@/lib/format-rupiah";
+import { NEGOTIATION_LABELS, type NegotiationStatus } from "@/lib/procurement";
 import { summarizeByStatus, type StatusSummary } from "@/lib/qms-portal";
 import { proposalTotal, type SalesProposal } from "@/lib/sales-proposal";
 
@@ -24,8 +25,19 @@ import { RequestRecap } from "./request-recap";
 import { SphDownloadButton } from "./sph-download-button";
 
 
+/** Proyek MPMS yang memakai SPH suatu request. */
+type ProjectNote = { code: string; nama: string; status: NegotiationStatus };
+
+const ProjectNotes = ({ projects }: { projects?: ProjectNote[] }) =>
+  projects?.map((p) => (
+    <span key={p.code} className="cell-note">
+      Proyek {p.nama} · {p.code} · {NEGOTIATION_LABELS[p.status]}
+    </span>
+  ));
+
 export type RequestRow = {
   requestId: string;
+  projects?: ProjectNote[];
   requestor?: string;
   pemohon?: string;
   lokasi?: string;
@@ -56,7 +68,7 @@ export type RequestRow = {
   updatedAt?: string | null;
 };
 
-export type ProposalRow = { requestId: string; source: string; proposal: SalesProposal };
+export type ProposalRow = { requestId: string; source: string; proposal: SalesProposal; projects?: ProjectNote[] };
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 5;
@@ -257,11 +269,14 @@ export function RequestListPanel({
           empty={empty}
           head={["Request", "Requestor", "Pemohon", "Lokasi", "Barang", "Qty", ...(tipe === "request" ? ["Item Done"] : []), "Tanggal Masuk", ...(hideStatus ? [] : [approvalColumns ? "Status Usulan" : "Status"]), ...(approvalColumns ? ["Status Akhir"] : []), ...(approvalStatusColumn ? ["Status Approval"] : []), ...(sphDownload ? ["SPH"] : []), ...(hasActions ? ["Actions"] : [])]}
           row={(r) => [
-            hrefOf && !expandable ? (
-              <Link key="id" className="mono" href={hrefOf(r)}>{r.requestId}</Link>
-            ) : (
-              <span key="id" className="mono">{r.requestId}</span>
-            ),
+            <span key="id">
+              {hrefOf && !expandable ? (
+                <Link className="mono" href={hrefOf(r)}>{r.requestId}</Link>
+              ) : (
+                <span className="mono">{r.requestId}</span>
+              )}
+              <ProjectNotes projects={r.projects} />
+            </span>,
             <ClipText key="rq">{r.requestor}</ClipText>,
             <ClipText key="pm">{r.pemohon}</ClipText>,
             <ClipText key="lk">{r.lokasi}</ClipText>,
@@ -321,7 +336,10 @@ export function ProposalListPanel({ actions }: { actions?: React.ReactNode }) {
           empty="Belum ada SPH Mandiri."
           head={["No. Request", "No. Surat", "Pemohon", "Sales", "Produk", "Total", "Diubah", "Download"]}
           row={(r) => [
-            <Link key="id" className="mono" href={`/qms/sales/usulan/${encodeURIComponent(r.requestId)}`}>{r.requestId}</Link>,
+            <span key="id">
+              <Link className="mono" href={`/qms/sales/usulan/${encodeURIComponent(r.requestId)}`}>{r.requestId}</Link>
+              <ProjectNotes projects={r.projects} />
+            </span>,
             r.proposal.noSurat || "-",
             <ClipText key="pm">{r.proposal.pemohon}</ClipText>,
             r.proposal.sales?.fullName || "-",

@@ -20,6 +20,7 @@ import { validateBrandPhotos } from "@/lib/eproc-product-fields";
 import { photoView, resolvePhotos } from "@/lib/eproc-photos";
 import { scopeItems, withViewerClaims } from "@/lib/e-procurement-claims";
 import { EXCLUDE_SALES_PROPOSAL } from "@/lib/sales-proposal";
+import { projectsByRequest } from "@/lib/procurement-sph";
 import { nextRequestId } from "@/lib/request-id-store";
 import { notifyNewRequest } from "@/lib/eproc-email";
 import { APPROVAL_ROLES } from "@/lib/approval-edit";
@@ -262,13 +263,15 @@ export async function GET(req: Request) {
       await db.collection(QUOTATION_COLLECTION).distinct("requestId", { requestId: { $in: items.map((d) => String(d.requestId)) } }),
     );
 
+    const projects = await projectsByRequest(db, items.map((d) => String(d.requestId)));
+
     return NextResponse.json(
       {
         data: await Promise.all(
           items.map(async (doc) => {
             const viewGroups = visibleGroups(scope, doc, now);
             const scoped = withViewerClaims(await scopeItems(db, doc, viewGroups), { ...viewer, viewGroups });
-            return { ...scoped, sphGenerated: issuedIds.has(String(doc.requestId)) };
+            return { ...scoped, sphGenerated: issuedIds.has(String(doc.requestId)), projects: projects.get(String(doc.requestId)) };
           }),
         ),
         pagination: {

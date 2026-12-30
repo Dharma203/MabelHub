@@ -16,7 +16,7 @@ export default function PrPage() {
     <WorkspaceState>
       {({ data, sph }) => {
         const released = new Set(sph.filter((s) => s.released).map((s) => s.number));
-        const ready = data.filter((d) => d.sphNumber && released.has(d.sphNumber) && d.status !== "BATAL" && !activePr(d));
+        const ready = data.filter((d) => d.sphNumbers.length > 0 && d.sphNumbers.every((n) => released.has(n)) && d.status !== "BATAL" && !activePr(d));
         const prs = data
           .flatMap((p) => p.prs.map((pr) => ({ ...pr, project: p })))
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt));

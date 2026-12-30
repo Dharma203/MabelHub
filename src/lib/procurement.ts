@@ -11,6 +11,7 @@ import type { ProjectDocumentation } from "@/lib/kontrak";
 import { groupQuotationItems, type QuotationItem } from "@/lib/quotation";
 import type { QuotationDoc } from "@/lib/quotation-store";
 import type { SalesProposal } from "@/lib/sales-proposal";
+import { formatRequestId } from "@/lib/request-id";
 import { grossMarginPct } from "@/lib/sph/model";
 
 export const PROCUREMENT_COLLECTION = "procurements";
@@ -61,6 +62,12 @@ export type Offer = { supplierId: string; supplierName: string; hargaBeli: numbe
 
 export type ProcurementItem = {
   itemId: string;
+  /** SPH asal barang. */
+  sphNumber?: string;
+  /** Diambil dari request asal SPH. */
+  linkInaproc?: string;
+  /** Kapan user checkout di link InaProc, diisi manual (WIB, `YYYY-MM-DDTHH:mm`); kosong = belum. */
+  waktuKlik?: string;
   // Referensi Admin Spesialis: hanya dibaca.
   nama: string;
   spesifikasi: string;
@@ -134,7 +141,11 @@ export type HistoryKind =
   | "KONTRAK"
   | "HARGA_KONTRAK"
   | "PR"
-  | "PILIH_SUPPLIER";
+  | "PILIH_SUPPLIER"
+  | "DOKUMEN"
+  | "NAMA"
+  | "SPH"
+  | "KLIK";
 
 export const HISTORY_LABELS: Record<HistoryKind, string> = {
   HARGA_BELI: "Harga beli",
@@ -151,6 +162,57 @@ export const HISTORY_LABELS: Record<HistoryKind, string> = {
   HARGA_KONTRAK: "Harga kontrak",
   PR: "Purchase Requisition",
   PILIH_SUPPLIER: "Pilih supplier",
+  DOKUMEN: "Dokumen kontrak",
+  NAMA: "Nama proyek",
+  SPH: "SPH ditambahkan",
+  KLIK: "Timestamp Klik",
+};
+
+/** Jenis yang selalu tampil sebagai slot unggah di detail proyek; semuanya opsional. */
+export const DOCUMENT_SLOTS = [
+  "Tagihan Pembayaran",
+  "Faktur Pajak",
+  "Invoice",
+  "BAST",
+  "Jaminan Pelaksanaan",
+  "Surat Jalan",
+  "Kontrak",
+  "Garansi Bank",
+] as const;
+export const DOCUMENT_KINDS = [...DOCUMENT_SLOTS, "Adendum", "Lainnya"] as const;
+export const MAX_SCAN_BYTES = 2 * 1024 * 1024;
+
+/** Tiap jenis hanya boleh satu dokumen, kecuali "Lainnya". `docId` = dokumen yang sedang diubah. */
+export const availableKinds = (docs: ReadonlyArray<{ docId: string; jenis: string }>, docId = "") =>
+  DOCUMENT_KINDS.filter((kind) => kind === "Lainnya" || !docs.some((d) => d.jenis === kind && d.docId !== docId));
+
+/** Kelengkapan 8 slot dokumen, dipisah antara file scan dan arsip dokumen fisik. */
+export function documentRecap(docs: ReadonlyArray<{ jenis: string; file: unknown; dokumenFisik?: boolean }>) {
+  const split = (has: (d: (typeof docs)[number]) => unknown) => {
+    const done = DOCUMENT_SLOTS.filter((slot) => docs.some((d) => d.jenis === slot && has(d)));
+    return { done, missing: DOCUMENT_SLOTS.filter((slot) => !done.includes(slot)) };
+  };
+  return [
+    { label: "File scan", doneLabel: "Sudah diunggah", missingLabel: "Belum diunggah", ...split((d) => d.file) },
+    { label: "Dokumen fisik", doneLabel: "Sudah diarsip", missingLabel: "Belum diarsip", ...split((d) => d.dokumenFisik) },
+  ];
+}
+
+export type ScanFile = { key: string; name: string; contentType: string; size: number };
+
+/** Dokumen kontrak proyek: file scan dan/atau keterangan arsip dokumen fisik. */
+export type ContractDocument = {
+  docId: string;
+  jenis: (typeof DOCUMENT_KINDS)[number];
+  nomor: string;
+  /** Dokumen fisik sudah diarsipkan; keterangan arsip di bawahnya hanya terisi bila true. */
+  dokumenFisik: boolean;
+  tanggalDiterima: string;
+  penanggungJawab: string;
+  catatan: string;
+  file: ScanFile | null;
+  updatedAt: Date;
+  updatedBy: string;
 };
 
 export type PriceHistory = {
@@ -165,11 +227,12 @@ export type PriceHistory = {
 
 export type Procurement = {
   code: string;
+  /** Nama proyek, diisi manual. */
   judul: string;
   instansi: string;
-  sphNumber: string | null;
-  sphNumbers?: string[];
+  /** Satu proyek dipegang satu sales; proyek lama belum menyimpannya. */
   sales?: { userId: string; name: string };
+  sphNumbers: string[];
   projectDocumentations?: ProjectDocumentation[];
   status: NegotiationStatus;
   biayaLain: number;
@@ -178,6 +241,7 @@ export type Procurement = {
   history: PriceHistory[];
   kontrak: { nomor: string; tanggal: string } | null;
   prs: PurchaseRequisition[];
+  dokumen: ContractDocument[];
   /** Penjaga tulis bersamaan. */
   version: number;
   createdAt: Date;
@@ -186,15 +250,21 @@ export type Procurement = {
 };
 
 /** Dokumen dari versi sebelumnya belum punya field komersial. */
-export function normalizeProcurement(doc: Procurement): Procurement {
+export function normalizeProcurement(doc: Procurement & { sphNumber?: string | null }): Procurement {
+  const { sphNumber, ...rest } = doc;
+  const sphNumbers = doc.sphNumbers ?? (sphNumber ? [sphNumber] : []);
   return {
-    ...doc,
+    ...rest,
+    sphNumbers,
     kontrak: doc.kontrak ?? null,
     prs: doc.prs ?? [],
+    dokumen: doc.dokumen ?? [],
     requests: doc.requests ?? [],
     history: doc.history ?? [],
     items: (doc.items ?? []).map((item) => ({
       ...item,
+      // Barang lama belum menyimpan asalnya; semuanya dari SPH pertama proyek.
+      sphNumber: item.sphNumber ?? sphNumbers[0],
       offers: item.offers ?? [],
       awardedSupplierId: item.awardedSupplierId ?? null,
       review: item.review ?? null,
@@ -260,7 +330,7 @@ export function parseMinMargin(raw: string | undefined): number | null {
 export const isLowMargin = (marginPct: number | null, minMarginPct: number | null) =>
   marginPct !== null && minMarginPct !== null && marginPct < minMarginPct;
 
-export type ItemInput = Pick<ProcurementItem, "nama" | "spesifikasi" | "qty" | "satuan" | "hargaJual">;
+export type ItemInput = Pick<ProcurementItem, "nama" | "spesifikasi" | "qty" | "satuan" | "hargaJual" | "sphNumber" | "linkInaproc">;
 
 export function newItem(itemId: string, input: ItemInput): ProcurementItem {
   return {
@@ -276,6 +346,12 @@ export function newItem(itemId: string, input: ItemInput): ProcurementItem {
 }
 
 const text = (value: unknown, max = 500) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+
+/** Dibandingkan ulang agar tanggal seperti 30 Februari ikut ditolak. */
+function isDate(value: string) {
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 function amount(value: unknown): number | null {
   if (value === "" || value === null || value === undefined) return null;
@@ -294,7 +370,16 @@ export function parseItemInput(raw: Record<string, unknown>): ItemInput | null {
     qty,
     satuan: text(raw.satuan, 30) || "unit",
     hargaJual: amount(raw.hargaJual) || null,
+    // Hanya http(s): nilai ini dirender sebagai tautan.
+    ...(/^https?:\/\//i.test(text(raw.link, 2000)) ? { linkInaproc: text(raw.link, 2000) } : {}),
   };
+}
+
+/** Melengkapi link barang yang dibuat sebelum link disalin, dicocokkan lewat SPH asal dan nama barang. */
+export function withItemLinks(doc: Procurement, sphItems: ItemInput[]): Procurement {
+  const linkOf = (item: ProcurementItem) =>
+    sphItems.find((s) => s.sphNumber === item.sphNumber && s.nama === item.nama)?.linkInaproc;
+  return { ...doc, items: doc.items.map((item) => (item.linkInaproc ? item : { ...item, linkInaproc: linkOf(item) })) };
 }
 
 export type SphSourceItems = {
@@ -314,13 +399,14 @@ export function sphItemInputs(
   const lines = perusahaan.startsWith("sales:")
     ? (proposal && perusahaan === `sales:${proposal.perusahaan}` ? proposal.items : [])
         .filter((i) => i.opsi !== "alternatif")
-        .map((i) => ({ nama: i.nama, spesifikasi: i.spesifikasi, qty: i.qty, satuan: i.uom, hargaJual: i.harga }))
+        .map((i) => ({ nama: i.nama, spesifikasi: i.spesifikasi, qty: i.qty, satuan: i.uom, hargaJual: i.harga, link: i.link }))
     : (groupQuotationItems(source?.items ?? []).find((g) => g.key === perusahaan)?.lines ?? []).map((l) => ({
         nama: l.name,
         spesifikasi: l.spec,
         qty: l.qty,
         satuan: "",
         hargaJual: l.price,
+        link: l.refLink,
       }));
   return lines.slice(0, MAX_ITEMS).flatMap((line) => {
     const item = parseItemInput(line);
@@ -330,7 +416,7 @@ export function sphItemInputs(
 
 /** Alasan PR tidak boleh dibuat, atau null bila boleh. */
 export function prBlocker(doc: Procurement, sphReleased: boolean): string | null {
-  if (!doc.sphNumber || !sphReleased) return "PR hanya bisa dibuat dari SPH berstatus Released";
+  if (!doc.sphNumbers.length || !sphReleased) return "PR hanya bisa dibuat dari SPH berstatus Released";
   if (doc.status === "BATAL") return "Proyek berstatus Batal";
   if (doc.items.length === 0) return "Proyek belum punya barang";
   if (activePr(doc)) return "Proyek ini sudah punya PR aktif";
@@ -342,10 +428,7 @@ export function parsePrInput(body: Record<string, unknown>) {
   const alasan = text(body.alasan, 1000);
   const tanggalKebutuhan = text(body.tanggalKebutuhan, 10);
   const lokasiKirim = text(body.lokasiKirim);
-  const date = new Date(`${tanggalKebutuhan}T00:00:00Z`);
-  // Dibandingkan ulang agar tanggal seperti 30 Februari ikut ditolak.
-  const validDate = !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === tanggalKebutuhan;
-  if (!alasan || !validDate || !lokasiKirim) return null;
+  if (!alasan || !isDate(tanggalKebutuhan) || !lokasiKirim) return null;
   return { alasan, tanggalKebutuhan, lokasiKirim };
 }
 
@@ -360,6 +443,10 @@ export type ActionContext = {
   prNumber?: string;
   /** Diisi server untuk `syncItems`. */
   sphItems?: ItemInput[];
+  /** Diisi server untuk `addSph`, hanya bila SPH-nya boleh digabung. */
+  addSph?: { number: string; items: ItemInput[] };
+  /** File yang sudah diunggah server untuk `saveDokumen`; tidak pernah dibaca dari body. */
+  file?: ScanFile;
 };
 
 export type ActionResult =
@@ -440,7 +527,72 @@ export function applyAction(source: Procurement, body: Record<string, unknown>, 
     return done();
   }
 
+  // Arsip dokumen tetap bisa dicatat pada proyek Batal.
+  if (action === "setNama") {
+    const nama = text(body.nama, 200);
+    if (!nama) return fail(400, "Nama proyek wajib diisi");
+    if (nama !== doc.judul) {
+      log({ itemName: "-", kind: "NAMA", from: doc.judul, to: nama, note: "" });
+      doc.judul = nama;
+    }
+    return { ok: true, doc };
+  }
+
+  if (action === "saveDokumen") {
+    const docId = text(body.docId);
+    const current = doc.dokumen.find((d) => d.docId === docId);
+    if (docId && !current) return fail(404, "Dokumen tidak ditemukan");
+    const jenis = DOCUMENT_KINDS.find((k) => k === body.jenis);
+    if (!jenis) return fail(400, "Jenis dokumen tidak dikenal");
+    if (jenis !== current?.jenis && !availableKinds(doc.dokumen, docId).includes(jenis)) {
+      return fail(409, `Dokumen ${jenis} sudah ada`);
+    }
+    if (ctx.file && current?.file) return fail(409, "File sudah diunggah. Hapus dokumen untuk mengunggah ulang");
+    const dokumenFisik = body.dokumenFisik === "ya";
+    const arsip = (value: unknown, max: number) => (dokumenFisik ? text(value, max) : "");
+    const tanggalDiterima = arsip(body.tanggalDiterima, 10);
+    if (tanggalDiterima && !isDate(tanggalDiterima)) return fail(400, "Tanggal diterima tidak valid");
+    const saved: ContractDocument = {
+      docId: current?.docId ?? ctx.newId(),
+      jenis,
+      nomor: text(body.nomor, 100),
+      dokumenFisik,
+      tanggalDiterima,
+      penanggungJawab: arsip(body.penanggungJawab, 100),
+      catatan: text(body.catatan, 1000),
+      file: ctx.file ?? current?.file ?? null,
+      updatedAt: ctx.now,
+      updatedBy: ctx.by,
+    };
+    if (!saved.file && !saved.dokumenFisik) return fail(400, "Unggah file scan atau pilih Ya pada dokumen fisik");
+    doc.dokumen = current ? doc.dokumen.map((d) => (d === current ? saved : d)) : [...doc.dokumen, saved];
+    log({ itemName: "-", kind: "DOKUMEN", from: current ? current.nomor || current.jenis : null, to: saved.nomor || saved.jenis, note: current ? "Diubah" : "Ditambahkan" });
+    return done();
+  }
+
+  if (action === "deleteDokumen") {
+    const current = doc.dokumen.find((d) => d.docId === body.docId);
+    if (!current) return fail(404, "Dokumen tidak ditemukan");
+    doc.dokumen = doc.dokumen.filter((d) => d !== current);
+    log({ itemName: "-", kind: "DOKUMEN", from: current.nomor || current.jenis, to: null, note: "Dihapus" });
+    return done();
+  }
+
   if (doc.status === "BATAL") return fail(409, "Proyek Batal. Ubah status ke Negosiasi terlebih dahulu");
+
+  if (action === "setKlik") {
+    const item = doc.items.find((i) => i.itemId === body.itemId);
+    if (!item) return fail(404, "Item tidak ditemukan");
+    const waktu = text(body.waktuKlik, 16);
+    if (waktu && !(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(waktu) && isDate(waktu.slice(0, 10)))) {
+      return fail(400, "Timestamp Klik tidak valid");
+    }
+    if (waktu !== (item.waktuKlik ?? "")) {
+      log({ itemName: item.nama, kind: "KLIK", from: item.waktuKlik?.replace("T", " ") ?? null, to: waktu.replace("T", " ") || null, note: "" });
+      item.waktuKlik = waktu || undefined;
+    }
+    return done();
+  }
 
   if (action === "review") {
     const item = doc.items.find((i) => i.itemId === body.itemId);
@@ -464,6 +616,20 @@ export function applyAction(source: Procurement, body: Record<string, unknown>, 
     if (doc.items.length > 0) return fail(409, "Proyek ini sudah punya barang");
     if (!ctx.sphItems?.length) return fail(409, "SPH ini tidak punya barang berharga yang bisa diambil");
     doc.items = ctx.sphItems.map((input) => newItem(ctx.newId(), input));
+    return done();
+  }
+
+  if (action === "addSph") {
+    if (doc.status === "DEAL") return fail(409, "Harga proyek sudah terkunci (Deal)");
+    if (activePr(doc)) return fail(409, "Batalkan PR terlebih dahulu");
+    if (doc.items.length === 0) return fail(409, "Ambil barang dari SPH dahulu");
+    if (!ctx.addSph) return fail(409, "SPH ini tidak bisa digabung ke proyek");
+    const { number, items } = ctx.addSph;
+    if (!items.length) return fail(409, "SPH ini tidak punya barang berharga yang bisa diambil");
+    if (doc.items.length + items.length > MAX_ITEMS) return fail(409, `Maksimal ${MAX_ITEMS} barang per proyek`);
+    log({ itemName: "-", kind: "SPH", from: null, to: number, note: `${items.length} barang ditambahkan` });
+    doc.sphNumbers.push(number);
+    doc.items.push(...items.map((input) => newItem(ctx.newId(), input)));
     return done();
   }
 
@@ -667,6 +833,9 @@ const monthlyCode = (prefix: string, seq: number, date: Date) => {
   return `${prefix}-${wib.slice(0, 4)}${wib.slice(5, 7)}-${String(seq).padStart(4, "0")}`;
 };
 
-/** `PGD-202612-0001`; bulan mengikuti waktu WIB. */
-export const formatProcurementCode = (seq: number, date: Date) => monthlyCode("PGD", seq, date);
+/** `001-DPKD-291226-BEF`: no urut, instansi, tanggal ddmmyy (WIB), kode sales. Urutannya sengaja beda dari No. Request QMS. */
+export function formatProjectCode(input: { seq: number; instansi: string; date: Date; sales: { fullName: string; salesCode?: string } }): string {
+  const [no, sales, date, instansi] = formatRequestId({ seq: input.seq, sales: input.sales, date: input.date, pemohon: input.instansi }).split("-");
+  return [no, instansi, date, sales].join("-");
+}
 export const formatPrNumber = (seq: number, date: Date) => monthlyCode("PR", seq, date);

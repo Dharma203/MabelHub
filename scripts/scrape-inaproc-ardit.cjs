@@ -21,7 +21,7 @@ for (const line of fs.readFileSync(path.join(ROOT, ".env.local"), "utf8").split(
   if (m) process.env[m[1]] ??= m[2].replace(/^["']|["']$/g, "");
 }
 const { MongoClient } = require("mongodb");
-const { classify } = require("./inaproc-classify.cjs");
+const { classify, MAIN_PRODUCT_NAME } = require("./inaproc-classify.cjs");
 const XLSX = require("xlsx-js-style");
 
 const GRAPHQL = "https://katalog.inaproc.id/graphql";
@@ -57,9 +57,9 @@ const CATEGORY_LABELS = {
   ELEKTRONIK_INSTALASI: "Elektronik - Instalasi",
   MAIN_PRODUCT_DAN_LAINNYA: "Main Product + Lainnya",
 };
-/** Katalog memecah "Main Product + Lainnya": nama memuat HDe = Main Product, selebihnya Lainnya (lihat catalogCategoryFor di src/lib/roles.ts). */
+/** Katalog memecah "Main Product + Lainnya": nama memuat HDe/Mabo/Mobo = Main Product, selebihnya Lainnya (lihat catalogCategoryFor di src/lib/roles.ts). */
 function categoryLabel(key, productName = "") {
-  if (key === "MAIN_PRODUCT_DAN_LAINNYA") return /\bhde\b/i.test(productName) ? "Main Product" : "Lainnya";
+  if (key === "MAIN_PRODUCT_DAN_LAINNYA") return MAIN_PRODUCT_NAME.test(productName) ? "Main Product" : "Lainnya";
   if (CATEGORY_LABELS[key]) return CATEGORY_LABELS[key];
   return String(key)
     .split("_")

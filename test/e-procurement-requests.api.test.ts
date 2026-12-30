@@ -60,6 +60,20 @@ describe("GET /api/e-procurement/requests?paginated=1", () => {
     expect(typeof body.serverNow).toBe("string");
   });
 
+  it("menyertakan proyek MPMS hanya kode, nama, dan status", async () => {
+    fake = createFakeDb({
+      eproc_requests: seed(),
+      eproc_quotations: [{ requestId: "R-4", number: "1/SPH" }],
+      procurements: [{ code: "001-PTAX-291226-RN", judul: "Meja Dinas", status: "DEAL", sphNumber: "1/SPH", items: [{ supplierDealPrice: 9 }] }],
+    });
+    mockHolder.client = { db: fake.db };
+
+    const body = await (await get("paginated=1")).json();
+
+    expect(body.data[0].projects).toEqual([{ code: "001-PTAX-291226-RN", nama: "Meja Dinas", status: "DEAL" }]);
+    expect(body.data[1].projects).toBeUndefined();
+  });
+
   it("halaman di luar jangkauan dikembalikan ke halaman terakhir", async () => {
     const body = await (await get("paginated=1&page=99&pageSize=2")).json();
     expect(body.pagination.page).toBe(3);
