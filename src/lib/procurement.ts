@@ -675,6 +675,22 @@ export function applyAction(source: Procurement, body: Record<string, unknown>, 
     return done();
   }
 
+  if (action === "removeSph") {
+    if (doc.status === "DEAL") return fail(409, "Harga proyek sudah terkunci (Deal)");
+    if (activePr(doc)) return fail(409, "Batalkan PR terlebih dahulu");
+    const number = text(body.sphNumber, 200);
+    if (!doc.sphNumbers.includes(number)) return fail(404, "SPH tidak ada di proyek ini");
+    if (doc.sphNumbers.length === 1) return fail(409, "Proyek harus punya minimal satu SPH");
+    const removed = new Set(doc.items.filter((i) => i.sphNumber === number).map((i) => i.itemId));
+    log({ itemName: "-", kind: "SPH", from: number, to: null, note: `${removed.size} barang dilepas` });
+    doc.sphNumbers = doc.sphNumbers.filter((n) => n !== number);
+    doc.items = doc.items.filter((i) => !removed.has(i.itemId));
+    doc.requests = doc.requests.filter((r) => !removed.has(r.itemId));
+    // Kontraknya tetap ada, hanya tidak lagi merujuk SPH ini.
+    for (const k of doc.kontraks) k.sphNumbers = k.sphNumbers.filter((n) => n !== number);
+    return done();
+  }
+
   // Kontrak tidak menunggu status Deal; hanya proyek Batal yang terkunci.
   if (action === "saveKontrak" || action === "deleteKontrak" || action === "setHargaKontrak") {
     if (action !== "setHargaKontrak") {

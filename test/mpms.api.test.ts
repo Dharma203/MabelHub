@@ -477,6 +477,19 @@ describe("gabungan SPH", () => {
     expect(stored().items).toMatchObject([{ nama: "Meja", sphNumber: SECOND }, { nama: "Lemari", sphNumber: THIRD }]);
     expect((await create({ sphNumbers: [THIRD], nama: "Dobel" })).status).toBe(409);
   });
+
+  it("melepas SPH beserta barangnya; SPH terakhir ditahan", async () => {
+    fake.data.procurements[0].sphNumber = SECOND;
+    await patch({ action: "addSph", sphNumber: THIRD });
+    await patch({ action: "saveKontrak", nomor: "K-1", sphNumbers: `${SECOND}\n${THIRD}` });
+    expect((await patch({ action: "removeSph", sphNumber: "tidak-ada" })).status).toBe(404);
+    expect((await patch({ action: "removeSph", sphNumber: THIRD })).status).toBe(200);
+    expect(stored().sphNumbers).toEqual([SECOND]);
+    expect(stored().items).toMatchObject([{ nama: "Meja" }]);
+    expect(stored().items).toHaveLength(1);
+    expect(stored().kontraks).toMatchObject([{ nomor: "K-1", sphNumbers: [SECOND] }]);
+    expect((await patch({ action: "removeSph", sphNumber: SECOND })).status).toBe(409);
+  });
 });
 
 describe("link InaProc barang", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgePercent, Pencil, Trash2, Undo2 } from "lucide-react";
+import { BadgePercent, ClipboardCheck, Pencil, Trash2, Undo2, Unlink } from "lucide-react";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 
@@ -154,6 +154,17 @@ type TabProps = { doc: ProjectDetail; released: boolean; busy: boolean; act: Act
 function ReferensiTab({ doc, busy, act, open }: TabProps) {
   const locked = busy || doc.status === "BATAL";
   const priceLocked = locked || doc.status === "DEAL";
+  const unlinkBlocker =
+    doc.status === "DEAL" ? "Harga proyek sudah terkunci (Deal)"
+    : activePr(doc) ? "Batalkan PR terlebih dahulu"
+    : doc.sphNumbers.length < 2 ? "Proyek harus punya minimal satu SPH"
+    : "";
+  const unlinkSph = (number: string) => {
+    const count = doc.items.filter((i) => i.sphNumber === number).length;
+    if (window.confirm(`Lepas SPH ${number} dari proyek? ${count} barang dari SPH ini beserta supplier, validasi, dan harganya ikut terhapus.`)) {
+      void act({ action: "removeSph", sphNumber: number });
+    }
+  };
   return (
     <Panel kicker="Diisi Admin Spesialis (read-only)" title="Referensi Barang & Supplier">
       {doc.items.length === 0 && (
@@ -231,30 +242,39 @@ function ReferensiTab({ doc, busy, act, open }: TabProps) {
           ) : (
             "Belum divalidasi"
           ),
-          <Button
-            key="a"
-            disabled={locked}
-            onClick={() =>
-              open({
-                title: "Validasi Referensi",
-                subtitle: item.nama,
-                body: { action: "review", itemId: item.itemId },
-                fields: [
-                  {
-                    name: "status",
-                    label: "Hasil",
-                    type: "select",
-                    required: true,
-                    value: item.review?.status,
-                    options: Object.entries(REVIEW_LABELS).map(([value, label]) => ({ value, label })),
-                  },
-                  { name: "komentar", label: "Komentar", type: "textarea", value: item.review?.komentar },
-                ],
-              })
-            }
-          >
-            Validasi
-          </Button>,
+          <span key="a" className="row-actions">
+            <IconAction
+              label={`Validasi ${item.nama}`}
+              title="Validasi"
+              icon={ClipboardCheck}
+              disabled={locked}
+              onClick={() =>
+                open({
+                  title: "Validasi Referensi",
+                  subtitle: item.nama,
+                  body: { action: "review", itemId: item.itemId },
+                  fields: [
+                    {
+                      name: "status",
+                      label: "Hasil",
+                      type: "select",
+                      required: true,
+                      value: item.review?.status,
+                      options: Object.entries(REVIEW_LABELS).map(([value, label]) => ({ value, label })),
+                    },
+                    { name: "komentar", label: "Komentar", type: "textarea", value: item.review?.komentar },
+                  ],
+                })
+              }
+            />
+            <IconAction
+              label={`Lepas SPH ${item.sphNumber ?? doc.sphNumbers[0]}`}
+              title={unlinkBlocker || `Lepas SPH ${item.sphNumber ?? doc.sphNumbers[0]}`}
+              icon={Unlink}
+              disabled={locked || !!unlinkBlocker}
+              onClick={() => unlinkSph(item.sphNumber ?? doc.sphNumbers[0])}
+            />
+          </span>,
         ]}
       />
     </Panel>
