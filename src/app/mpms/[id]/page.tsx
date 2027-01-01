@@ -224,7 +224,7 @@ function ReferensiTab({ doc, busy, act, open }: TabProps) {
               {item.offers.map((o) => {
                 const chosen = item.awardedSupplierId === o.supplierId;
                 return (
-                  <span key={o.supplierId} className="row-actions">
+                  <span key={o.supplierId} className="row-actions supplier-offer">
                     <span>{o.supplierName} · {formatRupiah(o.hargaBeli)}</span>
                     <Button disabled={priceLocked} aria-pressed={chosen} onClick={() => void act({ action: "award", itemId: item.itemId, supplierId: chosen ? null : o.supplierId })}>
                       {chosen ? "Terpilih" : "Pilih"}
@@ -665,7 +665,7 @@ export default function ProjectDetailPage({
               {doc.instansi ? `${doc.instansi} · ` : ""}{doc.sphNumbers.length} SPH · diperbarui {fmtDateTime(doc.updatedAt)} oleh {doc.updated_by}
             </p>
             {sph.sources.map((source) => (
-              <div className="panel-body" key={source.number}>
+              <div className="panel-body mpms-source" key={source.number}>
                 <strong className="mono">{source.number}</strong>
                 <dl className="kv-grid">
                   {[
@@ -712,7 +712,9 @@ export default function ProjectDetailPage({
             />
           </div>
           {actionError && !form && <ErrorBox message={actionError} />}
-          <Tabs tabs={Object.values(TABS)} value={tab} onChange={setTab} />
+          <div className="mpms-detail-tabs">
+            <Tabs tabs={Object.values(TABS)} value={tab} onChange={setTab} />
+          </div>
           {tab === TABS.referensi && <ReferensiTab {...props} />}
           {tab === TABS.deal && <DealTab {...props} />}
           {tab === TABS.costing && <CostingTab {...props} />}
